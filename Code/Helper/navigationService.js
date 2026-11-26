@@ -37,14 +37,24 @@ export function navigate(name, params) {
 // values list, opened by the 'value-updates' topic push (values_update).
 const PUSH_ROUTES = new Set(['TradeMatch', 'Squad', 'Elections', 'Birthdays', 'ValueScreen']);
 
+// Push routes that live inside a tab's own stack, as navigate() arguments.
+// 'News' (2026-11-26) opens More ▸ News for news-post pushes; `initial: false`
+// keeps the More hub under it so Back lands there. Builds before this ignore
+// the route and just open the app.
+const NESTED_PUSH_ROUTES = {
+  News: ['MainTabs', { screen: 'More', params: { screen: 'MoreNews', initial: false } }],
+};
+
 /**
  * Open the screen a tapped notification points to. On a cold start the
  * navigator mounts after the tap is delivered, so retry for a few seconds.
  */
 export function openPushRoute(route, tries = 0) {
-  if (!PUSH_ROUTES.has(route)) return;
+  const nested = Object.prototype.hasOwnProperty.call(NESTED_PUSH_ROUTES, route) ? NESTED_PUSH_ROUTES[route] : null;
+  if (!nested && !PUSH_ROUTES.has(route)) return;
   if (navigationRef.isReady()) {
-    navigationRef.navigate(route);
+    if (nested) navigationRef.navigate(...nested);
+    else navigationRef.navigate(route);
   } else if (tries < 20) {
     setTimeout(() => openPushRoute(route, tries + 1), 300);
   }
