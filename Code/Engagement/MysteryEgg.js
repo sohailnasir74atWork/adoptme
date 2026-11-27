@@ -621,6 +621,20 @@ const MysteryEggScreen = ({ navigation }) => {
         {/* ── SELECT PHASE ── */}
         {phase === 'select' && (
           <>
+            {/* My Cosmetics: its Home card went with the simpler Home (2026-11-27), so it opens from here */}
+            <TouchableOpacity
+              onPress={() => navigation.navigate('MyCosmeticsScreen')}
+              activeOpacity={0.85}
+              style={[s.cosmeticsLink, { backgroundColor: isDark ? 'rgba(139,92,246,0.14)' : '#F5F3FF', borderColor: isDark ? 'rgba(139,92,246,0.35)' : '#DDD6FE' }]}
+            >
+              <Image source={require('../../assets/home-actions/cosmetics.png')} style={s.cosmeticsLinkIcon} resizeMode="contain" />
+              <View style={{ flex: 1 }}>
+                <Text style={[s.cosmeticsLinkTitle, { color: isDark ? '#f1f5f9' : '#0f172a' }]}>{t('home_tab.action_cosmetics')}</Text>
+                <Text style={[s.cosmeticsLinkSub, { color: isDark ? '#94a3b8' : '#64748b' }]} numberOfLines={1}>{t('home_tab.cosmetics_collection_desc')}</Text>
+              </View>
+              <Icon name="chevron-forward" size={16} color={isDark ? '#94a3b8' : '#64748b'} />
+            </TouchableOpacity>
+
             {/* Stats strip */}
             {stats.totalEggsOpened > 0 && (
               <View style={[s.statsStrip, { backgroundColor: isDark ? '#1e293b' : '#fff' }]}>
@@ -902,6 +916,14 @@ const MysteryEggScreen = ({ navigation }) => {
 // ── Styles ──
 const s = StyleSheet.create({
   container: { flex: 1 },
+
+  cosmeticsLink: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 12,
+  },
+  cosmeticsLinkIcon: { width: 36, height: 36 },
+  cosmeticsLinkTitle: { fontSize: 14, fontWeight: '800' },
+  cosmeticsLinkSub: { fontSize: 11, fontWeight: '500', marginTop: 2 },
 
   // Header
   header: {

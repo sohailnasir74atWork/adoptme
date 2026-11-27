@@ -36,6 +36,7 @@ import {
   mirrorTradeForCounter,
   buildTradeOffer,
 } from '../CounterOffer/counterOffer';
+import { takeScannerRequest, subscribeScannerRequest } from './calcRequests';
 import { uuidv4 } from '../Supabase/uuid';
 import ValueHistoryModal from '../ValuesScreen/ValueHistoryModal';
 import { addDoc, collection, serverTimestamp, doc, getDoc, setDoc } from '@react-native-firebase/firestore';
@@ -692,6 +693,13 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
     };
     take();
     return subscribeCounterRequest(take);
+  }, []);
+
+  // Home ▸ Scanner quick action opens the scanner here (same lazy-mount hand-off).
+  useEffect(() => {
+    const take = () => { if (takeScannerRequest()) setScannerVisible(true); };
+    take();
+    return subscribeScannerRequest(take);
   }, []);
 
   // Waits for the catalogue so the prices are real. Asks before replacing a

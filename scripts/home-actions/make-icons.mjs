@@ -1,0 +1,72 @@
+/**
+ * make-icons.mjs — Home quick-action icons added with the simpler Home
+ * (Option A, 2026-11-27):
+ *
+ *   node scripts/home-actions/make-icons.mjs
+ *
+ *   scanner   Trade Scanner (a chubby camera with a smiling lens and yellow scan corners)
+ *   my-stuff  My Stuff      (a round orange pet bag with a white paw and a cute face)
+ *
+ * Same friendly style as scripts/home-cards/make-art.mjs: chunky rounded
+ * shapes, two-tone shading, one white shine, no outlines. Writes
+ * assets/home-actions/<name>.png at 128 px, the size of the other quick-action
+ * icons (shown at 42 pt). HOME_ACTIONS_OUT sends drafts to a scratch folder.
+ */
+import sharp from 'sharp';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const OUT = process.env.HOME_ACTIONS_OUT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/home-actions');
+const SIZE = 128;
+const INK = '#2B1B3A';
+
+const grad = (id, stops, vertical = true) => `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="1">${
+  stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+const svg = (defs, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>${defs}</defs>${body}</svg>`;
+
+const face = (cx, cy, w, k = 1) => `
+  <ellipse cx="${cx - w - 3 * k}" cy="${cy + 3.2 * k}" rx="${2.6 * k}" ry="${1.7 * k}" fill="#FF7EB6" opacity="0.6"/>
+  <ellipse cx="${cx + w + 3 * k}" cy="${cy + 3.2 * k}" rx="${2.6 * k}" ry="${1.7 * k}" fill="#FF7EB6" opacity="0.6"/>
+  <ellipse cx="${cx - w}" cy="${cy}" rx="${1.9 * k}" ry="${2.3 * k}" fill="${INK}"/>
+  <ellipse cx="${cx + w}" cy="${cy}" rx="${1.9 * k}" ry="${2.3 * k}" fill="${INK}"/>
+  <circle cx="${cx - w + 0.6 * k}" cy="${cy - 0.8 * k}" r="${0.7 * k}" fill="#fff"/>
+  <circle cx="${cx + w + 0.6 * k}" cy="${cy - 0.8 * k}" r="${0.7 * k}" fill="#fff"/>
+  <path d="M${cx - 2.4 * k} ${cy + 2.8 * k} Q${cx} ${cy + 5.2 * k} ${cx + 2.4 * k} ${cy + 2.8 * k}" stroke="${INK}" stroke-width="${1.5 * k}" stroke-linecap="round" fill="none"/>`;
+
+const corner = (d) => `<path d="${d}" stroke="#FBBF24" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+
+const ICONS = {
+  scanner: svg(
+    grad('body', [[0, '#60A5FA'], [1, '#4F46E5']]) + grad('lens', [[0, '#E0E7FF'], [1, '#A5B4FC']]),
+    `${corner('M5 18 V10 Q5 5 10 5 H18')}${corner('M46 5 H54 Q59 5 59 10 V18')}
+     ${corner('M59 46 V54 Q59 59 54 59 H46')}${corner('M18 59 H10 Q5 59 5 54 V46')}
+     <rect x="23" y="14" width="13" height="7" rx="3" fill="#4338CA"/>
+     <rect x="11" y="18" width="42" height="32" rx="10" fill="url(#body)"/>
+     <rect x="11" y="38" width="42" height="12" rx="6" fill="#4338CA" opacity="0.28"/>
+     <circle cx="44.5" cy="24.5" r="2.3" fill="#FDE68A"/>
+     <circle cx="32" cy="34" r="11.5" fill="#fff"/>
+     <circle cx="32" cy="34" r="9" fill="url(#lens)"/>
+     ${face(32, 33.2, 3.6, 0.95)}
+     <ellipse cx="18" cy="23" rx="4.5" ry="2.2" fill="#fff" opacity="0.45" transform="rotate(-20 18 23)"/>`,
+  ),
+  'my-stuff': svg(
+    grad('bag', [[0, '#FDBA74'], [1, '#F97316']]) + grad('flap', [[0, '#FB923C'], [1, '#EA580C']]),
+    `<path d="M22 20 Q22 9 32 9 Q42 9 42 20" stroke="#C2410C" stroke-width="4.6" stroke-linecap="round" fill="none"/>
+     <rect x="9" y="18" width="46" height="40" rx="15" fill="url(#bag)"/>
+     <path d="M9 31 Q9 18 22 18 H42 Q55 18 55 31 V33 Q32 40 9 33 Z" fill="url(#flap)"/>
+     <rect x="9" y="48" width="46" height="10" rx="5" fill="#C2410C" opacity="0.25"/>
+     <ellipse cx="32" cy="28.5" rx="4.4" ry="3.6" fill="#fff"/>
+     <circle cx="25.6" cy="23.8" r="1.9" fill="#fff"/><circle cx="29.4" cy="21.6" r="1.9" fill="#fff"/>
+     <circle cx="34.6" cy="21.6" r="1.9" fill="#fff"/><circle cx="38.4" cy="23.8" r="1.9" fill="#fff"/>
+     ${face(32, 44, 5, 1)}
+     <ellipse cx="16.5" cy="40" rx="2.6" ry="5" fill="#fff" opacity="0.4"/>`,
+  ),
+};
+
+fs.mkdirSync(OUT, { recursive: true });
+for (const [name, s] of Object.entries(ICONS)) {
+  const file = path.join(OUT, `${name}.png`);
+  await sharp(Buffer.from(s), { density: 400 }).resize(SIZE, SIZE).png({ compressionLevel: 9 }).toFile(file);
+  console.log('wrote', path.relative(process.cwd(), file));
+}

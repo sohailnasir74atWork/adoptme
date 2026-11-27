@@ -32,6 +32,7 @@
         "update_failed": "Couldn't update the offer. Try again."
     },
     "settings": {
+        "language": "Language",
         "login_register": "Login / Register",
         "login_description": "Login to access notification, trading, chat and much more",
         "app_settings": "APP SETTINGS",
@@ -934,6 +935,9 @@
         "news": "News"
     },
     "more_hub": {
+        "community": "Community",
+        "tools": "Tools",
+        "invite": "Invite",
         "subtitle": "Wallpapers, servers, safety and news",
         "wallpaper_desc": "Free Adopt Me wallpapers in HD for your phone",
         "browse": "Browse",
@@ -1715,6 +1719,12 @@
         "report_count_other": "{{count}} reports"
     },
     "home_tab": {
+        "action_scanner": "Scanner",
+        "action_my_stuff": "My Stuff",
+        "tile_games": "Games",
+        "play_collect_title": "Play & Collect",
+        "play_collect_sub": "Games, Pet Runway, Pet Cards and the Mystery Egg",
+        "more_hint": "Leaderboard, Friends, Mods and How it works are in More",
         "sign_in_default": "Sign in to access this feature",
         "good_morning": "Good Morning",
         "good_afternoon": "Good Afternoon",

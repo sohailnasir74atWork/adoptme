@@ -32,6 +32,7 @@
         "update_failed": "Impossible de mettre à jour l'offre. Réessaie."
     },
     "settings": {
+        "language": "Langue",
         "login_register": "Connexion / Inscription",
         "login_description": "Connecte-toi pour débloquer les notifs, les échanges, le chat et bien plus",
         "app_settings": "PARAMÈTRES DE L'APP",
@@ -946,6 +947,9 @@
         "news": "Actus"
     },
     "more_hub": {
+        "community": "Communauté",
+        "tools": "Outils",
+        "invite": "Inviter",
         "subtitle": "Fonds d'écran, serveurs, sécurité et actus",
         "wallpaper_desc": "Des fonds d'écran Adopt Me HD gratuits pour ton téléphone",
         "browse": "Voir",
@@ -1742,6 +1746,12 @@
         "report_count_other": "{{count}} signalements"
     },
     "home_tab": {
+        "action_scanner": "Scanner",
+        "action_my_stuff": "Mes objets",
+        "tile_games": "Jeux",
+        "play_collect_title": "Joue et collectionne",
+        "play_collect_sub": "Jeux, Pet Runway, cartes d’animaux et l’Œuf mystère",
+        "more_hint": "Classement, amis, modérateurs et Comment ça marche sont dans Plus",
         "sign_in_default": "Connecte-toi pour accéder à cette fonction",
         "good_morning": "Bonjour",
         "good_afternoon": "Bon après-midi",

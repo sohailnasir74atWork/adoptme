@@ -32,6 +32,7 @@
         "update_failed": "Angebot konnte nicht aktualisiert werden. Versuch es noch einmal."
     },
     "settings": {
+        "language": "Sprache",
         "login_register": "Anmelden / Registrieren",
         "login_description": "Melde dich an für Benachrichtigungen, Trades, Chat und vieles mehr",
         "app_settings": "APP-EINSTELLUNGEN",
@@ -928,6 +929,9 @@
         "news": "News"
     },
     "more_hub": {
+        "community": "Community",
+        "tools": "Tools",
+        "invite": "Einladen",
         "subtitle": "Wallpaper, Server, Sicherheit und News",
         "wallpaper_desc": "Kostenlose Adopt Me HD-Wallpaper fürs Handy",
         "browse": "Ansehen",
@@ -1707,6 +1711,12 @@
         "report_count_other": "{{count}} Meldungen"
     },
     "home_tab": {
+        "action_scanner": "Scanner",
+        "action_my_stuff": "Meine Sachen",
+        "tile_games": "Spiele",
+        "play_collect_title": "Spielen & Sammeln",
+        "play_collect_sub": "Spiele, Pet Runway, Haustierkarten und das Mystery-Ei",
+        "more_hint": "Bestenliste, Freunde, Mods und So funktioniert’s findest du unter Mehr",
         "sign_in_default": "Melde dich an, um diese Funktion zu nutzen",
         "good_morning": "Guten Morgen",
         "good_afternoon": "Guten Tag",

@@ -32,6 +32,7 @@
     "update_failed": "제안을 업데이트하지 못했습니다. 다시 시도하세요."
   },
   "settings": {
+    "language": "언어",
     "login_register": "로그인 / 회원가입",
     "login_description": "로그인하면 알림, 거래, 채팅 같은 기능을 모두 쓸 수 있어요",
     "app_settings": "앱 설정",
@@ -933,6 +934,9 @@
     "news": "소식"
   },
   "more_hub": {
+    "community": "커뮤니티",
+    "tools": "도구",
+    "invite": "초대",
     "subtitle": "배경화면, 서버, 안전, 소식",
     "wallpaper_desc": "휴대폰에 딱 맞는 입양하세요 HD 배경화면이 무료예요",
     "browse": "둘러보기",
@@ -1714,6 +1718,12 @@
     "report_count_other": "신고 {{count}}건"
   },
   "home_tab": {
+    "action_scanner": "스캐너",
+    "action_my_stuff": "내 물건",
+    "tile_games": "게임",
+    "play_collect_title": "플레이 & 수집",
+    "play_collect_sub": "게임, Pet Runway, 펫 카드, 미스터리 알",
+    "more_hint": "리더보드, 친구, 모더레이터, 사용 방법은 더보기에 있어요",
     "sign_in_default": "로그인하면 이 기능을 쓸 수 있어요",
     "good_morning": "좋은 아침이에요",
     "good_afternoon": "좋은 오후예요",

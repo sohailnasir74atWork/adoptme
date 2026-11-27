@@ -4,18 +4,23 @@
  * the More stack (./MoreNavigator), so the tab bar stays visible and tapping
  * the More tab again returns here.
  *
- * HD Wallpapers gets the full-width card; the rest share a two-column grid.
- * Icons come from scripts/more-hub/make-icons.mjs.
+ * HD Wallpapers gets the full-width card; then a Community row (Leaderboard,
+ * Friends, Mods, Birthdays, Invite — moved off Home with the simpler Home,
+ * 2026-11-27) and the Tools grid. Icons come from scripts/more-hub/make-icons.mjs
+ * and assets/home-actions.
  */
 
-import React, { useMemo } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Image, StatusBar, Share, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { useGlobalState } from '../GlobelStats';
 import { getThemeColors } from '../Helper/themeColors';
 import { useHaptic } from '../Helper/HepticFeedBack';
+import config from '../Helper/Environment';
+import GuidesScreen from '../SettingScreen/GuidesScreen';
+import SignInDrawer from '../Firebase/SigninDrawer';
 
 export const MORE_ICONS = {
   more: require('../../assets/more-hub/more.png'),
@@ -27,6 +32,10 @@ export const MORE_ICONS = {
   birthdays: require('../../assets/more-hub/birthdays.png'),
   reports: require('../../assets/more-hub/reports.png'),
   tracker: require('../../assets/more-hub/tracker.png'),
+  leaderboard: require('../../assets/home-actions/leaderboard.png'),
+  friends: require('../../assets/home-actions/friends.png'),
+  mods: require('../../assets/home-actions/mods.png'),
+  invite: require('../../assets/home-cards/squad.png'),
 };
 
 const chunkPairs = (items) => {
@@ -37,7 +46,9 @@ const chunkPairs = (items) => {
 
 const MoreHubScreen = ({ navigation, background }) => {
   const { t } = useTranslation();
-  const { theme, isAdmin } = useGlobalState();
+  const { theme, isAdmin, user } = useGlobalState();
+  const [showGuides, setShowGuides] = useState(false);
+  const [signinMessage, setSigninMessage] = useState('');
   const { triggerHapticFeedback } = useHaptic();
   const insets = useSafeAreaInsets();
   const isDarkMode = theme === 'dark';
@@ -48,7 +59,6 @@ const MoreHubScreen = ({ navigation, background }) => {
       { key: 'servers', screen: 'MoreServers', title: t('more_hub.servers_title'), desc: t('more_hub.servers_desc'), color: '#2563EB' },
       { key: 'scammer', screen: 'MoreScammers', title: t('tabs.scammer_db'), desc: t('more_hub.scammer_desc'), color: '#DC2626' },
       { key: 'news', screen: 'MoreNews', title: t('tabs.news'), desc: t('more_hub.news_desc'), color: '#EA580C' },
-      { key: 'birthdays', screen: 'Birthdays', title: t('birthdays.title'), desc: t('more_hub.birthdays_desc'), color: '#EC4899' },
       // Root-stack screen; its Home card went in 1a94b79 and players asked for it back.
       { key: 'tracker', screen: 'PetTracker', title: t('more_hub.tracker_title'), desc: t('more_hub.tracker_desc'), color: '#16A34A' },
       { key: 'reports', screen: 'MoreReport', title: t('reports.title'), desc: t('more_hub.reports_desc'), color: '#7C3AED' },
@@ -62,6 +72,24 @@ const MoreHubScreen = ({ navigation, background }) => {
     triggerHapticFeedback('impactLight');
     navigation.navigate(screen);
   };
+
+  const invite = async () => {
+    triggerHapticFeedback('impactLight');
+    const link = Platform.OS === 'ios' ? config.IOsShareLink : config.andriodShareLink;
+    try { await Share.share({ message: t('home_tab.share_message', { link }) }); } catch (_) { /* dismissed */ }
+  };
+
+  // Community: the Home quick actions and cards that moved here 2026-11-27.
+  const community = [
+    { key: 'leaderboard', label: t('home_tab.action_leaderboard'), color: '#F59E0B', onPress: () => open('LeaderboardScreen') },
+    {
+      key: 'friends', label: t('home_tab.action_friends'), color: '#EC4899',
+      onPress: () => (user?.id ? open('SocialDashboardScreen') : setSigninMessage(t('home_tab.signin_friends'))),
+    },
+    { key: 'mods', label: t('home_tab.action_mods'), color: '#0EA5E9', onPress: () => open('ModsScreen') },
+    { key: 'birthdays', label: t('birthdays.title'), color: '#EC4899', onPress: () => open('Birthdays') },
+    { key: 'invite', label: t('more_hub.invite'), color: '#6366F1', onPress: invite },
+  ];
 
   return (
     <View style={[styles.flex1, { backgroundColor: background || c.bg }]}>
@@ -91,6 +119,19 @@ const MoreHubScreen = ({ navigation, background }) => {
           <Image resizeMethod="resize" source={MORE_ICONS.wallpaper} style={styles.heroIcon} resizeMode="contain" />
         </TouchableOpacity>
 
+        <Text style={[styles.groupTitle, { color: c.textSecondary }]}>{t('more_hub.community')}</Text>
+        <View style={[styles.communityRow, { backgroundColor: c.cardBg, borderColor: c.cardBorder }]}>
+          {community.map((item) => (
+            <TouchableOpacity key={item.key} style={styles.communityBtn} onPress={item.onPress} activeOpacity={0.75}>
+              <View style={[styles.communityIcon, { backgroundColor: item.color + (isDarkMode ? '24' : '14') }]}>
+                <Image resizeMethod="resize" source={MORE_ICONS[item.key]} style={styles.communityImage} resizeMode="contain" />
+              </View>
+              <Text style={[styles.communityLabel, { color: c.textSecondary }]} numberOfLines={1}>{item.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={[styles.groupTitle, { color: c.textSecondary }]}>{t('more_hub.tools')}</Text>
         {chunkPairs(cards).map((row) => (
           <View key={row[0].key} style={styles.row}>
             {row.map((card) => (
@@ -114,7 +155,23 @@ const MoreHubScreen = ({ navigation, background }) => {
             {row.length === 1 && <View style={styles.cardSpacer} />}
           </View>
         ))}
+
+        <TouchableOpacity style={styles.guidesLink} onPress={() => setShowGuides(true)} activeOpacity={0.7}>
+          <Icon name="help-circle-outline" size={16} color={c.textSecondary} />
+          <Text style={[styles.guidesText, { color: c.textSecondary }]}>
+            {t('guides.link_text', { defaultValue: 'How It Works — Learn about all features' })}
+          </Text>
+        </TouchableOpacity>
       </ScrollView>
+
+      <GuidesScreen visible={showGuides} onClose={() => setShowGuides(false)} />
+      <SignInDrawer
+        visible={!!signinMessage}
+        onClose={() => setSigninMessage('')}
+        selectedTheme={{ colors: { background: c.bg, text: c.text } }}
+        screen="More"
+        message={signinMessage}
+      />
     </View>
   );
 };
@@ -146,6 +203,17 @@ const styles = StyleSheet.create({
   heroBtnText: { color: '#7C3AED', fontSize: 12.5, fontWeight: '800' },
   heroIcon: { width: 96, height: 96 },
 
+  groupTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6, marginBottom: 8, marginLeft: 2 },
+  communityRow: {
+    flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 14, paddingHorizontal: 4,
+    borderRadius: 20, borderWidth: 1, marginBottom: 14,
+  },
+  communityBtn: { flex: 1, alignItems: 'center', gap: 6 },
+  communityIcon: { width: 50, height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  communityImage: { width: 40, height: 40 },
+  communityLabel: { fontSize: 10.5, fontWeight: '600', textAlign: 'center' },
+  guidesLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14 },
+  guidesText: { fontSize: 13, fontWeight: '500' },
   row: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   card: {
     flex: 1, minHeight: 148, padding: 14, borderRadius: 20, borderWidth: 1, overflow: 'hidden',

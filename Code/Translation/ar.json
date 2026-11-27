@@ -32,6 +32,7 @@
         "update_failed": "تعذّر تحديث العرض. حاول مرة أخرى."
     },
     "settings": {
+        "language": "اللغة",
         "login_register": "تسجيل الدخول / إنشاء حساب",
         "login_description": "سجّل الدخول لتصلك الإشعارات وتتبادل وتدردش، وأكثر",
         "app_settings": "إعدادات التطبيق",
@@ -998,6 +999,9 @@
         "news": "الأخبار"
     },
     "more_hub": {
+        "community": "المجتمع",
+        "tools": "الأدوات",
+        "invite": "دعوة",
         "subtitle": "خلفيات وسيرفرات وأمان وأخبار",
         "wallpaper_desc": "خلفيات Adopt Me بدقة HD مجانًا لجوالك",
         "browse": "تصفّح",
@@ -1844,6 +1848,12 @@
         "report_count_other": "{{count}} بلاغ"
     },
     "home_tab": {
+        "action_scanner": "الماسح",
+        "action_my_stuff": "أغراضي",
+        "tile_games": "الألعاب",
+        "play_collect_title": "العب واجمع",
+        "play_collect_sub": "الألعاب و Pet Runway وبطاقات الحيوانات والبيضة الغامضة",
+        "more_hint": "المتصدرون والأصدقاء والمشرفون وطريقة العمل موجودة في المزيد",
         "sign_in_default": "سجّل الدخول لتستخدم هذه الميزة",
         "good_morning": "صباح الخير",
         "good_afternoon": "نهارك سعيد",

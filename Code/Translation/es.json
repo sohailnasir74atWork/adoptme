@@ -32,6 +32,7 @@
         "update_failed": "No se pudo actualizar la oferta. Inténtalo de nuevo."
     },
     "settings": {
+        "language": "Idioma",
         "login_register": "Iniciar sesión / Registrarse",
         "login_description": "Inicia sesión para recibir notificaciones, tradear, chatear y mucho más",
         "app_settings": "AJUSTES DE LA APP",
@@ -946,6 +947,9 @@
         "news": "Noticias"
     },
     "more_hub": {
+        "community": "Comunidad",
+        "tools": "Herramientas",
+        "invite": "Invitar",
         "subtitle": "Fondos, servidores, seguridad y novedades",
         "wallpaper_desc": "Fondos HD de Adopt Me gratis para tu celular",
         "browse": "Ver",
@@ -1742,6 +1746,12 @@
         "report_count_other": "{{count}} reportes"
     },
     "home_tab": {
+        "action_scanner": "Escáner",
+        "action_my_stuff": "Mis cosas",
+        "tile_games": "Juegos",
+        "play_collect_title": "Juega y colecciona",
+        "play_collect_sub": "Juegos, Pet Runway, cartas de mascotas y el Huevo misterioso",
+        "more_hint": "Clasificación, amigos, moderadores y Cómo funciona están en Más",
         "sign_in_default": "Inicia sesión para usar esta función",
         "good_morning": "Buenos días",
         "good_afternoon": "Buenas tardes",

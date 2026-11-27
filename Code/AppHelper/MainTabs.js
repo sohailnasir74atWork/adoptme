@@ -5,6 +5,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Icon from 'react-native-vector-icons/Ionicons';
 import CalculatorTab, { CalcValuesSwitch, CALC_VIEW } from '../Homescreen/CalculatorTab';
 import { subscribeCounterRequest } from '../CounterOffer/counterOffer';
+import { subscribeCalcView, CALC_REQUEST } from '../Homescreen/calcRequests';
 import ValueScreen from '../ValuesScreen/ValueScreen';
 
 import { ChatStack } from '../ChatScreen/ChatNavigator';
@@ -205,6 +206,8 @@ const MainTabs = React.memo(({ selectedTheme, chatFocused, setChatFocused, modal
   const [calcView, setCalcView] = useState(CALC_VIEW.CALC);
   // A feed "Counter" lands on the calculator, never on Values.
   useEffect(() => subscribeCounterRequest(() => setCalcView(CALC_VIEW.CALC)), []);
+  // Home quick actions: "Pet Values" lands on Values, "Scanner" on the calculator.
+  useEffect(() => subscribeCalcView((kind) => setCalcView(kind === CALC_REQUEST.VALUES ? CALC_VIEW.VALUES : CALC_VIEW.CALC)), []);
   const renderCalculator = useCallback(() => <CalculatorTab view={calcView} selectedTheme={selectedTheme} />, [calcView, selectedTheme]);
   const renderTrade = useCallback(() => (
     <TradeStack

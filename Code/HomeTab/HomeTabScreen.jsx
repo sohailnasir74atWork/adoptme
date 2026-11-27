@@ -1,7 +1,7 @@
 import React, { useMemo, useCallback, useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Image, Platform, Dimensions, Share, StatusBar, Modal, Animated,
+  Image, Dimensions, StatusBar, Animated,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import FontAwesome from 'react-native-vector-icons/FontAwesome6';
@@ -11,7 +11,6 @@ import { useLocalState } from '../LocalGlobelStats';
 import { doc, getDoc } from '@react-native-firebase/firestore';
 import config from '../Helper/Environment';
 import { useTranslation } from 'react-i18next';
-import { setAppLanguage, loadLanguage, AVAILABLE_LANGUAGES } from '../../i18n';
 import { useNavigation, useFocusEffect, useIsFocused } from '@react-navigation/native';
 
 import { getStarStatus } from '../Engagement/starUtils';
@@ -20,17 +19,17 @@ import { getUserXP, getLevelFromXP, getXPProgress, getNextLevel } from '../Engag
 import StatusFeed from '../Design/StatusFeed';
 import SignInDrawer from '../Firebase/SigninDrawer';
 import TrendingPets from './TrendingPets';
-import GuidesScreen from '../SettingScreen/GuidesScreen';
 import FramedAvatar from '../ChatScreen/GroupChat/FramedAvatar';
 import { getMyCosmetics, syncMyCosmetics, getCachedEggData, getCachedUsername, setCachedUsername, getCachedAvatar, setCachedAvatar } from '../Helper/cosmeticsCache';
 import SafeLottieView from '../Helper/SafeLottieView';
-import HomeCardArt from './HomeCardArt';
 import { getBrief, homeHighlight, splitDuration } from '../Helper/staffElections';
 import { syncTradeInventory, setDreamKeyLocal, cachedMatchCount } from '../Helper/tradeMatch';
-import PetCardsHomeCard from '../PetCards/PetCardsHomeCard';
+import { getCardsState, setCardsUser } from '../PetCards/cardsApi';
+import { packsAvailable } from '../PetCards/cardMath';
+import { requestCalc, CALC_REQUEST } from '../Homescreen/calcRequests';
 import BirthdayHomeCard from '../Birthdays/BirthdayHomeCard';
 import { openReportForm } from '../Reports/openReportForm';
-import { GAMES, GAME_ICONS, openMiniGame } from '../Engagement/miniGames';
+import { GAME_ICONS } from '../Engagement/miniGames';
 import BannerAdComponent from '../Ads/bannerAds';
 import {
   VALUE_SOURCE,
@@ -98,8 +97,6 @@ const HomeTabScreen = ({ selectedTheme }) => {
   const insets = useSafeAreaInsets();
 
   const [canClaimStar, setCanClaimStar] = useState(false);
-  const [showLangPicker, setShowLangPicker] = useState(false);
-  const [showGuides, setShowGuides] = useState(false);
   const [userXP, setUserXP] = useState(() => {
     const cached = getCachedEggData();
     return { total: cached.xp || 0, level: 1 };
@@ -125,14 +122,6 @@ const HomeTabScreen = ({ selectedTheme }) => {
   };
   // Cosmetics: init from MMKV (instant), then re-sync from DB
   const [myCosmetics, setMyCosmetics] = useState(() => getMyCosmetics());
-
-  const currentLang = AVAILABLE_LANGUAGES.find(l => l.code === i18n.language) || AVAILABLE_LANGUAGES[0];
-
-  const changeLanguage = async (langCode) => {
-    await loadLanguage(langCode);
-    await setAppLanguage(langCode);
-    setShowLangPicker(false);
-  };
 
   // ── Set status bar to light when Home screen is focused ──
   useFocusEffect(
@@ -246,14 +235,41 @@ const HomeTabScreen = ({ selectedTheme }) => {
     getStarStatus(appdatabase, user.id).then(s => setCanClaimStar(!!s?.canClaim));
   }, [user?.id, appdatabase]);
 
+  // 🃏 Pet Cards tile dot: a free pack is waiting (cards_state, cached 2 min in cardsApi).
+  const [packReady, setPackReady] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!user?.id) { setPackReady(false); return undefined; }
+      let live = true;
+      setCardsUser(user.id);
+      getCardsState()
+        .then((st) => { if (live) setPackReady(packsAvailable(st?.wallet) > 0); })
+        .catch(() => { if (live) setPackReady(false); });
+      return () => { live = false; };
+    }, [user?.id])
+  );
+
   // ── Quick Action Items ──
+  // Simpler Home (Option A, 2026-11-27): the tools people use. Leaderboard,
+  // Friends and Mods moved to More ▸ Community (each was used by <3% of
+  // monthly users); Pet Values opens the Calculator tab's Values side instead
+  // of a second copy of the Values screen.
   const quickActions = useMemo(() => [
-    { key: 'values', image: require('../../assets/home-actions/pet-values.png'), label: t('home_tab.action_pet_values'), color: '#2563EB', onPress: () => navigation.navigate('ValueScreen') },
-    { key: 'topRated', image: require('../../assets/home-actions/leaderboard.png'), label: t('home_tab.action_leaderboard', { defaultValue: 'Leaderboard' }), color: '#F59E0B', onPress: () => navigation.navigate('LeaderboardScreen') },
+    { key: 'values', image: require('../../assets/home-actions/pet-values.png'), label: t('home_tab.action_pet_values'), color: '#2563EB', onPress: () => { requestCalc(CALC_REQUEST.VALUES); navigation.navigate('Calculator'); } },
+    { key: 'scanner', image: require('../../assets/home-actions/scanner.png'), label: t('home_tab.action_scanner'), color: '#6366F1', isNew: true, onPress: () => { requestCalc(CALC_REQUEST.SCANNER); navigation.navigate('Calculator'); } },
+    { key: 'match', image: require('../../assets/home-cards/match.png'), label: t('trade_match.title'), color: '#7C3AED', hasBadge: tradeMatchCount > 0, onPress: () => requireSignIn(() => navigation.navigate('TradeMatch'), t('trade_match.sign_in')) },
+    { key: 'stuff', image: require('../../assets/home-actions/my-stuff.png'), label: t('home_tab.action_my_stuff'), color: '#F97316', onPress: () => requireSignIn(() => navigation.navigate('MyStuffScreen'), t('home_tab.signin_my_stuff')) },
     { key: 'stars', image: require('../../assets/home-actions/badges.png'), label: t('home_tab.action_badges'), color: '#FB923C', onPress: () => requireSignIn(() => navigation.navigate('BadgesScreen'), t('home_tab.signin_claim_stars')), hasBadge: canClaimStar },
-    { key: 'following', image: require('../../assets/home-actions/friends.png'), label: t('home_tab.action_friends'), color: '#EC4899', onPress: () => requireSignIn(() => navigation.navigate('SocialDashboardScreen'), t('home_tab.signin_friends')) },
-    { key: 'mods', image: require('../../assets/home-actions/mods.png'), label: t('home_tab.action_mods', { defaultValue: 'Mods' }), color: '#0EA5E9', onPress: () => navigation.navigate('ModsScreen') },
-  ], [t, i18n.language, navigation, canClaimStar, user?.id]);
+  ], [t, i18n.language, navigation, canClaimStar, tradeMatchCount, user?.id]);
+
+  // ── Play & collect tiles (one card instead of the Pet Cards, Pet Runway,
+  // cosmetics and mini-games cards). Pet Runway works signed out, as before.
+  const playTiles = useMemo(() => [
+    { key: 'games', image: GAME_ICONS.controller, label: t('home_tab.tile_games'), onPress: () => requireSignIn(() => navigation.navigate('GameHub'), t('mini_games.sign_in')) },
+    { key: 'runway', image: GAME_ICONS.runway, label: t('mini_games.runway_name'), onPress: () => navigation.navigate('PetRunway') },
+    { key: 'cards', image: require('../../assets/pet-cards/icons/cards.png'), label: t('pet_cards.title'), dot: packReady, onPress: () => requireSignIn(() => navigation.navigate('PetCards'), t('pet_cards.sign_in')) },
+    { key: 'egg', image: require('../../assets/home-actions/mystery-egg.png'), label: t('home_tab.game_mystery_egg'), onPress: () => requireSignIn(() => navigation.navigate('MysteryEggScreen'), t('home_tab.signin_mystery_egg')) },
+  ], [t, i18n.language, navigation, packReady, user?.id]);
 
   // ── XP computed values ──
   const currentLevel = useMemo(() => getLevelFromXP(userXP.total), [userXP.total]);
@@ -303,15 +319,6 @@ const HomeTabScreen = ({ selectedTheme }) => {
     if (hour < 17) return t('home_tab.good_afternoon', 'Good Afternoon');
     return t('home_tab.good_evening', 'Good Evening');
   }, [t, i18n.language]);
-
-  const handleShare = async () => {
-    const link = Platform.OS === 'ios' ? config.IOsShareLink : config.andriodShareLink;
-    try {
-      await Share.share({
-        message: t('home_tab.share_message', { link }),
-      });
-    } catch (_) { }
-  };
 
   // ── Pet value lookup (same logic as TradeJournal) ──
   //
@@ -392,15 +399,8 @@ const HomeTabScreen = ({ selectedTheme }) => {
                 {user?.displayName || getCachedUsername() || t('home_tab.pet_lover_default')}
               </Text>
             </View>
-            {/* Language + Avatar */}
+            {/* Avatar (opens Settings; the language picker moved there 2026-11-27) */}
             <View style={styles.heroRightGroup}>
-              <TouchableOpacity
-                onPress={() => setShowLangPicker(true)}
-                activeOpacity={0.7}
-                style={styles.langIcon}
-              >
-                <Text style={styles.langIconText}>{currentLang.flag}</Text>
-              </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => navigation.navigate('Setting')}
                 activeOpacity={0.8}
@@ -635,12 +635,6 @@ const HomeTabScreen = ({ selectedTheme }) => {
             ))}
           </View>
 
-          {/* ═══ BIRTHDAYS: your celebration, the "show it?" ask, or today's birthdays ═══ */}
-          <BirthdayHomeCard userId={user?.id} userName={user?.displayName} />
-
-          {/* ═══ PET CARDS ═══ */}
-          <PetCardsHomeCard userId={user?.id} requireSignIn={requireSignIn} />
-
           {/* ═══ STAFF ELECTIONS: slim button, only once the switch is on.
               Until then admins reach it from Admin Dashboard → Elections. ═══ */}
           {electionsEnabled && (
@@ -667,48 +661,8 @@ const HomeTabScreen = ({ selectedTheme }) => {
             </TouchableOpacity>
           )}
 
-          {/* ═══ TRADE MATCH ═══ */}
-          <TouchableOpacity
-            style={styles.tradeMatchCard}
-            onPress={() => requireSignIn(() => navigation.navigate('TradeMatch'), t('trade_match.sign_in'))}
-            activeOpacity={0.85}
-          >
-            <HomeCardArt name="match" />
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.tradeMatchTitle}>{t('trade_match.title')}</Text>
-                <View style={styles.tradeMatchNew}>
-                  <Text style={styles.tradeMatchNewText}>{t('home_tab.new')}</Text>
-                </View>
-              </View>
-              <Text style={styles.tradeMatchSub} numberOfLines={2}>
-                {tradeMatchCount > 0
-                  ? t('trade_match.home_sub_count', { count: tradeMatchCount })
-                  : t('trade_match.home_sub')}
-              </Text>
-            </View>
-            <FontAwesome name="chevron-right" size={14} color="#fff" />
-          </TouchableOpacity>
-
-          {/* ═══ PET RUNWAY: design-a-pet-card game (Phase 1, works signed out too). Took the Squad
-               card's place 2026-10-31 (owner); Squad still opens from the Elections screen. ═══ */}
-          <TouchableOpacity
-            style={[styles.tradeMatchCard, { backgroundColor: '#FF4F9A' }]}
-            onPress={() => navigation.navigate('PetRunway')}
-            activeOpacity={0.85}
-          >
-            <Image resizeMethod="resize" source={GAME_ICONS.runway} style={styles.miniGamesIcon} resizeMode="contain" />
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.tradeMatchTitle}>{t('mini_games.runway_name')}</Text>
-                <View style={styles.tradeMatchNew}>
-                  <Text style={[styles.tradeMatchNewText, { color: '#BE185D' }]}>{t('home_tab.new')}</Text>
-                </View>
-              </View>
-              <Text style={styles.tradeMatchSub} numberOfLines={2}>{t('mini_games.runway_desc')}</Text>
-            </View>
-            <FontAwesome name="chevron-right" size={14} color="#fff" />
-          </TouchableOpacity>
+          {/* ═══ Market (Trending Pets): the main reason people open the app ═══ */}
+          <TrendingPets isDarkMode={isDarkMode} navigation={navigation} />
 
           {/* ═══ STATUS FEED (Stories) ═══ */}
           <StatusFeed
@@ -719,69 +673,12 @@ const HomeTabScreen = ({ selectedTheme }) => {
             onRequireSignIn={() => setSigninDrawerVisible(true)}
           />
 
-          {/* ═══ SECTION: Trending Pets ═══ */}
-          <TrendingPets isDarkMode={isDarkMode} navigation={navigation} />
+          {/* ═══ BIRTHDAYS: shows only on birthday days (yours, yours soon, or players' today) ═══ */}
+          <BirthdayHomeCard userId={user?.id} userName={user?.displayName} />
 
-          {/* ═══ SECTION 3: Cosmetics ═══ */}
-          <View style={styles.section}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-              <Image resizeMethod="resize" source={require('../../assets/home-actions/cosmetics.png')} style={styles.cosmeticsSectionIcon} resizeMode="contain" />
-              <Text style={[styles.sectionTitle, { color: selectedTheme.colors.text, marginBottom: 0 }]}>{t('home_tab.cosmetics_title')}</Text>
-            </View>
-            <View style={styles.cosmeticsCards}>
-              {/* 🥚 Hatch eggs to earn cosmetics */}
-              <TouchableOpacity
-                style={[
-                  styles.cosmeticCard,
-                  {
-                    backgroundColor: isDarkMode ? 'rgba(236,72,153,0.12)' : '#FDF2F8',
-                    borderColor: isDarkMode ? 'rgba(236,72,153,0.3)' : '#FBCFE8',
-                  },
-                ]}
-                onPress={() => requireSignIn(() => navigation.navigate('MysteryEggScreen'), t('home_tab.signin_mystery_egg'))}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.cosmeticIcon, { backgroundColor: '#EC4899' }]}>
-                  <Image resizeMethod="resize" source={require('../../assets/home-actions/mystery-egg.png')} style={styles.cosmeticCardImage} resizeMode="contain" />
-                </View>
-                <View style={styles.cosmeticCardContent}>
-                  <View style={styles.cosmeticTitleRow}>
-                    <Text style={[styles.cosmeticCardTitle, { color: selectedTheme.colors.text }]}>
-                      {t('home_tab.game_mystery_egg')}
-                    </Text>
-                    <View style={styles.cosmeticNewBadge}>
-                      <Text style={styles.cosmeticNewBadgeText}>{t('home_tab.new')}</Text>
-                    </View>
-                  </View>
-                  <Text style={[styles.cosmeticCardDesc, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>{t('home_tab.cosmetics_egg_desc')}</Text>
-                </View>
-                <FontAwesome name="chevron-right" size={14} color={isDarkMode ? '#64748B' : '#94A3B8'} solid />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.cosmeticCard,
-                  {
-                    backgroundColor: isDarkMode ? 'rgba(139,92,246,0.12)' : '#F5F3FF',
-                    borderColor: isDarkMode ? 'rgba(139,92,246,0.3)' : '#DDD6FE',
-                  },
-                ]}
-                onPress={() => requireSignIn(() => navigation.navigate('MyCosmeticsScreen'), t('home_tab.signin_cosmetics'))}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.cosmeticIcon, { backgroundColor: '#8B5CF6' }]}>
-                  <Image resizeMethod="resize" source={require('../../assets/home-actions/cosmetics.png')} style={styles.cosmeticCardImage} resizeMode="contain" />
-                </View>
-                <View style={styles.cosmeticCardContent}>
-                  <Text style={[styles.cosmeticCardTitle, { color: selectedTheme.colors.text }]}>{t('home_tab.action_cosmetics')}</Text>
-                  <Text style={[styles.cosmeticCardDesc, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>{t('home_tab.cosmetics_collection_desc')}</Text>
-                </View>
-                <FontAwesome name="chevron-right" size={14} color={isDarkMode ? '#64748B' : '#94A3B8'} solid />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* ═══ MINI GAMES: the card opens the Game Hub, each icon opens its game ═══ */}
+          {/* ═══ PLAY & COLLECT: Game Hub, Pet Runway, Pet Cards, Mystery Egg in one card
+               (simpler Home 2026-11-27; replaced the Pet Cards, Pet Runway, cosmetics and
+               mini-games cards). The header opens the Game Hub. ═══ */}
           <View style={styles.miniGamesCard}>
             <TouchableOpacity
               style={styles.miniGamesHead}
@@ -790,67 +687,38 @@ const HomeTabScreen = ({ selectedTheme }) => {
             >
               <Image resizeMethod="resize" source={GAME_ICONS.controller} style={styles.miniGamesIcon} resizeMode="contain" />
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={styles.tradeMatchTitle}>{t('home_tab.mini_games_title')}</Text>
-                  <View style={styles.tradeMatchNew}>
-                    <Text style={styles.tradeMatchNewText}>{t('home_tab.new')}</Text>
-                  </View>
-                </View>
-                <Text style={styles.tradeMatchSub} numberOfLines={2}>{t('mini_games.home_sub')}</Text>
+                <Text style={styles.tradeMatchTitle}>{t('home_tab.play_collect_title')}</Text>
+                <Text style={styles.tradeMatchSub} numberOfLines={2}>{t('home_tab.play_collect_sub')}</Text>
               </View>
               <FontAwesome name="chevron-right" size={14} color="#fff" />
             </TouchableOpacity>
             <View style={styles.miniGamesStrip}>
-              {GAMES.map((g) => (
+              {playTiles.map((tile) => (
                 <TouchableOpacity
-                  key={g.id}
-                  style={styles.miniGamesTile}
-                  onPress={() => requireSignIn(() => openMiniGame(navigation, g.id), t('mini_games.sign_in'))}
+                  key={tile.key}
+                  style={styles.playTile}
+                  onPress={tile.onPress}
                   activeOpacity={0.8}
                 >
-                  <Image resizeMethod="resize" source={GAME_ICONS[g.id]} style={styles.miniGamesTileIcon} resizeMode="contain" />
-                  <Text style={styles.miniGamesTileText} numberOfLines={1}>{t(`mini_games.${g.id}_short`)}</Text>
+                  <Image resizeMethod="resize" source={tile.image} style={styles.playTileIcon} resizeMode="contain" />
+                  <Text style={styles.miniGamesTileText} numberOfLines={1}>{tile.label}</Text>
+                  {tile.dot && <View style={styles.playTileDot} />}
                 </TouchableOpacity>
               ))}
             </View>
           </View>
 
-          {/* ═══ SECTION 4: Share Button ═══ */}
-          <View style={styles.section}>
-            <TouchableOpacity
-              style={styles.shareButton}
-              onPress={handleShare}
-              activeOpacity={0.85}
-            >
-              <FontAwesome name="paw" size={18} color="#fff" solid />
-              <Text style={styles.shareButtonText}>{t('home_tab.invite_friends_play')}</Text>
-              <FontAwesome name="paper-plane" size={14} color="#fff" solid />
-            </TouchableOpacity>
-          </View>
-
-          {/* ═══ How It Works — bottom text link ═══ */}
+          {/* ═══ Where the old Home items went ═══ */}
           <TouchableOpacity
             style={styles.guidesLink}
-            onPress={() => setShowGuides(true)}
+            onPress={() => navigation.navigate('More')}
             activeOpacity={0.7}
           >
             <FontAwesome name="circle-question" size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} />
-            <Text style={[styles.guidesLinkText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
-              {t('guides.link_text', { defaultValue: 'How It Works — Learn about all features' })}
+            <Text style={[styles.guidesLinkText, { color: isDarkMode ? '#94A3B8' : '#64748B' }]} numberOfLines={2}>
+              {t('home_tab.more_hint')}
             </Text>
           </TouchableOpacity>
-
-          {/* ═══ SECTION 5: Footer ═══ */}
-          <View style={styles.footer}>
-            <Image resizeMethod="resize"
-              source={require('../../assets/splashscreen.webp')}
-              style={styles.footerLogo}
-              resizeMode="contain"
-            />
-            <Text style={[styles.footerText, { color: isDarkMode ? config.darkColors.textMuted : '#BBB' }]}>
-              {t('home_tab.made_with_love')}
-            </Text>
-          </View>
 
         </View>
       </ScrollView>
@@ -862,9 +730,6 @@ const HomeTabScreen = ({ selectedTheme }) => {
 
 
 
-      {/* 📖 Guides Modal */}
-      <GuidesScreen visible={showGuides} onClose={() => setShowGuides(false)} />
-
       {/* 🔐 Sign In Drawer (for StatusFeed) */}
       <SignInDrawer
         visible={isSigninDrawerVisible}
@@ -874,43 +739,6 @@ const HomeTabScreen = ({ selectedTheme }) => {
         message={signinMessage}
       />
 
-      {/* 🌐 Language Picker Modal */}
-      <Modal visible={showLangPicker} animationType="fade" transparent>
-        <TouchableOpacity
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 }}
-          activeOpacity={1}
-          onPress={() => setShowLangPicker(false)}
-        >
-          <TouchableOpacity activeOpacity={1} style={{
-            backgroundColor: isDarkMode ? '#1e293b' : '#fff',
-            borderRadius: 20, padding: 20, width: '100%', maxWidth: 340,
-          }}>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: isDarkMode ? '#f1f5f9' : '#111', marginBottom: 16, textAlign: 'center' }}>
-              {t('home_tab.choose_language')}
-            </Text>
-            {AVAILABLE_LANGUAGES.map(lang => {
-              const isActive = i18n.language === lang.code;
-              return (
-                <TouchableOpacity
-                  key={lang.code}
-                  style={{
-                    flexDirection: 'row', alignItems: 'center', paddingVertical: 11, paddingHorizontal: 14,
-                    borderRadius: 12, marginBottom: 4,
-                    backgroundColor: isActive ? (isDarkMode ? '#3B82F620' : '#EFF6FF') : 'transparent',
-                  }}
-                  onPress={() => changeLanguage(lang.code)}
-                >
-                  <Text style={{ fontSize: 22, marginRight: 12 }}>{lang.flag}</Text>
-                  <Text style={{ fontSize: 14, fontWeight: isActive ? '800' : '500', color: isDarkMode ? '#f1f5f9' : '#111', flex: 1 }}>
-                    {lang.name}
-                  </Text>
-                  {isActive && <Text style={{ fontSize: 14, color: '#3B82F6' }}>✓</Text>}
-                </TouchableOpacity>
-              );
-            })}
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
     </View>
   );
 };
@@ -1270,6 +1098,20 @@ const styles = StyleSheet.create({
   },
   miniGamesTileIcon: { width: 30, height: 30 },
   miniGamesTileText: { color: '#fff', fontSize: 9, fontWeight: '700', paddingHorizontal: 2 },
+  playTile: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    paddingTop: 8,
+    paddingBottom: 7,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  playTileIcon: { width: 36, height: 36 },
+  playTileDot: {
+    position: 'absolute', top: 5, right: 8, width: 10, height: 10, borderRadius: 5,
+    backgroundColor: '#EF4444', borderWidth: 1.5, borderColor: '#fff',
+  },
   tradeMatchNewText: { color: '#6D28D9', fontSize: 9, fontWeight: '900' },
   section: {
     paddingHorizontal: 16,

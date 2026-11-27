@@ -53,6 +53,7 @@ import { useTranslation } from 'react-i18next';
 import { getFlag } from '../Helper/CountryCheck';
 import { showSuccessMessage, showErrorMessage } from '../Helper/MessageHelper';
 import { setAppLanguage, loadLanguage } from '../../i18n';
+import LanguagePickerModal, { currentLanguage } from '../HomeTab/LanguagePickerModal';
 import { safeCompressImage } from '../Helper/safeCompressImage';
 import RNFS from 'react-native-fs';
 import FramedAvatar from '../ChatScreen/GroupChat/FramedAvatar';
@@ -539,6 +540,7 @@ export default function SettingsScreen({ selectedTheme }) {
   // selectedUser (it does not wait for isVisible), so it is only mounted
   // while open or sliding closed: target = who it shows, visible = open.
   const [showPublicProfile, setShowPublicProfile] = useState(false);
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [publicProfileTarget, setPublicProfileTarget] = useState(null);
   const publicProfileCloseTimer = useRef(null);
   const [newDisplayName, setNewDisplayName] = useState('');
@@ -3246,6 +3248,10 @@ export default function SettingsScreen({ selectedTheme }) {
             />
             <SettingsRow rs={rs} icon="pulse-outline" label={t('settings.haptic_feedback')}
               switchValue={localState.isHaptic} onSwitch={handleToggle} />
+            {/* Language: moved here from the Home hero flag (simpler Home, 2026-11-27). Free for everyone. */}
+            <SettingsRow rs={rs} icon="language-outline" label={t('settings.language')}
+              value={`${currentLanguage(i18n.language).flag} ${currentLanguage(i18n.language).name}`} chevron
+              onPress={() => setShowLanguagePicker(true)} />
           </SettingsGroup>
 
           <SettingsGroup rs={rs} title={t('settings.section_help')}>
@@ -3295,6 +3301,7 @@ export default function SettingsScreen({ selectedTheme }) {
 
       {/* 📖 Guides Modal */}
       <GuidesScreen visible={showGuidesModal} onClose={() => setShowGuidesModal(false)} />
+      <LanguagePickerModal visible={showLanguagePicker} onClose={() => setShowLanguagePicker(false)} isDarkMode={isDarkMode} />
 
       {/* Roblox account sheet: the username box + Verify used to sit inline. */}
       <Modal
