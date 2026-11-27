@@ -46,6 +46,25 @@ const NESTED_PUSH_ROUTES = {
 };
 
 /**
+ * Open what a tapped push points to (Helper/pushTargets.js), with the same
+ * cold-start retry as openPushRoute. Never throws.
+ */
+export function openPushTarget(target, tries = 0) {
+  if (!target) return;
+  if (target.route) {
+    openPushRoute(target.route);
+    return;
+  }
+  try {
+    if (navigationRef.isReady()) {
+      navigationRef.navigate(target.name, target.params);
+    } else if (tries < 20) {
+      setTimeout(() => openPushTarget(target, tries + 1), 300);
+    }
+  } catch (_) {}
+}
+
+/**
  * Open the screen a tapped notification points to. On a cold start the
  * navigator mounts after the tap is delivered, so retry for a few seconds.
  */

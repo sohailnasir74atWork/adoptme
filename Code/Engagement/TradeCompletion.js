@@ -6,7 +6,7 @@
  * 1. User finishes calculating a trade in HomeScreen
  * 2. Taps "📓 I Traded!" button
  * 3. Modal asks: Rate trade (Win/Fair/Loss) + optional notes
- * 4. Trade saved to RTDB tradeJournal → XP awarded
+ * 4. Trade saved to RTDB tradeJournal → counts toward the trade badges
  * 5. Auto-updates owned pets: removes gave items, adds got items
  */
 
@@ -23,6 +23,7 @@ import SwipeableBottomDrawer from '../Helper/SwipeableBottomDrawer';
 import { getThemeColors } from '../Helper/themeColors';
 import { useLocalState } from '../LocalGlobelStats';
 import { maybeAskForReview } from '../AppHelper/reviewPrompt';
+import { countLoggedTrade } from '../ChatScreen/GroupChat/badgeUtils';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -79,13 +80,15 @@ const TradeCompletion = ({
       });
 
       // Update running trade stats
+      let loggedTotal = 0;
       try {
         const gv = gave.reduce((s, p) => s + (Number(p.value || p.Value) || 0), 0);
         const gtv = got.reduce((s, p) => s + (Number(p.value || p.Value) || 0), 0);
         const statsSnap = await get(ref(db, `tradeStats/${uid}`));
         const cur = statsSnap.exists() ? statsSnap.val() : { total: 0, wins: 0, fairs: 0, losses: 0, totalGave: 0, totalGot: 0 };
+        loggedTotal = (cur.total || 0) + 1;
         await set(ref(db, `tradeStats/${uid}`), {
-          total: (cur.total || 0) + 1,
+          total: loggedTotal,
           wins: (cur.wins || 0) + (selectedRating === 'win' ? 1 : 0),
           fairs: (cur.fairs || 0) + (selectedRating === 'fair' ? 1 : 0),
           losses: (cur.losses || 0) + (selectedRating === 'loss' ? 1 : 0),
@@ -93,6 +96,10 @@ const TradeCompletion = ({
           totalGot: (cur.totalGot || 0) + gtv,
         });
       } catch (e) { console.warn('[TradeCompletion] stats update error:', e?.message); }
+
+      // 🏅 Logged trades count toward the trade badges (firstTrade → centurion,
+      // nightOwl). Fire-and-forget: a badge failure never blocks the save.
+      countLoggedTrade(db, uid, loggedTotal).catch(() => { });
 
       // Auto-update owned pets inventory
       let addedNames = [];

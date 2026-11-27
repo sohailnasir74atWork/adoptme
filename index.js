@@ -12,6 +12,7 @@ import { AppRegistry } from 'react-native';
 import { getCrashlytics, recordError, log as crashlyticsLog } from '@react-native-firebase/crashlytics';
 import { getMessaging, setBackgroundMessageHandler } from '@react-native-firebase/messaging';
 import { createMMKV } from 'react-native-mmkv';
+import notifee, { EventType } from '@notifee/react-native';
 import { name as appName } from './app.json';
 
 // Background-only essentials live at module top-level. Everything React-tree
@@ -47,6 +48,16 @@ setBackgroundMessageHandler(messaging, async (remoteMessage) => {
     if (Array.isArray(bannedUsers) && bannedUsers.includes(senderId)) {
       return;
     }
+  } catch (_) {}
+});
+
+// A press on a notification the app displayed itself (foreground pushes,
+// FrontendNotificationHandling.js) while the app is in the background. notifee
+// allows one background handler. Required lazily: it only runs on a press.
+notifee.onBackgroundEvent(async ({ type, detail }) => {
+  try {
+    if (type !== EventType.PRESS) return;
+    require('./Code/Firebase/FrontendNotificationHandling').openFromPushData(detail?.notification?.data);
   } catch (_) {}
 });
 

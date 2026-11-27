@@ -80,6 +80,39 @@ const DesignFeedScreen = ({ route }) => {
   const [modalVisible, setModalVisible] = useState(false);
   const [isSigninDrawerVisible, setSigninDrawerVisible] = useState(false);
   const [posts, setPosts] = useState([]);
+
+  // ── Post push taps (Helper/pushTargets.js) ──
+  // A comment / reaction push opens this tab with { focusPostId,
+  // openComments, pushAt }. The post is read once and pinned at the top of
+  // the feed; a comment push also opens its comments. A deleted post pins
+  // nothing and the feed shows as usual.
+  const focusPostId = route.params?.focusPostId;
+  const focusOpenComments = route.params?.openComments === true;
+  const focusPushAt = route.params?.pushAt;
+  const [focusedPost, setFocusedPost] = useState(null);
+  const [focusCommentsKey, setFocusCommentsKey] = useState(null);
+  useEffect(() => {
+    if (!firestoreDB || typeof focusPostId !== 'string' || !focusPostId) return undefined;
+    let cancelled = false;
+    getDoc(doc(firestoreDB, 'designPosts', focusPostId))
+      .then((d) => {
+        if (cancelled) return;
+        if (!d.exists()) {
+          setFocusedPost(null);
+          return;
+        }
+        setFocusedPost({ id: d.id, ...d.data() });
+        setFocusCommentsKey(focusOpenComments ? `${focusPostId}:${focusPushAt}` : null);
+        try {
+          feedListRef.current?.scrollToOffset({ offset: 0, animated: false });
+        } catch (_) {}
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [firestoreDB, focusPostId, focusOpenComments, focusPushAt]);
+
   const [lastVisibleDoc, setLastVisibleDoc] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -526,6 +559,7 @@ const DesignFeedScreen = ({ route }) => {
     };
     setPosts(prev => prev.map(optimisticUpdate));
     setRankedPosts(prev => prev.map(optimisticUpdate));
+    setFocusedPost(prev => (prev ? optimisticUpdate(prev) : prev));
 
     // Fire-and-forget Firestore update
     try {
@@ -704,9 +738,10 @@ const DesignFeedScreen = ({ route }) => {
         appdatabase={appdatabase}
         onDelete={handleDeletePost}
         onDeleteAll={deleteUsersLatestPosts}
+        openCommentsKey={item?.__focused ? focusCommentsKey : null}
       />
     );
-  }, [feedAdGate, initialLoading, isDarkMode, user?.id, handleReaction, localState, appdatabase, handleDeletePost, deleteUsersLatestPosts]);
+  }, [feedAdGate, initialLoading, isDarkMode, user?.id, handleReaction, localState, appdatabase, handleDeletePost, deleteUsersLatestPosts, focusCommentsKey]);
 
   // const dataToRender = initialLoading
   //   ? skeletonArray
@@ -730,9 +765,17 @@ const DesignFeedScreen = ({ route }) => {
     );
   }, [initialLoading, baseList, bannedUsers, skeletonArray]);
 
-  const dataToRender = initialLoading
-    ? skeletonArray
-    : interleaveAds(filteredBase, !localState?.isPro);
+  // The post a push opened goes first: the feed's own copy when it is loaded
+  // (it gets reaction / comment-count updates), else the one read for the tap.
+  const dataToRender = useMemo(() => {
+    if (initialLoading) return skeletonArray;
+    if (!focusedPost || (Array.isArray(bannedUsers) && bannedUsers.includes(focusedPost.userId))) {
+      return interleaveAds(filteredBase, !localState?.isPro);
+    }
+    const inList = filteredBase.find((p) => p?.id === focusedPost.id);
+    const rest = filteredBase.filter((p) => p?.id !== focusedPost.id);
+    return [{ ...(inList || focusedPost), __focused: true }, ...interleaveAds(rest, !localState?.isPro)];
+  },[initialLoading, skeletonArray, filteredBase, localState?.isPro, focusedPost, bannedUsers]);
   feedAdGate.setData(dataToRender);
 
   const keyExtractor = (item, index) =>

@@ -780,3 +780,61 @@ export const checkNightOwlTrade = async (database, userId) => {
   }
 };
 
+// 📅 2026-11-23: logged trades ("Log Trade" → TradeCompletion) count toward the
+// trade badges too. Before this only posting a trade ad counted, so users who
+// logged real trades never got "Complete 5 trades".
+// One log per minute counts, so the free, cooldown-less log can't be spammed
+// for badges (the journal entry itself is always saved).
+export const LOGGED_TRADE_BADGE_COOLDOWN_MS = 60 * 1000;
+
+/**
+ * Count one logged trade toward tradeCount (+ Night Owl).
+ * @param {Object} database - Firebase Realtime DB instance
+ * @param {string} userId - user ID
+ * @param {number} loggedTotal - tradeStats/{uid}.total after this log; trades
+ *   logged before this fix are backfilled so the counter is never below it.
+ * @param {number} now - injectable clock for tests
+ * @returns {Promise<boolean>} true if the trade was counted
+ */
+export const countLoggedTrade = async (database, userId, loggedTotal = 0, now = Date.now()) => {
+  if (!database || !userId) return false;
+  try {
+    let store = null;
+    try {
+      const { createMMKV } = require('react-native-mmkv');
+      store = createMMKV({ id: 'badge-cache' });
+    } catch (e) {
+      store = null;
+    }
+    const cooldownKey = `lastLoggedTradeCount_${userId}`;
+    const last = store?.getNumber?.(cooldownKey) || 0;
+    if (last > 0 && now - last < LOGGED_TRADE_BADGE_COOLDOWN_MS) return false;
+    store?.set?.(cooldownKey, now);
+
+    // One-time backfill: logs made before this fix never reached the counter.
+    // Raise it to loggedTotal - 1 so the increment below lands on loggedTotal.
+    // Runs once per user (flag in RTDB), else logs skipped by the cooldown
+    // would be added back on the next counted log.
+    const total = Number(loggedTotal) || 0;
+    const { ref, get, set, runTransaction } = require('@react-native-firebase/database');
+    const flagRef = ref(database, `users/${userId}/counters/tradeLogBackfilled`);
+    const flagSnap = await get(flagRef);
+    if (!flagSnap.exists() || !flagSnap.val()) {
+      if (total > 1) {
+        await runTransaction(ref(database, `users/${userId}/counters/tradeCount`), (cur) => {
+          const n = Number(cur) || 0;
+          return n < total - 1 ? total - 1 : cur;
+        });
+      }
+      await set(flagRef, true);
+    }
+
+    await incrementAndCheckBadge(database, userId, 'tradeCount', TRADE_BADGE_THRESHOLDS);
+    await checkNightOwlTrade(database, userId);
+    return true;
+  } catch (e) {
+    console.warn('[Badges] Logged trade count failed:', e?.message);
+    return false;
+  }
+};
+

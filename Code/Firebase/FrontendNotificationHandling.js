@@ -6,7 +6,8 @@ import { getMessaging, onMessage, onNotificationOpenedApp, getInitialNotificatio
 import notifee, { AndroidImportance, EventType } from '@notifee/react-native';
 import { useLocalState } from '../LocalGlobelStats';
 import i18n from '../../i18n';
-import { openPushRoute } from '../Helper/navigationService';
+import { openPushTarget } from '../Helper/navigationService';
+import { targetForPushData, pressDataFor } from '../Helper/pushTargets';
 import { onSquadPush } from '../Helper/squad';
 import { syncValueUpdatesTopic, scheduleValueUpdatesPermissionAsk } from '../Helper/valueUpdatesTopic';
 
@@ -16,6 +17,15 @@ const messaging = getMessaging();
 // A tap that cold-started the app is delivered once; don't replay it when the
 // effect below re-runs (it re-subscribes whenever the block list changes).
 let initialTapHandled = false;
+
+// Every tap (system-shown push or one this file displayed) goes through
+// Helper/pushTargets.js: data.route pushes as before, plus post, group and
+// DM pushes (2026-11-27).
+export const openFromPushData = (data) => {
+  try {
+    openPushTarget(targetForPushData(data));
+  } catch (_) {}
+};
 
 const NotificationHandler = () => {
   const { localState } = useLocalState();
@@ -104,7 +114,8 @@ const NotificationHandler = () => {
             // A newer value update replaces the older one instead of stacking,
             // as the tag / apns-collapse-id do for the system-shown copies.
             ...(data?.type === 'values_update' ? { id: 'values_update' } : {}),
-            ...(data?.route ? { data: { route: String(data.route) } } : {}),
+            // What the press needs to open the right screen (pushTargets.js).
+            ...(pressDataFor(data) ? { data: pressDataFor(data) } : {}),
           });
         }, { timeout: 1000 });
       } catch (error) {
@@ -123,26 +134,28 @@ const NotificationHandler = () => {
     // ✅ Handle Notifee notification clicks (foreground)
     const unsubscribeNotifee = notifee.onForegroundEvent(
       async ({ type, detail }) => {
-        if (type === EventType.PRESS) {
-          const route = detail?.notification?.data?.route;
-          if (route) openPushRoute(route);
-        }
+        if (type === EventType.PRESS) openFromPushData(detail?.notification?.data);
       },
     );
 
     // ✅ Taps on system-tray pushes (app in background / killed)
     const unsubscribeOpened = onNotificationOpenedApp(messaging, (remoteMessage) => {
       if (remoteMessage?.data?.type === 'squad') onSquadPush(remoteMessage.data.kind);
-      const route = remoteMessage?.data?.route;
-      if (route) openPushRoute(route);
+      openFromPushData(remoteMessage?.data);
     });
     if (!initialTapHandled) {
       initialTapHandled = true;
       getInitialNotification(messaging)
         .then((remoteMessage) => {
           if (remoteMessage?.data?.type === 'squad') onSquadPush(remoteMessage.data.kind);
-          const route = remoteMessage?.data?.route;
-          if (route) openPushRoute(route);
+          openFromPushData(remoteMessage?.data);
+        })
+        .catch(() => {});
+      // A notification this file displayed, pressed while the app was not
+      // running.
+      notifee.getInitialNotification()
+        .then((initial) => {
+          if (initial?.notification?.data) openFromPushData(initial.notification.data);
         })
         .catch(() => {});
     }
