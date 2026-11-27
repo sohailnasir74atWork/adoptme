@@ -174,10 +174,11 @@ const styles = StyleSheet.create({
   groupTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 14, marginBottom: 8, marginLeft: 4 },
   row: { flexDirection: 'row', gap: 10, marginBottom: 10 },
   tile: {
-    flex: 1, minHeight: 104, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+    flex: 1, flexBasis: 0, minWidth: 0, minHeight: 104, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
     paddingTop: 12, paddingBottom: 10, paddingHorizontal: 6, gap: 6,
   },
-  tileSpacer: { flex: 1 },
+  // Same horizontal padding as a tile, so a short row splits evenly.
+  tileSpacer: { flex: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: 6 },
   tileIcon: { width: 50, height: 50 },
   tileLabel: { fontSize: 12.5, fontWeight: '700', textAlign: 'center', lineHeight: 16 },
   newBadge: { position: 'absolute', top: 7, right: 7, backgroundColor: '#EF4444', borderRadius: 7, paddingHorizontal: 5, paddingVertical: 1 },
