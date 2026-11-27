@@ -2008,6 +2008,9 @@
             "clear_wishlist_msg_other": "This removes all {{count}} pets from your wishlist. Your inventory and trade history are not affected."
         },
         "my_pets": {
+            "scan_pets": "Scan pets",
+            "scan_added_title": "Pets added 🎉",
+            "scan_added": "{{n}} pets added to My Pets.",
             "worth": "MY PETS ARE WORTH",
             "pets_count": "{{count}} pets 🐾",
             "power_strong": "Trading Power: Strong 💪",
@@ -4427,6 +4430,16 @@
         "err_generic": "Something went wrong. Try again."
     },
     "trade_scanner": {
+        "inv_camera_tip": "Hold steady, fill the photo with your pets, avoid glare.",
+        "inv_title": "Scan your pets",
+        "inv_intro": "Open your backpack (Pets) in Adopt Me and take a screenshot, or point your camera at your PC. We find your pets so you can check them and add them all at once.",
+        "inv_none": "No pets found. Fit your backpack pets in the photo and try again.",
+        "inv_crop_tip": "Drag the corners around your pets only. Cut away everything else.",
+        "inv_working": "Finding your pets…",
+        "inv_found": "Found pets ({{n}})",
+        "inv_tip": "Tap a pet to fix it, its Neon / Mega / Fly / Ride, or remove it. Then add them.",
+        "inv_max": "Only the first {{max}} pets are added at once. Scan again for the rest.",
+        "inv_add": "Add {{n}} to My Pets",
         "button": "Scan a trade with camera",
         "scan_count": "{{n}} scans",
         "new": "NEW",

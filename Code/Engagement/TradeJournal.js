@@ -40,7 +40,10 @@ import {
   VALUE_UNIT,
   DEFAULT_VALUE_SOURCE,
   valueOf,
+  resolveItemImage,
 } from '../Helper/valueSources';
+import TradeScannerModal from '../TradeScanner/TradeScannerModal';
+import { showSuccessMessage } from '../Helper/MessageHelper';
 import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -675,6 +678,48 @@ const TradeJournal = ({
     }) || Number(pet?.value) || 0;
   }, [valueIndex, valueSource]);
 
+  // ── Scan pets (2026-11-27): an inventory screenshot → the Trade Scanner in
+  // inventory mode → the player checks / fixes the list → all added at once.
+  // The scanner names pets from the Elvebredd catalogue (as in the
+  // calculator); each added pet is stored exactly like one picked by hand.
+  const [petScanOpen, setPetScanOpen] = useState(false);
+  const scanRecords = useMemo(() => {
+    try {
+      const raw = localState?.data;
+      if (!raw) return [];
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return parsed && typeof parsed === 'object' ? Object.values(parsed) : [];
+    } catch { return []; }
+  }, [localState?.data]);
+  const scanImageFor = useCallback((record) => resolveItemImage(record, localState?.imgurl), [localState?.imgurl]);
+  const scanValueFor = useCallback((record, variant, fly, ride) => lookupPetValue({
+    name: record?.name, value: 0, valueType: variant || 'd', isFly: !!fly, isRide: !!ride,
+  }), [lookupPetValue]);
+  const addScannedPets = useCallback(({ mine }) => {
+    const entries = (mine || []).map(({ record, variant, fly, ride }) => {
+      const pet = {
+        Name: record.Name ?? record.name,
+        name: record.name,
+        valueType: variant || 'd',
+        isFly: !!fly,
+        isRide: !!ride,
+        imageUrl: resolveItemImage(record, localState?.imgurl),
+        category: record.type,
+        id: record.id,
+        valueSource,
+        valueUnit: VALUE_UNIT.SHARK,
+      };
+      return { ...pet, value: Number(lookupPetValue({ ...pet, value: 0 })) || 0 };
+    });
+    setPetScanOpen(false);
+    if (!entries.length) return;
+    setOwnedPets((prev) => [...(prev || []), ...entries]);
+    showSuccessMessage(
+      t('trade_journal.my_pets.scan_added_title', { defaultValue: 'Pets added 🎉' }),
+      t('trade_journal.my_pets.scan_added', { defaultValue: '{{n}} pets added to My Pets.', n: entries.length }),
+    );
+  }, [localState?.imgurl, valueSource, lookupPetValue, t]);
+
   // ── Demand data ──
   const [rawAnalyticsMaps, setAnalyticsMaps] = useState({ demandMap: {}, hotMap: {} });
   // Value movers come from Elvebredd's diff. In GG mode the numbers on screen
@@ -1101,13 +1146,22 @@ const TradeJournal = ({
           </Text>
         </View>
 
-        {/* Add pet button */}
-        <TouchableOpacity
-          style={[styles.addPetBtn, { backgroundColor: isDarkMode ? '#1e293b' : '#f0fdf4' }]}
-          onPress={() => { setPetPickerMode('owned'); setShowPetPicker(true); }}
-        >
-          <Text style={[styles.addPetText, { color: '#10B981' }]}>{t('trade_journal.my_pets.add_pet')}</Text>
-        </TouchableOpacity>
+        {/* Add pet / Scan pets (scan an inventory screenshot, 2026-11-27) */}
+        <View style={styles.addPetRow}>
+          <TouchableOpacity
+            style={[styles.addPetBtn, styles.addPetHalf, { backgroundColor: isDarkMode ? '#1e293b' : '#f0fdf4' }]}
+            onPress={() => { setPetPickerMode('owned'); setShowPetPicker(true); }}
+          >
+            <Text style={[styles.addPetText, { color: '#10B981' }]} numberOfLines={1}>{t('trade_journal.my_pets.add_pet')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.addPetBtn, styles.addPetHalf, { backgroundColor: isDarkMode ? '#1e293b' : '#EEF2FF' }]}
+            onPress={() => { trackGrowthEvent('inventory_scan_open', {}); setPetScanOpen(true); }}
+          >
+            <FontAwesome name="camera" size={13} color="#6366F1" />
+            <Text style={[styles.addPetText, { color: '#6366F1' }]} numberOfLines={1}>{t('trade_journal.my_pets.scan_pets', { defaultValue: 'Scan pets' })}</Text>
+          </TouchableOpacity>
+        </View>
 
         {/* Search, sort, filters, select */}
         {ownedPets.length > 0 && (
@@ -2009,6 +2063,20 @@ const TradeJournal = ({
       />
 
       {/* Pet Picker Modal */}
+      <TradeScannerModal
+        mode="inventory"
+        visible={petScanOpen}
+        onClose={() => setPetScanOpen(false)}
+        onApply={addScannedPets}
+        records={scanRecords}
+        maxPerSide={60}
+        isDarkMode={isDarkMode}
+        imageFor={scanImageFor}
+        valueFor={scanValueFor}
+        verdictFor={() => 'fair'}
+        formatValue={formatValue}
+        tester={!!(user?.admin || user?.isModerator || user?.isBabyMod)}
+      />
       <PetModal
         fromSetting={true}
         visible={showPetPicker}
@@ -2059,6 +2127,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(0,0,0,0.08)', borderStyle: 'dashed',
   },
   addPetText: { fontSize: 14, fontWeight: '600' },
+  addPetRow: { flexDirection: 'row', gap: 8 },
+  addPetHalf: { flex: 1, paddingHorizontal: 6 },
   // Pets grid
   petsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   petsRow: { gap: 8, marginBottom: 8 },

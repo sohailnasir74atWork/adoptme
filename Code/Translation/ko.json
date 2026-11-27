@@ -2007,6 +2007,9 @@
       "clear_wishlist_msg_other": "위시리스트에서 펫 {{count}}마리가 모두 빠져요. 인벤토리와 거래 기록은 그대로예요."
     },
     "my_pets": {
+      "scan_pets": "스캔",
+      "scan_added_title": "펫 추가 완료 🎉",
+      "scan_added": "내 펫에 {{n}}마리를 추가했어요.",
       "worth": "내 펫 총 가치",
       "pets_count": "펫 {{count}}마리 🐾",
       "power_strong": "거래 파워: 든든해요 💪",
@@ -4414,6 +4417,16 @@
     "err_generic": "문제가 생겼어요. 다시 시도해 주세요."
   },
   "trade_scanner": {
+    "inv_camera_tip": "흔들리지 않게, 펫이 화면을 채우게, 반사를 피하세요.",
+    "inv_title": "내 펫 스캔",
+    "inv_intro": "Adopt Me에서 가방(펫)을 열고 스크린샷을 찍거나 PC 화면을 카메라로 비추세요. 펫을 찾아 드리면 확인하고 한 번에 추가할 수 있어요.",
+    "inv_none": "펫을 찾지 못했어요. 가방 속 펫이 사진에 다 나오게 해서 다시 해 보세요.",
+    "inv_crop_tip": "모서리를 끌어 펫만 감싸세요. 나머지는 잘라 내세요.",
+    "inv_working": "펫을 찾는 중…",
+    "inv_found": "찾은 펫 ({{n}})",
+    "inv_tip": "펫을 눌러 이름, 네온 / 메가 / Fly / Ride를 고치거나 지우세요. 그런 다음 추가하세요.",
+    "inv_max": "한 번에 처음 {{max}}마리만 추가돼요. 나머지는 다시 스캔하세요.",
+    "inv_add": "내 펫에 {{n}}마리 추가",
     "button": "카메라로 거래 스캔",
     "scan_count": "{{n}}회 스캔",
     "new": "NEW",

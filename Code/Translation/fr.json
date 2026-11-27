@@ -2037,6 +2037,9 @@
             "clear_wishlist_msg_other": "Les {{count}} animaux de ta liste de souhaits seront retirés. Ton inventaire et ton historique d'échanges ne bougent pas."
         },
         "my_pets": {
+            "scan_pets": "Scanner",
+            "scan_added_title": "Animaux ajoutés 🎉",
+            "scan_added": "{{n}} animaux ajoutés à Mes animaux.",
             "worth": "MES ANIMAUX VALENT",
             "pets_count": "{{count}} animaux 🐾",
             "power_strong": "Pouvoir d'échange : fort 💪",
@@ -4512,6 +4515,16 @@
         "err_generic": "Un problème est survenu. Réessaie."
     },
     "trade_scanner": {
+        "inv_camera_tip": "Tiens bien, remplis la photo avec tes animaux, évite les reflets.",
+        "inv_title": "Scanner tes animaux",
+        "inv_intro": "Ouvre ton sac (Animaux) dans Adopt Me et fais une capture, ou vise ton PC avec l'appareil photo. On trouve tes animaux pour que tu les vérifies et les ajoutes tous d'un coup.",
+        "inv_none": "Aucun animal trouvé. Cadre les animaux de ton sac et réessaie.",
+        "inv_crop_tip": "Place les coins autour de tes animaux seulement. Coupe tout le reste.",
+        "inv_working": "Recherche de tes animaux…",
+        "inv_found": "Animaux trouvés ({{n}})",
+        "inv_tip": "Touche un animal pour le corriger, son Néon / Méga / Fly / Ride, ou le retirer. Puis ajoute-les.",
+        "inv_max": "Seuls les {{max}} premiers animaux sont ajoutés d'un coup. Scanne à nouveau pour le reste.",
+        "inv_add": "Ajouter {{n}} à Mes animaux",
         "button": "Scanner un échange avec la caméra",
         "scan_count": "{{n}} scans",
         "new": "NOUVEAU",

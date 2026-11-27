@@ -85,7 +85,10 @@ const scanStats = (r) => {
   };
 };
 
-export default function TradeScannerModal({ visible, onClose, onApply, records, maxPerSide, isDarkMode, imageFor, valueFor, verdictFor, formatValue, tester }) {
+export default function TradeScannerModal({ visible, onClose, onApply, records, maxPerSide, isDarkMode, imageFor, valueFor, verdictFor, formatValue, tester, mode = 'trade' }) {
+  // mode 'inventory' (My Stuff ▸ Scan pets, 2026-11-27): one "Found pets"
+  // list from an inventory screenshot, no win/lose, "Add N to My Pets".
+  const inventory = mode === 'inventory';
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
@@ -376,7 +379,17 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
         turned: turned ? 1 : 0,
       });
       if (!all.length) { setStage('none'); return; }
-      setResult({
+      if (inventory) {
+        // An inventory has no sides: everything found is the player's.
+        const pets = [...trade.mine, ...trade.theirs];
+        setResult({
+          mine: withScan(pets.slice(0, maxPerSide)),
+          theirs: [],
+          found: Math.min(pets.length, maxPerSide),
+          source,
+          cut: pets.length > maxPerSide,
+        });
+      } else setResult({
         mine: withScan(trade.mine.slice(0, maxPerSide)),
         theirs: withScan(trade.theirs.slice(0, maxPerSide)),
         found: Math.min(trade.mine.length, maxPerSide) + Math.min(trade.theirs.length, maxPerSide),
@@ -391,7 +404,7 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
       setReport(null);
       setStage('none');
     }
-  }, [picked, scanPixels, rotatePicture, catalog, maxPerSide]);
+  }, [picked, scanPixels, rotatePicture, catalog, maxPerSide, inventory]);
 
   const recordOf = useCallback((p) => catalog.get(normalize(p.name)), [catalog]);
   const pickValue = useCallback((p) => {
@@ -405,7 +418,7 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
   }, [result, pickValue]);
 
   const verdict = useMemo(() => {
-    if (!result || (!totals.mine && !totals.theirs)) return null;
+    if (inventory || !result || (!totals.mine && !totals.theirs)) return null;
     // An unchecked guess can swing the total either way: no verdict until
     // every "?" pick is confirmed (tapping a pick and choosing marks it sure).
     const unsure = [...result.mine, ...result.theirs].filter((x) => !x.sure).length;
@@ -417,7 +430,7 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
     if (status === 'win') return { pct, status, label: t('trade_scanner.win', { defaultValue: 'Win' }), color: WIN };
     if (status === 'lose') return { pct, status, label: t('trade_scanner.lose', { defaultValue: 'Lose' }), color: LOSE };
     return { pct, status: 'fair', label: t('trade_scanner.fair', { defaultValue: 'Fair' }), color: FAIR };
-  }, [result, totals, verdictFor, t]);
+  }, [result, totals, verdictFor, t, inventory]);
 
   // Share result card (2026-11-11, as MM2): only for a final verdict (every pick checked).
   const [shareOpen, setShareOpen] = useState(false);
@@ -542,7 +555,7 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
     const toRows = (list) => list
       .map((p) => ({ record: recordOf(p), variant: p.variant, fly: p.fly, ride: p.ride }))
       .filter((r) => r.record);
-    trackGrowthEvent('trade_scan_apply', { mine: result.mine.length, theirs: result.theirs.length, ...scanStats(result) });
+    trackGrowthEvent(inventory ? 'inventory_scan_add' : 'trade_scan_apply', { mine: result.mine.length, theirs: result.theirs.length, ...scanStats(result) });
     onApply({ mine: toRows(result.mine), theirs: toRows(result.theirs) });
   };
 
@@ -700,13 +713,13 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
   const renderTile = (side, i) => {
     const p = result[side][i];
     const key = `${side}:${i}`;
-    if (!p) return <View key={key} style={[styles.tile, styles.tileEmpty, { borderColor: emptyBorder }]} />;
+    if (!p) return <View key={key} style={[styles.tile, inventory && styles.tileInv, styles.tileEmpty, { borderColor: emptyBorder }]} />;
     const rec = recordOf(p);
     const selected = openPick === key;
     return (
       <TouchableOpacity
         key={key}
-        style={[styles.tile, { backgroundColor: tileBg, borderColor: selected ? accent : p.sure ? 'transparent' : FAIR }]}
+        style={[styles.tile, inventory && styles.tileInv, { backgroundColor: tileBg, borderColor: selected ? accent : p.sure ? 'transparent' : FAIR }]}
         onPress={() => setOpenPick(selected ? null : key)}
         activeOpacity={0.7}
       >
@@ -726,7 +739,8 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
   const renderSide = (side, title, color) => {
     const filled = result[side].length;
     // Whole rows of three, at least one empty slot row visible.
-    const slots = Math.min(maxPerSide, Math.max(3, Math.ceil(filled / 3) * 3));
+    const perRow = inventory ? 5 : 3; // an inventory gets the full width
+    const slots = Math.min(maxPerSide, Math.max(perRow, Math.ceil(filled / perRow) * perRow));
     return (
       <View style={[styles.side, { backgroundColor: card }]}>
         <View style={styles.sideHeader}>
@@ -752,13 +766,13 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
       <View style={[styles.sheet, { backgroundColor: sheet, paddingBottom: insets.bottom + 12 }]}>
         <View style={styles.header}>
           <Icon name="scan" size={18} color={accent} />
-          <Text style={[styles.title, { color: fg }]}>{t('trade_scanner.title', { defaultValue: 'Scan a trade' })}</Text>
+          <Text style={[styles.title, { color: fg }]}>{inventory ? t('trade_scanner.inv_title', { defaultValue: 'Scan your pets' }) : t('trade_scanner.title', { defaultValue: 'Scan a trade' })}</Text>
           {installed && (
             <View style={[styles.verPill, { backgroundColor: scannerStatus === 'old' ? LOSE : scannerStatus === 'current' ? WIN : sub }]}>
               <Text style={styles.verPillText}>v{installed.version}</Text>
             </View>
           )}
-          {stage === 'review' && result && (
+          {stage === 'review' && result && !inventory && (
             <TouchableOpacity onPress={swapSides} style={[styles.swap, { borderColor: accent }]} hitSlop={8}>
               <Icon name="swap-horizontal" size={14} color={accent} />
               <Text style={[styles.swapText, { color: accent }]}>{t('trade_scanner.swap', { defaultValue: 'Swap sides' })}</Text>
@@ -805,11 +819,15 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
               <Icon name={stage === 'none' ? 'help-circle' : 'desktop-outline'} size={26} color={stage === 'none' ? FAIR : accent} />
               <Text style={[styles.infoText, { color: fg }]}>
                 {stage === 'none'
-                  ? t('trade_scanner.none', { defaultValue: 'No trade window found. Fit the whole trade window in the photo and try again.' })
-                  : t('trade_scanner.intro', { defaultValue: 'Point your camera at the trade window on your PC, or pick a screenshot. We find every pet, its Neon / Mega and Fly / Ride, and check the trade.' })}
+                  ? (inventory
+                    ? t('trade_scanner.inv_none', { defaultValue: 'No pets found. Fit your backpack pets in the photo and try again.' })
+                    : t('trade_scanner.none', { defaultValue: 'No trade window found. Fit the whole trade window in the photo and try again.' }))
+                  : (inventory
+                    ? t('trade_scanner.inv_intro', { defaultValue: 'Open your backpack (Pets) in Adopt Me and take a screenshot, or point your camera at your PC. We find your pets so you can check them and add them all at once.' })
+                    : t('trade_scanner.intro', { defaultValue: 'Point your camera at the trade window on your PC, or pick a screenshot. We find every pet, its Neon / Mega and Fly / Ride, and check the trade.' }))}
               </Text>
             </View>
-            <Text style={[styles.note, { color: sub }]}>{t('trade_scanner.camera_tip', { defaultValue: 'Hold steady, fill the photo with the trade window, avoid glare.' })}</Text>
+            <Text style={[styles.note, { color: sub }]}>{inventory ? t('trade_scanner.inv_camera_tip', { defaultValue: 'Hold steady, fill the photo with your pets, avoid glare.' }) : t('trade_scanner.camera_tip', { defaultValue: 'Hold steady, fill the photo with the trade window, avoid glare.' })}</Text>
             {cameraDenied && (
               <Text style={[styles.note, { color: LOSE }]}>{t('trade_scanner.camera_denied', { defaultValue: 'Camera access is off. Allow it in Settings, or pick a screenshot.' })}</Text>
             )}
@@ -822,7 +840,9 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
         {stage === 'crop' && picked && (
           <View>
             <Text style={[styles.cropTip, { color: fg }]}>
-              {t('trade_scanner.crop_tip', { defaultValue: 'Drag the corners around the trade window only: both offers and the TRADE title. Cut away everything else.' })}
+              {inventory
+                ? t('trade_scanner.inv_crop_tip', { defaultValue: 'Drag the corners around your pets only. Cut away everything else.' })
+                : t('trade_scanner.crop_tip', { defaultValue: 'Drag the corners around the trade window only: both offers and the TRADE title. Cut away everything else.' })}
             </Text>
             <CropBox
               key={picked.asset.uri}
@@ -851,15 +871,17 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
         {stage === 'working' && (
           <View style={styles.working}>
             <ActivityIndicator size="small" color={accent} />
-            <Text style={[styles.infoText, styles.noGrow, { color: fg }]}>{t('trade_scanner.working', { defaultValue: 'Reading your trade…' })}</Text>
+            <Text style={[styles.infoText, styles.noGrow, { color: fg }]}>{inventory ? t('trade_scanner.inv_working', { defaultValue: 'Finding your pets…' }) : t('trade_scanner.working', { defaultValue: 'Reading your trade…' })}</Text>
           </View>
         )}
 
         {stage === 'review' && result && (
           <View>
             <ScrollView style={[styles.sidesScroll, { maxHeight: Math.max(330, Math.round(screenHeight * 0.45)) }]} contentContainerStyle={styles.sides} nestedScrollEnabled>
-              {renderSide('mine', t('trade_scanner.you_give', { defaultValue: 'You give' }), config.colors.hasBlockGreen)}
-              {renderSide('theirs', t('trade_scanner.you_get', { defaultValue: 'You get' }), config.colors.wantBlockRed)}
+              {inventory
+                ? renderSide('mine', t('trade_scanner.inv_found', { defaultValue: 'Found pets ({{n}})', n: result.mine.length }), config.colors.hasBlockGreen)
+                : renderSide('mine', t('trade_scanner.you_give', { defaultValue: 'You give' }), config.colors.hasBlockGreen)}
+              {!inventory && renderSide('theirs', t('trade_scanner.you_get', { defaultValue: 'You get' }), config.colors.wantBlockRed)}
             </ScrollView>
 
             {openItem && (
@@ -962,9 +984,13 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
 
             {(result.cut || !openItem) && (
               <Text style={[styles.note, { color: sub }]} numberOfLines={2}>
-                {result.cut
-                  ? t('trade_scanner.max_side', { defaultValue: 'Only the first {{max}} items per side fit in the calculator.', max: maxPerSide })
-                  : t('trade_scanner.review_tip', { defaultValue: 'Left side = you give. Tap an item to fix it or its Neon / Mega / Fly / Ride.' })}
+                {inventory
+                  ? (result.cut
+                    ? t('trade_scanner.inv_max', { defaultValue: 'Only the first {{max}} pets are added at once. Scan again for the rest.', max: maxPerSide })
+                    : t('trade_scanner.inv_tip', { defaultValue: 'Tap a pet to fix it, its Neon / Mega / Fly / Ride, or remove it. Then add them.' }))
+                  : result.cut
+                    ? t('trade_scanner.max_side', { defaultValue: 'Only the first {{max}} items per side fit in the calculator.', max: maxPerSide })
+                    : t('trade_scanner.review_tip', { defaultValue: 'Left side = you give. Tap an item to fix it or its Neon / Mega / Fly / Ride.' })}
               </Text>
             )}
 
@@ -975,9 +1001,11 @@ export default function TradeScannerModal({ visible, onClose, onApply, records, 
               <TouchableOpacity style={[styles.iconBtn, { borderColor: sub }]} onPress={() => captureAndScan('gallery')} accessibilityLabel={t('trade_scanner.pick', { defaultValue: 'Screenshot' })}>
                 <Icon name="image-outline" size={20} color={fg} />
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.btn, styles.grow, { backgroundColor: accent }]} onPress={apply} activeOpacity={0.8}>
-                <Icon name="calculator" size={17} color="#fff" />
-                <Text style={styles.btnText}>{t('trade_scanner.use', { defaultValue: 'Use in calculator' })}</Text>
+              <TouchableOpacity style={[styles.btn, styles.grow, { backgroundColor: accent, opacity: inventory && !result.mine.length ? 0.5 : 1 }]} onPress={apply} disabled={inventory && !result.mine.length} activeOpacity={0.8}>
+                <Icon name={inventory ? 'add-circle' : 'calculator'} size={17} color="#fff" />
+                <Text style={styles.btnText}>{inventory
+                  ? t('trade_scanner.inv_add', { defaultValue: 'Add {{n}} to My Pets', n: result.mine.length })
+                  : t('trade_scanner.use', { defaultValue: 'Use in calculator' })}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1019,6 +1047,7 @@ const styles = StyleSheet.create({
   sideTitle: { fontSize: 12, fontWeight: '800', flexShrink: 1 },
   sideTotal: { fontSize: 12, fontWeight: '800' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
+  tileInv: { width: '19%' },
   tile: { width: '32%', height: 64, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 1 },
   tileEmpty: { borderStyle: 'dashed' },
   tileImage: { width: 26, height: 26 },

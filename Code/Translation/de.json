@@ -2000,6 +2000,9 @@
             "clear_wishlist_msg_other": "Damit entfernst du alle {{count}} Pets von deiner Wunschliste. Inventar und Trade-Verlauf bleiben, wie sie sind."
         },
         "my_pets": {
+            "scan_pets": "Scannen",
+            "scan_added_title": "Haustiere hinzugefügt 🎉",
+            "scan_added": "{{n}} Haustiere zu Meine Haustiere hinzugefügt.",
             "worth": "WERT MEINER PETS",
             "pets_count": "{{count}} Pets 🐾",
             "power_strong": "Trade-Power: stark 💪",
@@ -4409,6 +4412,16 @@
         "err_generic": "Etwas ist schiefgelaufen. Versuch es nochmal."
     },
     "trade_scanner": {
+        "inv_camera_tip": "Ruhig halten, deine Haustiere füllen das Bild, keine Spiegelungen.",
+        "inv_title": "Haustiere scannen",
+        "inv_intro": "Öffne deinen Rucksack (Haustiere) in Adopt Me und mach einen Screenshot oder richte die Kamera auf deinen PC. Wir finden deine Haustiere, du prüfst sie und fügst alle auf einmal hinzu.",
+        "inv_none": "Keine Haustiere gefunden. Nimm die Haustiere aus deinem Rucksack ganz ins Bild und versuch es nochmal.",
+        "inv_crop_tip": "Zieh die Ecken nur um deine Haustiere. Schneide alles andere weg.",
+        "inv_working": "Suche deine Haustiere…",
+        "inv_found": "Gefundene Haustiere ({{n}})",
+        "inv_tip": "Tippe auf ein Haustier, um es, Neon / Mega / Fly / Ride zu korrigieren oder es zu entfernen. Dann füge sie hinzu.",
+        "inv_max": "Es werden nur die ersten {{max}} Haustiere auf einmal hinzugefügt. Scanne den Rest erneut.",
+        "inv_add": "{{n}} zu Meine Haustiere hinzufügen",
         "button": "Trade mit der Kamera scannen",
         "scan_count": "{{n}} Scans",
         "new": "NEU",

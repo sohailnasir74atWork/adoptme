@@ -2037,6 +2037,9 @@
             "clear_wishlist_msg_other": "Se quitarán las {{count}} mascotas de tu lista de deseos. Tu inventario y tu historial de tradeos no cambian."
         },
         "my_pets": {
+            "scan_pets": "Escanear",
+            "scan_added_title": "Mascotas añadidas 🎉",
+            "scan_added": "{{n}} mascotas añadidas a Mis mascotas.",
             "worth": "MIS MASCOTAS VALEN",
             "pets_count": "{{count}} mascotas 🐾",
             "power_strong": "Poder de tradeo: fuerte 💪",
@@ -4512,6 +4515,16 @@
         "err_generic": "Algo salió mal. Inténtalo de nuevo."
     },
     "trade_scanner": {
+        "inv_camera_tip": "Mantén firme, llena la foto con tus mascotas, evita reflejos.",
+        "inv_title": "Escanear tus mascotas",
+        "inv_intro": "Abre tu mochila (Mascotas) en Adopt Me y haz una captura, o apunta la cámara a tu PC. Encontramos tus mascotas para que las revises y las añadas todas a la vez.",
+        "inv_none": "No se encontraron mascotas. Encuadra las mascotas de tu mochila y vuelve a intentarlo.",
+        "inv_crop_tip": "Arrastra las esquinas solo alrededor de tus mascotas. Recorta todo lo demás.",
+        "inv_working": "Buscando tus mascotas…",
+        "inv_found": "Mascotas encontradas ({{n}})",
+        "inv_tip": "Toca una mascota para corregirla, su Neón / Mega / Fly / Ride, o quitarla. Luego añádelas.",
+        "inv_max": "Solo se añaden las primeras {{max}} mascotas a la vez. Escanea de nuevo para el resto.",
+        "inv_add": "Añadir {{n}} a Mis mascotas",
         "button": "Escanear un intercambio con la cámara",
         "scan_count": "{{n}} escaneos",
         "new": "NUEVO",
