@@ -267,6 +267,37 @@ service cloud.firestore {
       allow create: if createsAs('reporterUid');
       allow update, delete: if isStaff();
     }
+    // Community wallpapers (2026-11-27): players submit, staff approve.
+    // Public only once approved; the author sees their own; staff see all.
+    match /community_wallpapers/{id} {
+      allow read: if resource.data.status == 'approved' || ownerIs('userId') || isStaff();
+      allow create: if createsAs('userId')
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['userId', 'displayName', 'title', 'url', 'width', 'height', 'status', 'createdAt', 'likes', 'downloads'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 40
+        && request.resource.data.url is string
+        && request.resource.data.url.matches('https://pull-gag[.]b-cdn[.]net/community-wallpapers/.*')
+        && request.resource.data.downloads == 0
+        && request.resource.data.likes.size() == 0
+        // 1 per day, enforced: must be sent in the same batch that moves the
+        // author's wallpaperLimits stamp to now (only allowed once per 24 h).
+        && getAfter(/databases/$(database)/documents/wallpaperLimits/$(request.auth.uid)).data.lastAt == request.time;
+      allow update: if isStaff()
+        || (signedIn() && resource.data.status == 'approved'
+            && changed().hasOnly(['likes', 'downloads'])
+            && ownEntryOnly('likes')
+            && request.resource.data.downloads in [resource.data.downloads, resource.data.downloads + 1]);
+      allow delete: if ownerIs('userId') || isStaff();
+    }
+    // Daily stamp for community wallpaper submissions (see community_wallpapers).
+    match /wallpaperLimits/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['lastAt'])
+        && request.resource.data.lastAt == request.time
+        && (resource == null || resource.data.lastAt < request.time - duration.value(24, 'h'));
+    }
+
     match /userRateLimits/{uid} {
       allow read, write: if signedIn() && me() == uid;
     }

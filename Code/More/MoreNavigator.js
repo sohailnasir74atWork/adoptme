@@ -16,6 +16,7 @@ import ServerScreen from '../ValuesScreen/ServerScreen';
 import ScammerDatabaseScreen from '../ValuesScreen/ScammerDatabaseScreen';
 import NewsScreen from '../ValuesScreen/News';
 import AdminReportsInbox from '../ValuesScreen/AdminReport';
+import WallpaperReviewScreen from '../Wallpapers/WallpaperReviewScreen';
 import ReportScreen from '../Reports/ReportScreen';
 import BannerAdComponent from '../Ads/bannerAds';
 import { useLocalState } from '../LocalGlobelStats';
@@ -66,6 +67,7 @@ const NewsTabScreen = () => <Body><NewsScreen /></Body>;
 // A form with a send button: no banner next to it.
 const ReportFormScreen = () => <Body ad={false}><ReportScreen /></Body>;
 const AdminScreen = () => <Body ad={false}><AdminReportsInbox /></Body>;
+const WallpaperReview = () => <Body ad={false}><WallpaperReviewScreen /></Body>;
 
 export const MoreStack = ({ selectedTheme }) => {
   const { t } = useTranslation();
@@ -101,6 +103,8 @@ export const MoreStack = ({ selectedTheme }) => {
         {isAdmin && (
           <Stack.Screen name="MoreAdmin" options={{ title: 'Reports inbox' }} component={AdminScreen} />
         )}
+        {/* Staff (admins + mods): community wallpaper submissions (2026-11-27). */}
+        <Stack.Screen name="MoreWallpaperReview" options={{ title: 'Wallpaper review' }} component={WallpaperReview} />
       </Stack.Navigator>
     </MoreThemeContext.Provider>
   );

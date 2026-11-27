@@ -23,6 +23,8 @@ import InterstitialAdManager from "../Ads/IntAd";
 import { useLocalState } from "../LocalGlobelStats";
 import { CameraRoll } from "@react-native-camera-roll/camera-roll"; // ✅ default import
 import { useTranslation } from "react-i18next";
+import { trackGrowthEvent } from "../Helper/growthAnalytics";
+import CommunityWallpapers from "../Wallpapers/CommunityWallpapers";
 
 // Base URL for your wallpapers
 const IMAGE_BASE = "https://pull-gag.b-cdn.net/wallpaper";
@@ -151,6 +153,7 @@ const WallpaperCard = React.memo(function WallpaperCard({
 });
 
 const HDWallpaperScreen = () => {
+  const [tab, setTab] = useState('official');
   const { t } = useTranslation();
   const { appdatabase } = useGlobalState();
   const { localState } = useLocalState();
@@ -385,6 +388,8 @@ const HDWallpaperScreen = () => {
 
           // ✅ Update local state first for immediate UI feedback
           bumpLocal(item.id, { downloads: 1 });
+          // GA4: wallpaper downloads per month (the RTDB counter is all-time only).
+          trackGrowthEvent('wallpaper_download', { wallpaper_id: String(item.id) });
 
           // ✅ Update selected item in modal if it's the same
           setSelected((prevSelected) => {
@@ -491,6 +496,15 @@ const HDWallpaperScreen = () => {
 
   return (
     <View style={styles.container}>
+      {/* Official | Community (player wallpapers, mod-approved — 2026-11-27) */}
+      <View style={styles.segTrack}>
+        {['official', 'community'].map((k) => (
+          <TouchableOpacity key={k} style={[styles.segBtn, tab === k && styles.segOn]} onPress={() => setTab(k)} activeOpacity={0.8}>
+            <Text style={[styles.segText, tab === k && styles.segTextOn]}>{t(`community_wp.tab_${k}`)}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {tab === 'community' ? <CommunityWallpapers /> : (
       <FlatList
         removeClippedSubviews={false}
         data={items}
@@ -503,6 +517,7 @@ const HDWallpaperScreen = () => {
         refreshing={refreshing}
         onRefresh={handleRefresh}
       />
+      )}
 
       {/* Modal code unchanged */}
       <Modal
@@ -617,6 +632,12 @@ const HDWallpaperScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, width: "100%" },
+  // Official | Community switch (works on light and dark backgrounds).
+  segTrack: { flexDirection: "row", margin: 10, marginBottom: 4, padding: 3, borderRadius: 12, backgroundColor: "rgba(127,127,127,0.15)" },
+  segBtn: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 9 },
+  segOn: { backgroundColor: "#FF6666" },
+  segText: { fontSize: 13.5, fontWeight: "700", color: "#8a8f98" },
+  segTextOn: { color: "#fff" },
   listContent: { paddingBottom: 16 },
   card: {
     flex: 1,

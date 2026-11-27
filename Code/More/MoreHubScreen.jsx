@@ -93,6 +93,7 @@ const MoreHubScreen = ({ navigation, background }) => {
   const isStaff = isAdmin || !!user?.isModerator;
   const staff = [];
   if (isStaff) staff.push({ key: 'admin', label: 'Staff dashboard', onPress: () => open('Admin') });
+  if (isStaff) staff.push({ key: 'wallpaper', label: 'Wallpaper review', onPress: () => open('MoreWallpaperReview') });
   if (isAdmin) staff.push({ key: 'reports', label: 'Reports inbox', onPress: () => open('MoreAdmin') });
 
   const tileBg = isDarkMode ? c.bgAlt : '#FFFFFF';
