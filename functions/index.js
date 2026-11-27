@@ -80,6 +80,7 @@ exports.scheduledFunction = require('./scheduledFunction').scheduledFunction;
 // ── Feeds, leaderboards, analytics ────────────────────────────────────
 exports.computeFeedRanking = require('./computeFeedRanking').computeFeedRanking;
 exports.onCommunityWallpaperReviewed = require('./onCommunityWallpaperReviewed').onCommunityWallpaperReviewed;
+exports.notifyNewPoll = require('./notifyNewPoll').notifyNewPoll;
 exports.aggregateTradeAnalytics = require('./aggregateTradeAnalytics').aggregateTradeAnalytics;
 exports.updateLeaderboardCache = require('./updateLeaderboardCache').updateLeaderboardCache;
 exports.updateTrustedTraders = require('./updateTrustedTraders').updateTrustedTraders; // v2
