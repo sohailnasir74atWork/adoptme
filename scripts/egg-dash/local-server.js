@@ -6,6 +6,7 @@
  *
  *   npx firebase emulators:start --only firestore,database --project demo-eggdash
  *   node scripts/egg-dash/local-server.js            # http://0.0.0.0:5055
+ *   (scripts/egg-dash/e2e.sh runs it against the Auth emulator too, with a scripted run)
  * then in the debug app (Hermes CDP / dev console): globalThis.__EGG_DASH_URL = 'http://10.0.2.2:5055'
  */
 process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
@@ -15,7 +16,8 @@ const path = require('path');
 const admin = require(path.join(__dirname, '../../functions/node_modules/firebase-admin'));
 
 const data = admin.initializeApp({ projectId: 'demo-eggdash', databaseURL: `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=demo-eggdash` }, 'data');
-const auth = admin.initializeApp({ projectId: 'adoptme-7b50c' }, 'auth');
+// EGG_AUTH_PROJECT=demo-eggdash + FIREBASE_AUTH_EMULATOR_HOST checks tokens from the Auth emulator instead.
+const auth = admin.initializeApp({ projectId: process.env.EGG_AUTH_PROJECT || 'adoptme-7b50c' }, 'auth');
 const fns = require('../../functions/eggDash');
 const core = fns._internal.core;
 Object.assign(core.io, {
