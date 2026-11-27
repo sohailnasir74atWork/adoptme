@@ -10,6 +10,7 @@ import { openPushTarget } from '../Helper/navigationService';
 import { targetForPushData, pressDataFor } from '../Helper/pushTargets';
 import { onSquadPush } from '../Helper/squad';
 import { syncValueUpdatesTopic, scheduleValueUpdatesPermissionAsk } from '../Helper/valueUpdatesTopic';
+import { trackPushOpen } from '../Helper/growthAnalytics';
 
 // ✅ Messaging instance for default app
 const messaging = getMessaging();
@@ -23,6 +24,7 @@ let initialTapHandled = false;
 // DM pushes (2026-11-27).
 export const openFromPushData = (data) => {
   try {
+    trackPushOpen(data);
     openPushTarget(targetForPushData(data));
   } catch (_) {}
 };

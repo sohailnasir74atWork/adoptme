@@ -14,6 +14,13 @@ export const trackGrowthEvent = (event, params = {}) => {
   }
 };
 
+/** A tapped notification (2026-11-27): which kind gets opened, so the noisy
+ *  kinds can be found and cut. `type` / `route` come from the push data. */
+export const trackPushOpen = (data) => trackGrowthEvent('push_open', {
+  type: String(data?.type || data?.notificationType || 'none').slice(0, 40),
+  route: String(data?.route || '').slice(0, 40),
+});
+
 // The events below are meant to be marked as key events in GA4 and imported
 // into Google Ads as app-campaign conversions (same names as the MM2 app).
 
