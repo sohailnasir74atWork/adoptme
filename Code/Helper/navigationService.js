@@ -10,6 +10,23 @@ export const navigationRef = createNavigationContainerRef();
 // (~0.9% of users on 175) could not be tied to a screen. The screen_view event
 // becomes a Crashlytics breadcrumb, the log line lands in the crash's logs, and
 // the `screen` key shows where the app was at the moment it crashed.
+// One analytics name per screen (UX review 2026-11-27): the same component
+// is registered in several stacks (PrivateChat ×4, the image viewer ×2), which
+// split one feature across many screen names. Log one name plus where it
+// was opened from; the route names themselves stay (pushes and stacks use them).
+const SCREEN_ALIASES = {
+  PrivateChat: ['PrivateChat', 'chat'],
+  PrivateChatTrade: ['PrivateChat', 'trade'],
+  PrivateChatDesign: ['PrivateChat', 'feed'],
+  PrivateChatRoot: ['PrivateChat', 'root'],
+  ImageViewerScreen: ['ImageViewer', 'feed'],
+  ImageViewerScreenChat: ['ImageViewer', 'chat'],
+};
+const screenViewParams = (route) => {
+  const [screen, from] = SCREEN_ALIASES[route] || [route, null];
+  return from ? { screen_name: screen, screen_class: screen, from } : { screen_name: screen, screen_class: screen };
+};
+
 let _lastScreen = null;
 export function trackCurrentScreen() {
   const name = navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : null;
@@ -21,7 +38,7 @@ export function trackCurrentScreen() {
     setAttribute(c, 'screen', name).catch(() => {});
   } catch (_) {}
   try {
-    logEvent(getAnalytics(), 'screen_view', { screen_name: name, screen_class: name }).catch(() => {});
+    logEvent(getAnalytics(), 'screen_view', screenViewParams(name)).catch(() => {});
   } catch (_) {}
 }
 
