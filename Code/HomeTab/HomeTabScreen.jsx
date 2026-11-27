@@ -267,6 +267,8 @@ const HomeTabScreen = ({ selectedTheme }) => {
   // cosmetics and mini-games cards). Pet Runway lives in Game Hub, which guests
   // may open (each other game there asks for sign-in) — 2026-11-27.
   const playTiles = useMemo(() => [
+    // Value Guess (2026-11-27): today's mystery pet, one tap from Home.
+    { key: 'value', image: GAME_ICONS.value, label: t('mini_games.value_short'), onPress: () => navigation.navigate('GameHub', { open: 'value' }) },
     { key: 'games', image: GAME_ICONS.controller, label: t('home_tab.tile_games'), onPress: () => navigation.navigate('GameHub') },
     { key: 'cards', image: require('../../assets/pet-cards/icons/cards.png'), label: t('pet_cards.title'), dot: packReady, onPress: () => requireSignIn(() => navigation.navigate('PetCards'), t('pet_cards.sign_in')) },
     { key: 'egg', image: require('../../assets/home-actions/mystery-egg.png'), label: t('home_tab.game_mystery_egg'), onPress: () => requireSignIn(() => navigation.navigate('MysteryEggScreen'), t('home_tab.signin_mystery_egg')) },

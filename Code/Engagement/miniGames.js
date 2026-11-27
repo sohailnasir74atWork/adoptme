@@ -16,10 +16,13 @@ export const GAME_ICONS = {
   battle: require('../../assets/mini-games/battle.png'),
   showdown: require('../../assets/mini-games/showdown.png'),
   runway: require('../../assets/mini-games/runway.png'),
+  value: require('../../assets/home-actions/pet-values.png'),
 };
 
 // Labels live under mini_games.<id>_name / _desc / _short in the translations.
 export const GAMES = [
+  // Value Guess (2026-11-27): the daily mystery pet, the same for everyone. Guests can play.
+  { id: 'value', color: '#6C4CF1', tag: 'tag_new_daily' },
   { id: 'runway', color: '#FF4F9A', tag: 'tag_create' },
   { id: 'ice', color: '#0EA5E9', tag: 'tag_free_daily' },
   { id: 'quiz', color: '#8B5CF6', tag: 'tag_free_daily' },

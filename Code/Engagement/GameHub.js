@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { useGlobalState } from '../GlobelStats';
 import { getThemeColors } from '../Helper/themeColors';
 import DailyQuiz from './DailyQuiz';
+import ValueGuess from './ValueGuess';
 import MemoryMatch from './MemoryMatch';
 import IceBreaker from './IceBreaker';
 import WordScramble from './WordScramble';
@@ -55,7 +56,8 @@ const GameHub = ({ navigation, route }) => {
 
   const play = useCallback((id) => {
     trackGrowthEvent('game_open', { game: String(id), signed_in: needsSignIn ? 0 : 1 }); // analytics 2026-11-27
-    if (id !== 'runway' && needsSignIn) { setSignin(true); return; }
+    // Pet Runway and Value Guess work signed out; the rest ask for sign-in.
+    if (id !== 'runway' && id !== 'value' && needsSignIn) { setSignin(true); return; }
     if (id === 'runway') navigation.navigate('PetRunway');
     else if (id === 'arrow') navigation.navigate('ArrowGameScreen');
     else setOpenGame(id);
@@ -151,6 +153,7 @@ const GameHub = ({ navigation, route }) => {
 
       <IceBreaker visible={openGame === 'ice'} onClose={close} />
       <DailyQuiz visible={openGame === 'quiz'} onClose={close} />
+      <ValueGuess visible={openGame === 'value'} onClose={close} />
       <MemoryMatch visible={openGame === 'memory'} onClose={close} />
       <WordScramble visible={openGame === 'scramble'} onClose={close} />
       <SignInDrawer visible={signin} onClose={() => setSignin(false)} selectedTheme={{ colors: { text: c.text, background: c.bg } }} screen="GameHub" message={t('mini_games.sign_in')} />
