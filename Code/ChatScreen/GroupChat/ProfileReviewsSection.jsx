@@ -3,6 +3,7 @@ import { getThemeColors } from '../../Helper/themeColors';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import config from '../../Helper/Environment';
+import TranslatableText from '../translation/TranslatableText';
 
 const STAR_OPTIONS = [null, 5, 4, 3, 2, 1]; // null = All
 
@@ -190,12 +191,19 @@ const ProfileReviewsSection = ({
                   </View>
                 </View>
                 {!!rev?.review && (
-                  <Text style={{
-                    fontSize: 11, color: isDarkMode ? '#cbd5e1' : '#475569',
-                    lineHeight: 16, marginLeft: 28,
-                  }}>
-                    {rev.review}
-                  </Text>
+                  // 🌐 translate in place (ChatScreen/translation), 2026-11-27.
+                  <View style={{ marginLeft: 28 }}>
+                    <TranslatableText source="reviews"
+                      text={rev.review}
+                      isMine={!!viewerId && rev.fromUserId === viewerId}
+                      isDarkMode={isDarkMode}
+                      renderText={(str) => (
+                        <Text style={{ fontSize: 11, color: isDarkMode ? '#cbd5e1' : '#475569', lineHeight: 16 }}>
+                          {str}
+                        </Text>
+                      )}
+                    />
+                  </View>
                 )}
                 {rev?.edited && (
                   <Text style={{ fontSize: 9, color: c.textMuted, marginTop: 2, marginLeft: 28, fontStyle: 'italic' }}>

@@ -1453,7 +1453,27 @@
         "pinned_gone": "Ce message n'est plus dans le chat.",
         "photo": "Photo",
         "translate_tip_long": "Astuce : appuie longuement sur un message pour le traduire.",
-        "translate_tip_tap": "Astuce : touche un message pour le traduire."
+        "translate_tip_tap": "Astuce : touche un message pour le traduire.",
+        "tr": {
+            "translate": "Traduire",
+            "translating": "Traduction…",
+            "translated": "Traduit",
+            "translated_from": "Traduit ({{lang}})",
+            "show_original": "Voir l'original",
+            "show_translation": "Voir la traduction",
+            "retry": "Traduction impossible · Réessayer",
+            "limit_title": "Limite quotidienne de traductions atteinte",
+            "limit_body": "Tu as utilisé tes traductions gratuites du jour. Passe Pro pour que chaque message soit traduit automatiquement.",
+            "limit_body_pro": "Tu as atteint la limite de traductions du jour. Elle repart demain.",
+            "not_now": "Pas maintenant",
+            "go_pro": "Passer Pro",
+            "auto_title": "Traduction automatique",
+            "auto_on": "Activée : les messages dans d'autres langues sont traduits pour toi.",
+            "auto_off": "Désactivée : touche 🌐 sous un message pour le traduire.",
+            "auto_pro_title": "La traduction automatique est réservée aux Pro",
+            "auto_pro_body": "Pro traduit automatiquement chaque message dans ta langue. Tu peux toujours toucher 🌐 sous un message pour le traduire.",
+            "tip": "Astuce : touche 🌐 sous un message pour le traduire."
+        }
     },
     "first": {
         "values_title": "Découvre la valeur de chaque pet",

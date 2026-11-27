@@ -80,6 +80,7 @@ import {
   fetchRecentModActions,
 } from '../Supabase/modLogBackend';
 import { useGlobalState } from '../GlobelStats';
+import TranslatableText from '../ChatScreen/translation/TranslatableText';
 import { adminApplications, adminReview } from '../Helper/staffElections';
 import ElectionResultsPanel from '../Elections/ElectionResultsPanel';
 import AdminNewsTab from './AdminNewsTab';
@@ -3252,7 +3253,13 @@ const AdminDashboard = () => {
                     ) : null}
 
                     {item.text ? (
-                      <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }}>{item.text}</Text>
+                      // 🌐 for staff reading a reported conversation (2026-11-27).
+                      <TranslatableText source="staff_tools"
+                        text={item.text}
+                        isMine={false}
+                        isDarkMode={isDark}
+                        renderText={(str) => <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }}>{str}</Text>}
+                      />
                     ) : null}
 
                     {/* imageUrl is the single-image field; imageUrls is the

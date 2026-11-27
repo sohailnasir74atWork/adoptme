@@ -32,6 +32,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import DateOfBirthModal from './Code/AppHelper/DateOfBirthModal';
 import AttPrimer from './Code/AppHelper/AttPrimer';
 import EmailOptInGate from './Code/AppHelper/EmailOptInGate';
+import TranslationHost from './Code/ChatScreen/translation/TranslationHost';
 import { saveOwnPrivateProfile, getPrivateProfile } from './Code/Helper/privateProfile';
 import { ref as dbRef, update as dbUpdate } from '@react-native-firebase/database';
 
@@ -448,6 +449,10 @@ function App() {
         knownDob={user?.dateOfBirth || null}
         blocked={showDobModal || attPrimerVisible || !!user?.profileIncomplete}
       />
+
+      {/* Chat / review translation: settings sync + the Pro offer
+          (Code/ChatScreen/translation). One for the whole app. */}
+      <TranslationHost />
 
       {/* ATT priming pre-prompt (iOS) — shown once before Apple's system
           tracking dialog to lift opt-in, which lifts iOS eCPM. */}

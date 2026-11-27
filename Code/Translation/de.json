@@ -1426,7 +1426,27 @@
         "pinned_gone": "Diese Nachricht ist nicht mehr im Chat.",
         "photo": "Foto",
         "translate_tip_long": "Tipp: Halte eine Nachricht gedrückt, um sie zu übersetzen.",
-        "translate_tip_tap": "Tipp: Tippe auf eine Nachricht, um sie zu übersetzen."
+        "translate_tip_tap": "Tipp: Tippe auf eine Nachricht, um sie zu übersetzen.",
+        "tr": {
+            "translate": "Übersetzen",
+            "translating": "Wird übersetzt…",
+            "translated": "Übersetzt",
+            "translated_from": "Übersetzt aus: {{lang}}",
+            "show_original": "Original anzeigen",
+            "show_translation": "Übersetzung anzeigen",
+            "retry": "Übersetzung fehlgeschlagen · Erneut versuchen",
+            "limit_title": "Tageslimit für Übersetzungen erreicht",
+            "limit_body": "Du hast die kostenlosen Übersetzungen für heute verbraucht. Mit Pro wird jede Nachricht automatisch übersetzt.",
+            "limit_body_pro": "Du hast das heutige Übersetzungslimit erreicht. Morgen geht es wieder.",
+            "not_now": "Nicht jetzt",
+            "go_pro": "Pro holen",
+            "auto_title": "Automatisch übersetzen",
+            "auto_on": "An: Nachrichten in anderen Sprachen werden für dich übersetzt.",
+            "auto_off": "Aus: tippe auf 🌐 unter einer Nachricht, um sie zu übersetzen.",
+            "auto_pro_title": "Automatisches Übersetzen ist eine Pro-Funktion",
+            "auto_pro_body": "Pro übersetzt jede Nachricht automatisch in deine Sprache. Du kannst trotzdem bei jeder Nachricht auf 🌐 tippen.",
+            "tip": "Tipp: Tippe auf 🌐 unter einer Nachricht, um sie zu übersetzen."
+        }
     },
     "first": {
         "values_title": "Wisse, was jedes Pet wert ist",

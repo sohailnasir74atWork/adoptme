@@ -137,6 +137,11 @@ export const LocalStateProvider = ({ children }) => {
     // (2026-10-18: players asked for a translator that already exists).
     // ChatScreen/TranslateTip clears it the first time it is on screen.
     showTranslateTip: storage.getBoolean('showTranslateTip') ?? true,
+    // 2026-11-27 chat translation redesign (ChatScreen/translation): the tip
+    // now teaches the 🌐 under a bubble, so everyone sees it once more.
+    showGlobeTip: storage.getBoolean('showGlobeTip') ?? true,
+    // Pro auto-translate in the chats (header switch); on unless turned off.
+    autoTranslate: storage.getBoolean('autoTranslate') ?? true,
 
   }));
 

@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { useRoute } from '@react-navigation/native';
 import { useGlobalState } from '../GlobelStats';
 import { getThemeColors } from '../Helper/themeColors';
+import TranslatableText from '../ChatScreen/translation/TranslatableText';
 import { showErrorMessage, showSuccessMessage } from '../Helper/MessageHelper';
 import { pickEvidenceImages } from '../Helper/modEvidenceUpload';
 import {
@@ -165,7 +166,12 @@ export default function ReportScreen() {
                 </View>
               </View>
               {review.review ? (
-                <Text style={[styles.reviewText, { color: c.textSecondary }]} numberOfLines={3}>{review.review}</Text>
+                <TranslatableText source="report_form"
+                  text={review.review}
+                  isMine={false}
+                  isDarkMode={theme === 'dark'}
+                  renderText={(str) => <Text style={[styles.reviewText, { color: c.textSecondary }]} numberOfLines={3}>{str}</Text>}
+                />
               ) : null}
             </View>
             <TouchableOpacity onPress={() => setReview(null)} hitSlop={10} style={styles.reviewX}>

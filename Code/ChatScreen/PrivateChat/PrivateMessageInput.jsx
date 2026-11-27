@@ -91,7 +91,7 @@ const PrivateMessageInput = ({
   setSelectedFruits,
   chatKey,
   userId,
-  // Safe chat: set when either participant is under 13 (see Helper/ageGate.js).
+  // Safe chat: set when either participant is under 9 (see Helper/ageGate.js).
   // 'me' | 'them' | 'both' | null. Swaps the free-text box for the vetted
   // template picker and hides image attachment. UX only — the authority is the
   // Postgres trigger in supabase/028_safe_chat_minors.sql.

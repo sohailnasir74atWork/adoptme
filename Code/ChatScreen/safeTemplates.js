@@ -1,7 +1,7 @@
 // Vetted message catalogue for private chat.
 //
 // This file is the SINGLE SOURCE OF TRUTH for the quick-message drawer AND for
-// safe chat (the under-13 mode described in Helper/ageGate.js). The canonical
+// safe chat (the under-9 mode described in Helper/ageGate.js). The canonical
 // English copy lives here, is mirrored into Postgres by
 // supabase/028_safe_chat_minors.sql, and the insert trigger rejects any
 // restricted message whose text is not an exact match. Regenerate the SQL seed

@@ -33,8 +33,8 @@ jest.mock('axios', () => ({ post: () => Promise.resolve({}) }));
 jest.mock('../i18n', () => ({ getDeviceLanguage: () => 'en' }));
 jest.mock('react-native-vector-icons/Ionicons', () => () => null);
 jest.mock('../Code/Helper/filter', () => ({ FRUIT_KEYWORDS: [] }));
-const mockTranslation = { handleTranslate: () => {} };
-jest.mock('../Code/Helper/useMessageTranslation', () => ({ useMessageTranslation: () => mockTranslation }));
+// Translation is the bubble's own component since 2026-11-27: draw the text as is.
+jest.mock('../Code/ChatScreen/translation/TranslatableText', () => ({ __esModule: true, default: ({ text, renderText }) => renderText(text) }));
 // Like the real MMKV cache: a fresh object on every read.
 jest.mock('../Code/Helper/profileCache', () => ({
   getCachedProfile: (uid) => (uid === 'friend' ? { chatBubbleBg: { color: '#eee', darkColor: '#333' } } : null),

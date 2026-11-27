@@ -31,7 +31,7 @@ import axios from 'axios';
 import { useLocalState } from '../../LocalGlobelStats';
 import { getDeviceLanguage } from '../../../i18n';
 import { FRUIT_KEYWORDS } from '../../Helper/filter';
-import { useMessageTranslation } from '../../Helper/useMessageTranslation';
+import TranslatableText from '../translation/TranslatableText';
 import MessageActionDrawer from './MessageActionDrawer';
 import { loadReactionsFor } from '../../Supabase/chatBackend';
 import { resolveProfile, seedFromMessage, warmProfileCache, getCachedProfile } from '../../Helper/profileCache';
@@ -136,7 +136,7 @@ const MessagesList = ({
   const { t } = useTranslation();
   const { isAdmin, api, freeTranslation, appdatabase } = useGlobalState();
   const isAdminOrMod = isAdmin || !!user?.isModerator;
-  const { canTranslate, incrementTranslationCount, getRemainingTranslationTries, localState } = useLocalState();
+  const { localState } = useLocalState();
   const deviceLanguage = useMemo(() => getDeviceLanguage(), []);
 
   // ✅ Memoize handleCopy
@@ -249,10 +249,6 @@ const MessagesList = ({
     }),
     [isDarkMode],
   );
-  // Translation moved to Helper/useMessageTranslation.js (2026-09-02) so group
-  // chat can use the identical handler and share the same daily allowance.
-  // Behaviour here is unchanged.
-  const { handleTranslate } = useMessageTranslation();
 
   // ✅ Memoize handleLongPress
   const handleLongPress = useCallback((item) => {
@@ -463,17 +459,23 @@ const MessagesList = ({
                   )}
                   {/* {'\n'} */}
                   {item?.text && (
-                    isMultiColorText(profile.chatTextColor)
-                      ? <RainbowText
-                          colors={getMultiColorPalette(profile.chatTextColor)}
-                          style={[item.senderId === user?.id ? styles.myMessageTextOnly : styles.otherMessageTextOnly]}
-                        >{capMessageText(item.text)}</RainbowText>
-                      : <Text style={[
-                          item.senderId === user?.id ? styles.myMessageTextOnly : styles.otherMessageTextOnly,
-                          profile.chatTextColor ? { color: getSafeTextColor(profile.chatTextColor, profile.chatBubbleBg ? (isDarkMode ? profile.chatBubbleBg.darkColor : profile.chatBubbleBg.color) : null) } : null,
-                        ]}>
-                          {parseMessageText(item.text)}
-                        </Text>
+                    // 🌐 flip / Pro auto-translate in place (ChatScreen/translation).
+                    <TranslatableText source="community_chat"
+                      text={item.text}
+                      isMine={item.senderId === user?.id}
+                      isDarkMode={isDarkMode}
+                      renderText={(str) => (isMultiColorText(profile.chatTextColor)
+                        ? <RainbowText
+                            colors={getMultiColorPalette(profile.chatTextColor)}
+                            style={[item.senderId === user?.id ? styles.myMessageTextOnly : styles.otherMessageTextOnly]}
+                          >{capMessageText(str)}</RainbowText>
+                        : <Text style={[
+                            item.senderId === user?.id ? styles.myMessageTextOnly : styles.otherMessageTextOnly,
+                            profile.chatTextColor ? { color: getSafeTextColor(profile.chatTextColor, profile.chatBubbleBg ? (isDarkMode ? profile.chatBubbleBg.darkColor : profile.chatBubbleBg.color) : null) } : null,
+                          ]}>
+                            {parseMessageText(str)}
+                          </Text>)}
+                    />
                   )}
 
                   {/* Timestamp inside bubble — WhatsApp style */}
@@ -673,7 +675,7 @@ const MessagesList = ({
         )}
       </View>
     );
-  }, [highlightedMessageId, user?.id, styles, getReplyPreview, getDateLabel, handleCopy, handleTranslate, handleReport, handleLongPress, handleProfileClick, scrollToMessage, isAdmin, isAdminOrMod, t, fruitColors, onReply, onDeleteMessage, onDeleteAllMessage, onReaction, isDarkMode]);
+  }, [highlightedMessageId, user?.id, styles, getReplyPreview, getDateLabel, handleCopy, handleReport, handleLongPress, handleProfileClick, scrollToMessage, isAdmin, isAdminOrMod, t, fruitColors, onReply, onDeleteMessage, onDeleteAllMessage, onReaction, isDarkMode]);
 
   return (
     <>
@@ -778,7 +780,6 @@ const MessagesList = ({
         onReaction={onReaction}
         onCopy={(msg) => handleCopy(msg)}
         onReply={onReply ? (msg) => onReply(msg) : null}
-        onTranslate={(msg) => handleTranslate(msg)}
         onReport={(msg) => handleReport(msg)}
         onDelete={onDeleteMessage ? (msgId) => onDeleteMessage(msgId) : null}
         onDeleteAll={onDeleteAllMessage ? (senderId) => onDeleteAllMessage(senderId) : null}

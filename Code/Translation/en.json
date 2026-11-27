@@ -1434,7 +1434,27 @@
         "pinned_gone": "That message is no longer in the chat.",
         "photo": "Photo",
         "translate_tip_long": "Tip: long-press any message to translate it.",
-        "translate_tip_tap": "Tip: tap any message to translate it."
+        "translate_tip_tap": "Tip: tap any message to translate it.",
+        "tr": {
+            "translate": "Translate",
+            "translating": "Translating…",
+            "translated": "Translated",
+            "translated_from": "Translated from {{lang}}",
+            "show_original": "Show original",
+            "show_translation": "Show translation",
+            "retry": "Couldn't translate · Retry",
+            "limit_title": "Daily translation limit reached",
+            "limit_body": "You've used today's free translations. Go Pro to have every message translated for you automatically.",
+            "limit_body_pro": "You've reached today's translation limit. It resets tomorrow.",
+            "not_now": "Not now",
+            "go_pro": "Go Pro",
+            "auto_title": "Auto-translate",
+            "auto_on": "On: messages in other languages are translated for you.",
+            "auto_off": "Off: tap 🌐 on a message to translate it.",
+            "auto_pro_title": "Auto-translate is a Pro feature",
+            "auto_pro_body": "Pro translates every message into your language automatically. You can still tap 🌐 on any message to translate it.",
+            "tip": "Tip: tap 🌐 under a message to translate it."
+        }
     },
     "first": {
         "values_title": "Know what every pet is worth",

@@ -36,6 +36,7 @@ import { validateContent } from '../../Helper/ContentModeration';
 import ConditionalKeyboardWrapper from '../../Helper/keyboardAvoidingContainer';
 import SwipeableBottomDrawer from '../../Helper/SwipeableBottomDrawer';
 import { useTranslation } from 'react-i18next';
+import TranslatableText from '../../ChatScreen/translation/TranslatableText';
 import FontAwesome from 'react-native-vector-icons/FontAwesome6';
 
 dayjs.extend(relativeTime);
@@ -345,7 +346,13 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
           )}
 
           {/* Comment text */}
-          <Text style={[styles.text, isDarkMode && { color: '#cbd5e1' }]}>{item.text}</Text>
+          {/* 🌐 translate a comment (2026-11-27). */}
+          <TranslatableText source="comments"
+            text={item.text}
+            isMine={isMyComment}
+            isDarkMode={isDarkMode}
+            renderText={(str) => <Text style={[styles.text, isDarkMode && { color: '#cbd5e1' }]}>{str}</Text>}
+          />
 
           {/* Action row: Like, Reply, Delete */}
           <View style={styles.actionRow}>

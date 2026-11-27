@@ -26,6 +26,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGlobalState } from '../GlobelStats';
 import { getThemeColors } from '../Helper/themeColors';
+import TranslatableText from '../ChatScreen/translation/TranslatableText';
 import { showSuccessMessage, showErrorMessage } from '../Helper/MessageHelper';
 import ProfileBottomDrawer from '../ChatScreen/GroupChat/BottomDrawer';
 import {
@@ -117,7 +118,14 @@ const ReportedReview = ({ r, c, firestoreDB, onRemove }) => {
           <Text style={[styles.reviewMeta, { color: c.textMuted }]} numberOfLines={1}>
             Reported review · by {review.userName || review.fromUserId?.slice(0, 8) || '?'} · <Text style={styles.reviewStars}>{stars(Number(review.rating))}</Text>
           </Text>
-          {review.review ? <Text style={[styles.body, styles.reviewBody, { color: c.text }]} selectable>{review.review}</Text> : null}
+          {review.review ? (
+            <TranslatableText source="staff_reports"
+              text={review.review}
+              isMine={false}
+              isDarkMode={c === getThemeColors(true)}
+              renderText={(str) => <Text style={[styles.body, styles.reviewBody, { color: c.text }]} selectable>{str}</Text>}
+            />
+          ) : null}
           {onRemove ? (
             <TouchableOpacity onPress={() => onRemove(r, review)} style={[styles.btn, styles.removeBtn]}>
               <Icon name="trash" size={15} color="#FFF" />
@@ -145,7 +153,13 @@ const ReportCard = React.memo(function ReportCard({ r, c, firestoreDB, onOpenPro
           <Text style={[styles.chipText, { color: done ? DONE : ACCENT }]}>{done ? 'Done' : 'Open'}</Text>
         </View>
       </View>
-      <Text style={[styles.body, { color: c.text }]} selectable>{r.text}</Text>
+      {/* 🌐 so staff can read a complaint in any language (2026-11-27). */}
+      <TranslatableText source="staff_reports"
+        text={r.text}
+        isMine={false}
+        isDarkMode={c === getThemeColors(true)}
+        renderText={(str) => <Text style={[styles.body, { color: c.text }]} selectable>{str}</Text>}
+      />
       {r.reviewId ? <ReportedReview r={r} c={c} firestoreDB={firestoreDB} onRemove={onRemoveReview} /> : null}
       {r.images?.length ? (
         <View style={styles.thumbs}>
@@ -180,7 +194,13 @@ const LegacyCard = React.memo(function LegacyCard({ r, c, onOpenProfile, onCopy,
           <Text style={[styles.chipText, { color: c.textSecondary }]}>{r.type === 'quick_suggestion' ? 'Quick suggestion' : 'Feedback'}</Text>
         </View>
       </View>
-      <Text style={[styles.body, { color: c.text }]} selectable>{r.text}</Text>
+      {/* 🌐 so staff can read a complaint in any language (2026-11-27). */}
+      <TranslatableText source="staff_reports"
+        text={r.text}
+        isMine={false}
+        isDarkMode={c === getThemeColors(true)}
+        renderText={(str) => <Text style={[styles.body, { color: c.text }]} selectable>{str}</Text>}
+      />
       <View style={styles.actions}>
         <TouchableOpacity onPress={() => onDelete(r, true)} style={[styles.btn, { borderColor: 'rgba(220,38,38,0.4)' }]}>
           <Icon name="trash-outline" size={15} color={DANGER} />

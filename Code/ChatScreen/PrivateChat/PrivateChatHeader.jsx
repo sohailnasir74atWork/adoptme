@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import config from '../../Helper/Environment';
+import AutoTranslateToggle from '../translation/AutoTranslateToggle';
 import { useLocalState } from '../../LocalGlobelStats';
 import { useTranslation } from 'react-i18next';
 import { useOnlineStatus } from '../utils';
@@ -296,6 +297,9 @@ const PrivateChatHeader = React.memo(({ selectedUser, selectedTheme, bannedUsers
 
         </View>
       </TouchableOpacity>
+
+      {/* 🌐 Auto-translate: Pro switch, free sees the Pro offer (2026-11-27). */}
+      <AutoTranslateToggle size={20} color={config.colors.primary} style={{ paddingHorizontal: 6 }} />
 
       {/* Block/Unblock button */}
       <TouchableOpacity

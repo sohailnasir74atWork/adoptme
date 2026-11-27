@@ -5,10 +5,10 @@
  * never an overlay and never next to the banner under the input.
  *
  * Once per install: the first chat opened shows it, and the MMKV flag
- * (showTranslateTip) is cleared right then, so it stays for this app session
- * only — until the X or the first Translate (useMessageTranslation) hides it.
- * `gesture` says what opens the menu on that screen: 'long' (MessageActionDrawer
- * on long-press) or 'tap' (the popup menu in private chat).
+ * (showGlobeTip) is cleared right then, so it stays for this app session
+ * only — until the X or the first 🌐 tap hides it.
+ * 2026-11-27: translation moved from the message menu to a 🌐 under each
+ * bubble (ChatScreen/translation); new flag so everyone sees the new tip once.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -29,12 +29,12 @@ export const hideTranslateTip = () => {
   listeners.forEach((l) => l());
 };
 
-const TranslateTip = ({ gesture = 'long' }) => {
+const TranslateTip = () => {
   const { t } = useTranslation();
   const { theme } = useGlobalState();
   const { localState, updateLocalState } = useLocalState();
   const [visible, setVisible] = useState(() => {
-    if (sessionState === 'unknown') sessionState = localState?.showTranslateTip ? 'show' : 'hidden';
+    if (sessionState === 'unknown') sessionState = localState?.showGlobeTip ? 'show' : 'hidden';
     return sessionState === 'show';
   });
 
@@ -46,8 +46,8 @@ const TranslateTip = ({ gesture = 'long' }) => {
 
   // Seen once is enough: clear the stored flag as soon as it is on screen.
   useEffect(() => {
-    if (visible && localState?.showTranslateTip) updateLocalState('showTranslateTip', false);
-  }, [visible, localState?.showTranslateTip, updateLocalState]);
+    if (visible && localState?.showGlobeTip) updateLocalState('showGlobeTip', false);
+  }, [visible, localState?.showGlobeTip, updateLocalState]);
 
   if (!visible) return null;
   const dark = theme === 'dark';
@@ -56,7 +56,7 @@ const TranslateTip = ({ gesture = 'long' }) => {
     <View style={[styles.tip, dark ? styles.tipDark : styles.tipLight]}>
       <Icon name="language-outline" size={16} color={fg} />
       <Text style={[styles.text, { color: fg }]}>
-        {t(gesture === 'tap' ? 'chat.translate_tip_tap' : 'chat.translate_tip_long')}
+        {t('chat.tr.tip')}
       </Text>
       <TouchableOpacity onPress={hideTranslateTip} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('feed.close')}>
         <Icon name="close" size={16} color={fg} />

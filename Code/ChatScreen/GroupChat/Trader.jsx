@@ -1234,7 +1234,7 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
           />
 
           <ConditionalKeyboardWrapper style={{ flex: 1 }} chatscreen={true}>
-            {!loading && messages.length > 0 && <TranslateTip gesture="long" />}
+            {!loading && messages.length > 0 && <TranslateTip />}
             {loading ? (
               <ActivityIndicator size="large" color="#1E88E5" style={{ flex: 1 }} />
             ) : (

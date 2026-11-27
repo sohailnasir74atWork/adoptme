@@ -17,6 +17,7 @@ import dayjs from 'dayjs';
 import { get, getDatabase, ref, set } from '@react-native-firebase/database';
 import ProfileBottomDrawer from '../../ChatScreen/GroupChat/BottomDrawer';
 import { useTranslation } from 'react-i18next';
+import TranslatableText from '../../ChatScreen/translation/TranslatableText';
 import FramedAvatar from '../../ChatScreen/GroupChat/FramedAvatar';
 import { getCachedProfile } from '../../Helper/profileCache';
 import { canSaveToGallery, saveImagesToGallery } from '../../Helper/saveImageToGallery';
@@ -35,7 +36,7 @@ const TAG_CONFIG = {
   'misc.': { color: '#6B7280', icon: 'ellipsis' },
 };
 
-const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete, onDeleteAll }) => {
+const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete, onDeleteAll, openCommentsKey }) => {
   const navigation = useNavigation();
 
   const mergedReactions = useMemo(() => {
@@ -65,6 +66,10 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
   }, [mergedReactions]);
 
   const [showComments, setShowComments] = useState(false);
+  // A comment push tapped (DesignMainScreen): open the comments once per tap.
+  useEffect(() => {
+    if (openCommentsKey) setShowComments(true);
+  }, [openCommentsKey]);
   const [showReportModal, setShowReportModal] = useState(false);
   const [isDrawerVisible, setIsDrawerVisible] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -265,9 +270,13 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
             </View>
           )}
           {!!item?.desc && (
-            <Text style={s.desc}>
-              {item.desc}
-            </Text>
+            // 🌐 translate the post text (2026-11-27).
+            <TranslatableText source="posts"
+              text={item.desc}
+              isMine={!!user?.id && user.id === item.userId}
+              isDarkMode={isDark}
+              renderText={(str) => <Text style={s.desc}>{str}</Text>}
+            />
           )}
         </View>
       )}
@@ -325,9 +334,14 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
 
       {/* ── Description below images ── */}
       {!hasNoImages && !!item?.desc && (
-        <Text style={[s.desc, { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 4 }]}>
-          {item.desc}
-        </Text>
+        <View style={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 4 }}>
+          <TranslatableText source="posts"
+            text={item.desc}
+            isMine={!!user?.id && user.id === item.userId}
+            isDarkMode={isDark}
+            renderText={(str) => <Text style={s.desc}>{str}</Text>}
+          />
+        </View>
       )}
 
       {hasNoImages && (
@@ -760,6 +774,7 @@ export default memo(PostCard, (prevProps, nextProps) => {
     prevProps.appdatabase === nextProps.appdatabase &&
     prevProps.onReaction === nextProps.onReaction &&
     prevProps.onDelete === nextProps.onDelete &&
-    prevProps.onDeleteAll === nextProps.onDeleteAll
+    prevProps.onDeleteAll === nextProps.onDeleteAll &&
+    prevProps.openCommentsKey === nextProps.openCommentsKey
   );
 });

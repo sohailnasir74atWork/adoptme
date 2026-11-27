@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import AutoTranslateToggle from '../translation/AutoTranslateToggle';
 import { View, Text, TouchableOpacity, Animated, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useGlobalState } from '../../GlobelStats';
@@ -190,6 +191,9 @@ const CommunityChatHeader = ({
           onPress={() => navigation.navigate('AdminDashboard')}
         />
       )}
+
+      {/* 🌐 Auto-translate: Pro switch, free sees the Pro offer (2026-11-27). */}
+      <AutoTranslateToggle color="#8B5CF6" size={22} />
 
       {/* 🚫 Blocked Users — subtle, last */}
       <Btn

@@ -1453,7 +1453,27 @@
         "pinned_gone": "Ese mensaje ya no está en el chat.",
         "photo": "Foto",
         "translate_tip_long": "Consejo: mantén pulsado cualquier mensaje para traducirlo.",
-        "translate_tip_tap": "Consejo: toca cualquier mensaje para traducirlo."
+        "translate_tip_tap": "Consejo: toca cualquier mensaje para traducirlo.",
+        "tr": {
+            "translate": "Traducir",
+            "translating": "Traduciendo…",
+            "translated": "Traducido",
+            "translated_from": "Traducido del {{lang}}",
+            "show_original": "Ver original",
+            "show_translation": "Ver traducción",
+            "retry": "No se pudo traducir · Reintentar",
+            "limit_title": "Llegaste al límite diario de traducciones",
+            "limit_body": "Ya usaste las traducciones gratis de hoy. Hazte Pro y todos los mensajes se traducirán solos.",
+            "limit_body_pro": "Llegaste al límite de traducciones de hoy. Se reinicia mañana.",
+            "not_now": "Ahora no",
+            "go_pro": "Hazte Pro",
+            "auto_title": "Traducción automática",
+            "auto_on": "Activada: los mensajes en otros idiomas se traducen solos.",
+            "auto_off": "Desactivada: toca 🌐 en un mensaje para traducirlo.",
+            "auto_pro_title": "La traducción automática es de Pro",
+            "auto_pro_body": "Pro traduce todos los mensajes a tu idioma automáticamente. Igual puedes tocar 🌐 en cualquier mensaje para traducirlo.",
+            "tip": "Consejo: toca 🌐 debajo de un mensaje para traducirlo."
+        }
     },
     "first": {
         "values_title": "Descubre cuánto vale cada mascota",

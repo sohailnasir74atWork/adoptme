@@ -28,7 +28,7 @@ import axios from 'axios';
 import { getDeviceLanguage } from '../../../i18n';
 import { FRUIT_KEYWORDS } from '../../Helper/filter';
 import { TEMPLATE_BY_ID, TEMPLATE_ID_BY_TEXT, GAME_ID_TEMPLATE_ID } from '../safeTemplates';
-import { useMessageTranslation } from '../../Helper/useMessageTranslation';
+import TranslatableText from '../translation/TranslatableText';
 import ScamSafetyBox from './Scamwarning';
 import { useNavigation } from '@react-navigation/native';
 import config from '../../Helper/Environment';
@@ -126,9 +126,6 @@ const PrivateMessageRow = memo(({
     >
       <MenuOption onSelect={() => actions.copy(item)}>
         <Text style={styles.menuOptionText}>{t('chat.copy')}</Text>
-      </MenuOption>
-      <MenuOption onSelect={() => actions.translate(item)}>
-        <Text style={styles.menuOptionText}>{t('chat.translate')}</Text>
       </MenuOption>
       <MenuOption onSelect={() => actions.reply(item)}>
         <Text style={styles.menuOptionText}>{t('chat.reply', { defaultValue: 'Reply' })}</Text>
@@ -413,19 +410,26 @@ const PrivateMessageRow = memo(({
                 sender's. `displayText` falls back to the stored English for
                 free-typed messages and for rows written before `tpl` existed. */}
             {!!displayText && (
-              isMultiColorText(textColor)
-                ? <RainbowText
-                    colors={getMultiColorPalette(textColor)}
-                    style={[{ fontSize: 12, color: c.text, lineHeight: 20 }]}
-                  >{displayText}</RainbowText>
-                : <Text
-                    style={[
-                      { fontSize: 12, color: c.text, lineHeight: 20 },
-                      textColor ? { color: getSafeTextColor(textColor, bubbleColor) } : null,
-                    ]}
-                  >
-                    {displayText}
-                  </Text>
+              // 🌐 flip / Pro auto-translate in place (ChatScreen/translation).
+              // A template message is already in the reader's language.
+              <TranslatableText source="private_chat"
+                text={displayText}
+                isMine={isMyMessage || !!tplId}
+                isDarkMode={isDarkMode}
+                renderText={(str) => (isMultiColorText(textColor)
+                  ? <RainbowText
+                      colors={getMultiColorPalette(textColor)}
+                      style={[{ fontSize: 12, color: c.text, lineHeight: 20 }]}
+                    >{str}</RainbowText>
+                  : <Text
+                      style={[
+                        { fontSize: 12, color: c.text, lineHeight: 20 },
+                        textColor ? { color: getSafeTextColor(textColor, bubbleColor) } : null,
+                      ]}
+                    >
+                      {str}
+                    </Text>)}
+              />
             )}
           </MenuTrigger>
 
@@ -515,14 +519,14 @@ const PrivateMessageList = ({
   const { t } = useTranslation();
   const deviceLanguage = useMemo(() => getDeviceLanguage(), []);
 
-  // (fruit-name masking moved into useMessageTranslation)
+  // (translation: ../translation/TranslatableText, 2026-11-27)
 
 
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [showReportPopup, setShowReportPopup] = useState(false);
   const { triggerHapticFeedback } = useHaptic();
 
-  const { canTranslate, incrementTranslationCount, getRemainingTranslationTries, localState } = useLocalState();
+  const { localState } = useLocalState();
   const navigation = useNavigation()
 
 
@@ -579,10 +583,6 @@ const PrivateMessageList = ({
 
 
 
-  // Translation lives in Helper/useMessageTranslation.js (2026-09-02) — one
-  // implementation shared by community, group and private chat, all drawing on
-  // the same daily allowance from useLocalState. Behaviour here is unchanged.
-  const { handleTranslate } = useMessageTranslation();
 
   // ✅ Date separator helper
   const getDateLabel = useCallback((timestamp) => {
@@ -642,7 +642,6 @@ const PrivateMessageList = ({
   const actionsRef = useRef(null);
   actionsRef.current = {
     copy: handleCopy,
-    translate: handleTranslate,
     reply: (item) => {
       if (onReply) {
         triggerHapticFeedback('impactLight');
@@ -673,7 +672,6 @@ const PrivateMessageList = ({
   };
   const actions = useMemo(() => ({
     copy: (m) => actionsRef.current.copy(m),
-    translate: (m) => actionsRef.current.translate(m),
     reply: (m) => actionsRef.current.reply(m),
     deleteMessage: (m) => actionsRef.current.deleteMessage(m),
     report: (m) => actionsRef.current.report(m),

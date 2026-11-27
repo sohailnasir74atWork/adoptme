@@ -14,6 +14,7 @@ import {
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import TranslatableText from '../ChatScreen/translation/TranslatableText';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { useGlobalState } from '../GlobelStats';
@@ -378,7 +379,13 @@ const PollCard = ({ poll, user, firestoreDB, isDarkMode, onRequireSignIn }) => {
             ) : null}
 
             {/* Question */}
-            <Text style={[styles.question, { color: textPrimary }]}>{poll.question}</Text>
+            {/* 🌐 translate the poll question (2026-11-27). */}
+            <TranslatableText source="polls"
+                text={poll.question}
+                isMine={false}
+                isDarkMode={isDarkMode}
+                renderText={(str) => <Text style={[styles.question, { color: textPrimary }]}>{str}</Text>}
+            />
 
             {/* Options */}
             <View style={styles.optionsContainer}>

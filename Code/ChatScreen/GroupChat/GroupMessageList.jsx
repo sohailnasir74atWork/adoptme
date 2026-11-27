@@ -24,6 +24,7 @@ import { fruitStyles } from '../PrivateChat/PrivateMessageList';
 import Icon from 'react-native-vector-icons/Ionicons';
 import config from '../../Helper/Environment';
 import { parseMessageText, capMessageText } from '../ChatHelper';
+import TranslatableText from '../translation/TranslatableText';
 import MessageActionDrawer from './MessageActionDrawer';
 import { resolveProfile, seedFromMessage, warmProfileCache, getCachedProfile } from '../../Helper/profileCache';
 import FramedAvatar from './FramedAvatar';
@@ -51,7 +52,6 @@ const GroupMessageList = ({
   onDeleteMessage, // Admin/mod: delete single message
   onDeleteAllMessages, // Admin/mod: delete all messages from sender
   onReaction, // Callback to react to a message
-  onTranslate, // Callback to translate a message
   onReport, // Callback to report a message
   onPinMessage, // Callback to pin / unpin a message
   canPin = false, // The group's creator may pin too (staff always can)
@@ -488,17 +488,23 @@ const GroupMessageList = ({
 
                 {/* Normal text (can be empty if only fruits) - matching main chat */}
                 {!!item.text && (
-                  isMultiColorText(profile.chatTextColor)
-                    ? <RainbowText
-                        colors={getMultiColorPalette(profile.chatTextColor)}
-                        style={[isMyMessage ? styles.myMessageTextOnly : styles.otherMessageTextOnly]}
-                      >{capMessageText(item.text)}</RainbowText>
-                    : <Text style={[
-                        isMyMessage ? styles.myMessageTextOnly : styles.otherMessageTextOnly,
-                        profile.chatTextColor ? { color: getSafeTextColor(profile.chatTextColor, profile.chatBubbleBg ? (isDarkMode ? profile.chatBubbleBg.darkColor : profile.chatBubbleBg.color) : null) } : null,
-                      ]}>
-                        {parseMessageText(item.text)}
-                      </Text>
+                  // 🌐 flip / Pro auto-translate in place (ChatScreen/translation).
+                  <TranslatableText source="group_chat"
+                    text={item.text}
+                    isMine={isMyMessage}
+                    isDarkMode={isDarkMode}
+                    renderText={(str) => (isMultiColorText(profile.chatTextColor)
+                      ? <RainbowText
+                          colors={getMultiColorPalette(profile.chatTextColor)}
+                          style={[isMyMessage ? styles.myMessageTextOnly : styles.otherMessageTextOnly]}
+                        >{capMessageText(str)}</RainbowText>
+                      : <Text style={[
+                          isMyMessage ? styles.myMessageTextOnly : styles.otherMessageTextOnly,
+                          profile.chatTextColor ? { color: getSafeTextColor(profile.chatTextColor, profile.chatBubbleBg ? (isDarkMode ? profile.chatBubbleBg.darkColor : profile.chatBubbleBg.color) : null) } : null,
+                        ]}>
+                          {parseMessageText(str)}
+                        </Text>)}
+                  />
                 )}
 
                 {/* Timestamp inside bubble — WhatsApp style */}
@@ -694,7 +700,6 @@ const GroupMessageList = ({
         onReaction={onReaction}
         onCopy={handleCopy}
         onReply={onReply || null}
-        onTranslate={onTranslate || null}
         onReport={onReport || null}
         onDelete={onDeleteMessage || null}
         onDeleteAll={onDeleteAllMessages || null}

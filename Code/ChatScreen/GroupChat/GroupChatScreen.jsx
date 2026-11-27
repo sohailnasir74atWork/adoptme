@@ -44,7 +44,6 @@ import { showSuccessMessage, showErrorMessage } from '../../Helper/MessageHelper
 import { validateContent } from '../../Helper/ContentModeration';
 import { showMessage } from 'react-native-flash-message';
 import ProfileBottomDrawer from './BottomDrawer';
-import { useMessageTranslation } from '../../Helper/useMessageTranslation';
 import { useLocalState } from '../../LocalGlobelStats';
 import PetModal from '../PrivateChat/PetsModel';
 import config from '../../Helper/Environment';
@@ -167,10 +166,6 @@ const GroupChatScreen = () => {
     if (user?.id) seedCurrentUser(user, null, appdatabase);
   }, [user?.id, user?.avatar]);
 
-  // Message translation — same handler and same daily allowance the community
-  // chat uses. GroupMessageList already supported an `onTranslate` prop; group
-  // chat just never passed one, so the option never appeared. (2026-09-02)
-  const { handleTranslate } = useMessageTranslation();
 
   const isDarkMode = theme === 'dark';
   const c = getThemeColors(isDarkMode);
@@ -1470,7 +1465,7 @@ const GroupChatScreen = () => {
             onJump={jumpToPin}
             onUnpin={handleUnpin}
           />
-          {messages.length > 0 && <TranslateTip gesture="long" />}
+          {messages.length > 0 && <TranslateTip />}
           {messages.length === 0 && !loading ? (
             // No messages yet - show empty state but keep input visible
             <View style={styles.emptyContainer}>
@@ -1495,7 +1490,6 @@ const GroupChatScreen = () => {
               onDeleteMessage={handleDeleteMessage}
               onDeleteAllMessages={handleDeleteAllMessages}
               onReaction={handleReaction}
-              onTranslate={handleTranslate}
               onPinMessage={canManagePins ? handleTogglePin : null}
               canPin={canManagePins}
               pinnedIds={pinnedIds}

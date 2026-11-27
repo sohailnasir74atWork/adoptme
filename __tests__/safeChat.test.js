@@ -1,4 +1,4 @@
-import { ageFromDob, isMinorDob, resolveSafeChat, MINOR_AGE_THRESHOLD } from '../Code/Helper/ageGate';
+import { ageFromDob, isMinorDob, isSafeChatDob, resolveSafeChat, MINOR_AGE_THRESHOLD, SAFE_CHAT_AGE_THRESHOLD } from '../Code/Helper/ageGate';
 import {
   SAFE_TEMPLATES,
   TEMPLATE_BY_ID,
@@ -61,18 +61,38 @@ describe('isMinorDob', () => {
   });
 });
 
-describe('resolveSafeChat', () => {
-  const adult = dobForAge(25);
-  const kid = dobForAge(9);
+describe('isSafeChatDob (safe chat is under 9 since 2026-11-27; birthdays stay under 13)', () => {
+  test('the safe-chat line is 9', () => {
+    expect(SAFE_CHAT_AGE_THRESHOLD).toBe(9);
+    expect(isSafeChatDob(dobForAge(8))).toBe(true);
+    expect(isSafeChatDob(dobForAge(9))).toBe(false);
+    expect(isSafeChatDob(dobForAge(12))).toBe(false);
+    expect(isSafeChatDob(null)).toBe(false);
+  });
 
-  test('either side under age restricts the thread', () => {
-    expect(resolveSafeChat(kid, adult)).toBe('me');
-    expect(resolveSafeChat(adult, kid)).toBe('them');
-    expect(resolveSafeChat(kid, kid)).toBe('both');
+  test('a 9-12 year old is still a minor for birthdays', () => {
+    expect(isMinorDob(dobForAge(10))).toBe(true);
+  });
+});
+
+describe('resolveSafeChat (my DOB + the server\'s safe_chat_mode answer)', () => {
+  const adult = dobForAge(25);
+  const kid = dobForAge(8);
+
+  test('my own DOB under 9 restricts the thread before the server answers', () => {
+    expect(resolveSafeChat(kid, undefined)).toBe('me');
+    expect(resolveSafeChat(dobForAge(10), undefined)).toBeNull();
+  });
+
+  test('the partner side comes from the server', () => {
+    expect(resolveSafeChat(adult, 'them')).toBe('them');
+    expect(resolveSafeChat(kid, 'them')).toBe('both');
+    expect(resolveSafeChat(adult, 'both')).toBe('both');
+    expect(resolveSafeChat(adult, 'me')).toBe('me');
   });
 
   test('two adults are unrestricted', () => {
-    expect(resolveSafeChat(adult, adult)).toBeNull();
+    expect(resolveSafeChat(adult, null)).toBeNull();
   });
 });
 

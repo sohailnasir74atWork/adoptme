@@ -1433,7 +1433,27 @@
     "pinned_gone": "이 메시지는 더 이상 채팅에 없어요.",
     "photo": "사진",
     "translate_tip_long": "팁: 메시지를 길게 누르면 번역할 수 있어요.",
-    "translate_tip_tap": "팁: 메시지를 누르면 번역할 수 있어요."
+    "translate_tip_tap": "팁: 메시지를 누르면 번역할 수 있어요.",
+    "tr": {
+      "translate": "번역",
+      "translating": "번역 중…",
+      "translated": "번역됨",
+      "translated_from": "{{lang}}에서 번역됨",
+      "show_original": "원문 보기",
+      "show_translation": "번역 보기",
+      "retry": "번역하지 못했어요 · 다시 시도",
+      "limit_title": "오늘의 번역 한도에 도달했어요",
+      "limit_body": "오늘의 무료 번역을 모두 사용했어요. Pro가 되면 모든 메시지가 자동으로 번역돼요.",
+      "limit_body_pro": "오늘의 번역 한도에 도달했어요. 내일 다시 초기화돼요.",
+      "not_now": "나중에",
+      "go_pro": "Pro 시작하기",
+      "auto_title": "자동 번역",
+      "auto_on": "켜짐: 다른 언어로 된 메시지가 자동으로 번역돼요.",
+      "auto_off": "꺼짐: 메시지 아래 🌐를 눌러 번역하세요.",
+      "auto_pro_title": "자동 번역은 Pro 기능이에요",
+      "auto_pro_body": "Pro는 모든 메시지를 내 언어로 자동 번역해요. 언제든 메시지 아래 🌐를 눌러 번역할 수도 있어요.",
+      "tip": "팁: 메시지 아래 🌐를 누르면 번역돼요."
+    }
   },
   "first": {
     "values_title": "모든 펫의 가치를 알아보세요",
