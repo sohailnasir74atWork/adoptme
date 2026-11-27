@@ -193,7 +193,7 @@ const ValueGuess = ({ visible, onClose }) => {
           <View style={styles.header}>
             <View style={styles.flex1}>
               <Text style={[styles.title, { color: c.text }]}>{t('value_guess.title')}</Text>
-              <Text style={[styles.sub, { color: c.textSecondary }]}>{t('value_guess.puzzle_n', { n: puzzle })}</Text>
+              <Text style={[styles.sub, styles.subLeft, { color: c.textSecondary }]}>{t('value_guess.puzzle_n', { n: puzzle })}</Text>
             </View>
             <View style={styles.streakPill}>
               <Text style={styles.streakText}>🔥 {shownStreak}</Text>
@@ -318,6 +318,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   title: { fontSize: 20, fontWeight: '800' },
   sub: { fontSize: 12.5, textAlign: 'center', marginTop: 6 },
+  subLeft: { textAlign: 'left', marginTop: 2 },
   close: { padding: 6 },
   streakPill: { backgroundColor: '#FFF1D6', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   streakText: { color: '#B45309', fontWeight: '800', fontSize: 13 },
