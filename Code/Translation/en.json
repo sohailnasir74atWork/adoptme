@@ -177,6 +177,8 @@
         "cancel": "Cancel"
     },
     "settings": {
+        "show_chat_tab": "Show the Chat tab",
+        "show_chat_tab_sub": "Turn off if you only use values. Only changes this phone.",
         "language": "Language",
         "login_register": "Login / Register",
         "login_description": "Login to access notification, trading, chat and much more",
@@ -684,6 +686,7 @@
         "my_stuff_total": "Total: {{value}}"
     },
     "value": {
+        "source_from": "Values from",
         "label": "Value:",
         "title": "Value Screen",
         "description": "Live Blox Fruits values updated hourly. Find accurate item values here and visit the trade feed for fruits or game passes.",
@@ -1098,6 +1101,11 @@
         "tracker_desc": "See how long until your pet is grown"
     },
     "chat": {
+        "restricted_bar": "You can't chat right now.",
+        "restricted_why": "Why?",
+        "restricted_title": "Why can't I chat?",
+        "restricted_no_reason": "A moderator restricted your chat. You can send an appeal.",
+        "restricted_ok": "OK",
         "who_reacted": "Who reacted",
         "top_rated": "Top Rated",
         "groups": "Groups",
@@ -3135,6 +3143,8 @@
         "load_more": "Load More"
     },
     "trade_match": {
+        "post_alert": "Alert me when a new trade has {{pet}}",
+        "all_alerts": "All my trade alerts",
         "title": "Trade Match",
         "subtitle": "Find players who have the pet you want",
         "dream_label": "Your dream pet",

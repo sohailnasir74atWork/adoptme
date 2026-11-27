@@ -218,6 +218,14 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
     () => localState?.valueSource || DEFAULT_VALUE_SOURCE
   );
   const isGgMode = valueSource === VALUE_SOURCE.GG;
+  // The Values list has its own Elvebredd / GG switch writing the same
+  // setting (2026-11-27); follow it so both screens always agree.
+  useEffect(() => {
+    const stored = localState?.valueSource;
+    if (!stored || stored === valueSource) return;
+    setValueSource(stored);
+    if (stored === VALUE_SOURCE.GG) setIsSharkMode(true);
+  }, [localState?.valueSource]); // eslint-disable-line react-hooks/exhaustive-deps
   /**
    * The calculator offers THREE mutually exclusive modes, not a unit toggle
    * plus a source toggle:

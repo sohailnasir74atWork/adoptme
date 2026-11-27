@@ -6,12 +6,14 @@
  * navigator of its own. `initial: false` keeps the More hub under the form.
  *
  *   openReportForm({ category: 'ban_appeal' })
+ *   openReportForm({ type: 'suggestion' })          // Settings ▸ Help ▸ Give suggestions
+ *   openReportForm()                                // Settings ▸ Help ▸ Report abuse
  *   openReportForm({ category: 'false_review', review: { id, toUserId, fromUserId, userName, rating, review } })
  */
 
 import { navigate } from '../Helper/navigationService';
 
-export const openReportForm = ({ category, review = null }) => {
+export const openReportForm = ({ category = null, review = null, type = 'complaint' } = {}) => {
   navigate('MainTabs', {
     screen: 'More',
     params: {
@@ -19,7 +21,7 @@ export const openReportForm = ({ category, review = null }) => {
       initial: false,
       // `at` makes every open a new params object, so the form re-applies it
       // even when it is already on screen.
-      params: { category, review, at: Date.now() },
+      params: { type, category, review, at: Date.now() },
     },
   });
 };

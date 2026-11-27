@@ -25,6 +25,7 @@ import {
   VALUE_SOURCE,
   VALUE_UNIT,
   DEFAULT_VALUE_SOURCE,
+  SOURCE_LABEL,
   valueOf,
   categoriesFor,
   resolveItemImage,
@@ -1082,6 +1083,31 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
             </TouchableOpacity>}
           </View>
 
+          {/* Which site's values the list shows — the same setting as the
+              Calculator's Shark / Frost / GG switch (2026-11-27). Players
+              compare with Elvebredd in reviews, so the source is visible here. */}
+          {!fromChat && !fromSetting && (
+            <View style={styles.sourceRow}>
+              <Text style={styles.sourceLabel}>{t('value.source_from')}</Text>
+              {[VALUE_SOURCE.ELVEBREDD, VALUE_SOURCE.GG].map((src) => (
+                <TouchableOpacity
+                  key={src}
+                  style={[styles.sourceChip, valueSource === src && styles.sourceChipOn]}
+                  onPress={() => {
+                    if (valueSource === src) return;
+                    triggerHapticFeedback('impactLight');
+                    updateLocalState('valueSource', src);
+                    // GG is read in Sharks; keep the Calculator's pair valid.
+                    if (src === VALUE_SOURCE.GG) updateLocalState('valueUnit', VALUE_UNIT.SHARK);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.sourceChipText, valueSource === src && styles.sourceChipTextOn]}>{SOURCE_LABEL[src]}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
           {/* Value range — "show me everything worth X to Y". Filters on the same
               value the list sorts by, so the two can't disagree. Values are
               decimal, so the pads accept a decimal point. */}
@@ -1393,6 +1419,12 @@ export const getStyles = (isDarkMode) => {
     paddingHorizontal: 4,
     // marginBottom: 4,
   },
+  sourceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, marginTop: -2, marginBottom: 6 },
+  sourceLabel: { fontSize: 12, color: isDarkMode ? '#9CA3AF' : '#6B7280', fontWeight: '600', marginRight: 2 },
+  sourceChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: isDarkMode ? '#374151' : '#E5E7EB' },
+  sourceChipOn: { backgroundColor: config.colors.primary, borderColor: config.colors.primary },
+  sourceChipText: { fontSize: 12, fontWeight: '700', color: isDarkMode ? '#E5E7EB' : '#374151' },
+  sourceChipTextOn: { color: '#fff' },
   searchFilterContainer: {
     flexDirection: 'row',
     marginVertical: 8,

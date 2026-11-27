@@ -19,11 +19,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, FlatList, StyleSheet, Image, TouchableOpacity, ActivityIndicator,
-  RefreshControl, Alert, Modal,
+  RefreshControl, Alert, Modal, Switch,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { doc, getDoc, setDoc, serverTimestamp as fsServerTimestamp } from '@react-native-firebase/firestore';
+import { ref, onValue, set, remove } from '@react-native-firebase/database';
 import Icon from 'react-native-vector-icons/Ionicons';
 import ViewShot from 'react-native-view-shot';
 import Share from 'react-native-share';
@@ -186,7 +187,7 @@ export default function TradeMatchScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const insets = useSafeAreaInsets();
-  const { user, theme, firestoreDB } = useGlobalState();
+  const { user, theme, firestoreDB, appdatabase } = useGlobalState();
   const { localState, updateLocalState } = useLocalState();
   const isDark = theme === 'dark';
   const c = getThemeColors(isDark);
@@ -319,6 +320,32 @@ export default function TradeMatchScreen() {
     }, 400);
   }, [saveDream, t]);
 
+  // "Alert me when a new trade has my dream pet" (2026-11-27): the Trade
+  // Notifier's buy list (RTDB notifier/buy/{uid}/{key} + notifier_index),
+  // written exactly as Trades/Notifier.js does, so its full list stays the
+  // one source. The rest of that list opens from "All my trade alerts".
+  const dreamName = dreamPet ? (dreamPet.name || dreamPet.Name || '') : '';
+  const notifierKey = dreamName ? dreamName.replace(/[^a-zA-Z0-9]/g, '_') : null;
+  const [postAlert, setPostAlert] = useState(false);
+  useEffect(() => {
+    if (!uid || !appdatabase || !notifierKey) { setPostAlert(false); return undefined; }
+    const node = ref(appdatabase, `/notifier/buy/${uid}/${notifierKey}`);
+    const off = onValue(node, (snap) => setPostAlert(snap.exists()), () => {});
+    return () => off();
+  }, [uid, appdatabase, notifierKey]);
+  const togglePostAlert = useCallback(() => {
+    if (!uid || !appdatabase || !notifierKey) return;
+    const next = !postAlert;
+    setPostAlert(next);
+    const item = ref(appdatabase, `/notifier/buy/${uid}/${notifierKey}`);
+    const index = ref(appdatabase, `/notifier_index/buy/${notifierKey}/${uid}`);
+    if (next) { set(item, dreamName).catch(() => {}); set(index, true).catch(() => {}); }
+    else { remove(item).catch(() => {}); remove(index).catch(() => {}); }
+  }, [uid, appdatabase, notifierKey, postAlert, dreamName]);
+  const openAllAlerts = useCallback(() => {
+    navigation.navigate('MainTabs', { screen: 'Trade', params: { screen: 'Trade Notifier', initial: false } });
+  }, [navigation]);
+
   const toggleAlerts = useCallback(async () => {
     const next = !alertsOn;
     setAlertsEnabled(next);
@@ -431,6 +458,18 @@ export default function TradeMatchScreen() {
                 <Text style={styles.gotText}>{t('trade_match.got_it')}</Text>
               </TouchableOpacity>
             </View>
+            {!!uid && (
+              <View style={[styles.alertRow, { borderTopColor: ACCENT + '33' }]}>
+                <Icon name={postAlert ? 'notifications' : 'notifications-outline'} size={18} color={ACCENT} />
+                <Text style={[styles.alertText, { color: c.text }]} numberOfLines={2}>{t('trade_match.post_alert', { pet: dreamName })}</Text>
+                <Switch value={postAlert} onValueChange={togglePostAlert} trackColor={{ true: ACCENT }} />
+              </View>
+            )}
+            {!!uid && (
+              <TouchableOpacity onPress={openAllAlerts} style={styles.allAlerts}>
+                <Text style={[styles.link, { color: ACCENT, marginTop: 0 }]}>{t('trade_match.all_alerts')} ›</Text>
+              </TouchableOpacity>
+            )}
           </>
         ) : (
           <>
@@ -666,6 +705,9 @@ const styles = StyleSheet.create({
   tab: { flex: 1, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 6, alignItems: 'center' },
   tabText: { fontSize: 13, fontWeight: '800' },
   dreamCard: { borderRadius: 16, borderWidth: 1, padding: 14 },
+  alertRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  alertText: { flex: 1, fontSize: 13, fontWeight: '600' },
+  allAlerts: { alignSelf: 'flex-start', paddingTop: 6 },
   dreamLabel: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },
   dreamImg: { width: 64, height: 64, resizeMode: 'contain' },
   dreamName: { fontSize: 17, fontWeight: '800' },

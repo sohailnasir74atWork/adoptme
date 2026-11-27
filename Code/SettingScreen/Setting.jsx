@@ -2228,6 +2228,19 @@ export default function SettingsScreen({ selectedTheme }) {
           </SettingsGroup>
           <Text style={rs.note}>{t('settings.chat_off_note')}</Text>
 
+          {/* Players who only come for values can hide chat (UX review
+              2026-11-27). Only this phone; nothing changes for others. */}
+          <SettingsGroup rs={rs}>
+            <SettingsRow
+              rs={rs}
+              icon="eye-off-outline"
+              label={t('settings.show_chat_tab')}
+              subtitle={t('settings.show_chat_tab_sub')}
+              switchValue={!localState.hideChatTab}
+              onSwitch={(v) => { triggerHapticFeedback('impactLight'); updateLocalState('hideChatTab', !v); }}
+            />
+          </SettingsGroup>
+
           {user?.id && (
             <SettingsGroup rs={rs} title={t('settings.what_others_see')}>
               <SettingsRow
@@ -2258,9 +2271,9 @@ export default function SettingsScreen({ selectedTheme }) {
           <SubPageHeader title={t('settings.help_feedback')} onBack={closeSubPage} c={c} color={config.colors.primary} />
           <SettingsGroup rs={rs}>
             <SettingsRow rs={rs} icon="bulb-outline" label={t('settings.give_suggestions')} chevron
-              onPress={() => { handleGetSuggestions(user); triggerHapticFeedback('impactLight'); }} />
+              onPress={() => { triggerHapticFeedback('impactLight'); if (user?.id) openReportForm({ type: 'suggestion' }); else handleGetSuggestions(user); }} />
             <SettingsRow rs={rs} icon="flag-outline" label={t('settings.report_abuse')} chevron
-              onPress={() => { handleReport(user); triggerHapticFeedback('impactLight'); }} />
+              onPress={() => { triggerHapticFeedback('impactLight'); if (user?.id) openReportForm(); else handleReport(user); }} />
             <SettingsRow rs={rs} icon="briefcase-outline" label={t('settings.business_enquiries')} subtitle="thesolanalabs@gmail.com" chevron
               onPress={() => Linking.openURL('mailto:thesolanalabs@gmail.com')} />
             <SettingsRow rs={rs} icon="globe-outline" label={t('settings.visit_website')} chevron="open-outline"

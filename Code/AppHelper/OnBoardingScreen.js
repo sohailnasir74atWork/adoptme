@@ -59,13 +59,23 @@ const OnboardingScreen = ({ onFinish, selectedTheme }) => {
     setNavBarColor(isDarkMode ? BG_DARK : BG_LIGHT, isDarkMode ? 'light' : 'dark');
   }, [isDarkMode]);
 
+  // First-run funnel (2026-11-27): which step people reach and where they stop.
+  useEffect(() => {
+    trackGrowthEvent('onboarding_step', { step: screenIndex + 1, signed_in: user?.id ? 1 : 0 });
+  }, [screenIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finish = () => {
+    trackGrowthEvent('onboarding_complete', { signed_in: user?.id ? 1 : 0 });
+    onFinish();
+  };
+
   const handleNext = () => {
     if (screenIndex === 0) {
       setScreenIndex(1);
     } else if (screenIndex === 1) {
-      user?.id ? setScreenIndex(2) : setOpenSignin(true);
+      if (user?.id) setScreenIndex(2);
+      else { trackGrowthEvent('onboarding_signin_open'); setOpenSignin(true); }
     } else {
-      onFinish();
+      finish();
     }
   };
 
@@ -105,7 +115,7 @@ const OnboardingScreen = ({ onFinish, selectedTheme }) => {
       <SubscriptionScreen
         visible
         inline
-        onClose={onFinish}
+        onClose={finish}
         track="On Boarding"
         progress={{ step: 3, total: STEPS }}
         oneWallOnly={single_offer_wall}

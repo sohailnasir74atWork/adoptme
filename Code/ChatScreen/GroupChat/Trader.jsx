@@ -48,6 +48,7 @@ import {
 import { uuidv4 } from '../../Supabase/uuid';
 import { useTranslation } from 'react-i18next';
 import BannerAdComponent from '../../Ads/bannerAds';
+import ChatRestrictionBar from '../moderation/ChatRestrictionBar';
 import TranslateTip from '../TranslateTip';
 import { showMessage } from 'react-native-flash-message';
 import PetModal from '../PrivateChat/PetsModel';
@@ -1243,6 +1244,7 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
               />
             )}
             {!localState.isPro && <BannerAdComponent />}
+            {!!user.id && <ChatRestrictionBar info={strikeInfo} blocked={isUserBlocked} />}
             {realtimePaused && (
               <TouchableOpacity
                 onPress={registerChatActivity}

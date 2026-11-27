@@ -177,6 +177,8 @@
         "cancel": "Cancelar"
     },
     "settings": {
+        "show_chat_tab": "Mostrar la pestaña Chat",
+        "show_chat_tab_sub": "Desactívala si solo usas los valores. Solo cambia en este teléfono.",
         "language": "Idioma",
         "login_register": "Iniciar sesión / Registrarse",
         "login_description": "Inicia sesión para recibir notificaciones, tradear, chatear y mucho más",
@@ -698,6 +700,7 @@
         "my_stuff_total": "Total: {{value}}"
     },
     "value": {
+        "source_from": "Valores de",
         "label": "Valor:",
         "title": "Pantalla de valores",
         "description": "Valores de Blox Fruits en vivo, actualizados cada hora. Encuentra valores correctos aquí.",
@@ -1110,6 +1113,11 @@
         "tracker_desc": "Mira cuánto le falta a tu mascota para crecer"
     },
     "chat": {
+        "restricted_bar": "Ahora no puedes chatear.",
+        "restricted_why": "¿Por qué?",
+        "restricted_title": "¿Por qué no puedo chatear?",
+        "restricted_no_reason": "Un moderador limitó tu chat. Puedes enviar una apelación.",
+        "restricted_ok": "OK",
         "who_reacted": "Quién reaccionó",
         "top_rated": "Mejor valorados",
         "groups": "Grupos",
@@ -3177,6 +3185,8 @@
         "load_more": "Cargar más"
     },
     "trade_match": {
+        "post_alert": "Avísame cuando un nuevo trade tenga {{pet}}",
+        "all_alerts": "Todas mis alertas de trades",
         "title": "Match de tradeos",
         "subtitle": "Encuentra jugadores que tienen la mascota que quieres",
         "dream_label": "Tu mascota soñada",

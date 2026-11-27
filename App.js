@@ -101,6 +101,17 @@ function App() {
   const { t } = useTranslation();
   const { localState, updateLocalState } = useLocalState();
 
+  // GA4 user properties (2026-11-27) so every screen and event can be split
+  // into Pro / free / guest. Strings, as GA4 user properties are.
+  const isProProp = localState?.isPro ? 'true' : 'false';
+  const signedInProp = user?.id ? 'true' : 'false';
+  useEffect(() => {
+    try {
+      const { getAnalytics, setUserProperties } = require('@react-native-firebase/analytics');
+      setUserProperties(getAnalytics(), { is_pro: isProProp, signed_in: signedInProp }).catch(() => {});
+    } catch (_) {}
+  }, [isProProp, signedInProp]);
+
   // ✅ DOB gate — mandatory for all logged-in users. Not while the login
   // reads are incomplete: the DOB may be on file and just not loaded yet, and
   // the profile reload (GlobelStats) clears the flag once it is.

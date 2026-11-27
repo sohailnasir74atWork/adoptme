@@ -177,6 +177,8 @@
     "cancel": "취소"
   },
   "settings": {
+    "show_chat_tab": "채팅 탭 보이기",
+    "show_chat_tab_sub": "가치만 쓴다면 꺼 두세요. 이 휴대폰에서만 바뀌어요.",
     "language": "언어",
     "login_register": "로그인 / 회원가입",
     "login_description": "로그인하면 알림, 거래, 채팅 같은 기능을 모두 쓸 수 있어요",
@@ -683,6 +685,7 @@
     "my_stuff_total": "합계: {{value}}"
   },
   "value": {
+    "source_from": "가치 출처",
     "label": "가치:",
     "title": "가치 화면",
     "description": "Blox Fruits 가치를 매시간 실시간으로 업데이트해요. 여기서 아이템의 정확한 가치를 확인하고, 열매나 게임 패스 거래는 거래 피드에서 찾아보세요.",
@@ -1097,6 +1100,11 @@
     "tracker_desc": "펫이 다 자랄 때까지 남은 시간을 확인해요"
   },
   "chat": {
+    "restricted_bar": "지금은 채팅할 수 없어요.",
+    "restricted_why": "왜요?",
+    "restricted_title": "왜 채팅할 수 없나요?",
+    "restricted_no_reason": "모더레이터가 채팅을 제한했어요. 이의 신청을 보낼 수 있어요.",
+    "restricted_ok": "확인",
     "who_reacted": "반응한 사람",
     "top_rated": "평점 높은 순",
     "groups": "그룹",
@@ -3124,6 +3132,8 @@
     "load_more": "더 보기"
   },
   "trade_match": {
+    "post_alert": "{{pet}}이(가) 있는 새 거래가 올라오면 알림",
+    "all_alerts": "내 거래 알림 전체",
     "title": "트레이드 매치",
     "subtitle": "내가 원하는 펫을 가진 플레이어를 찾아 줘요",
     "dream_label": "내 꿈의 펫",

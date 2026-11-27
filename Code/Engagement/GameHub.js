@@ -28,6 +28,7 @@ import IceBreaker from './IceBreaker';
 import WordScramble from './WordScramble';
 import RewardedAdManager from '../Ads/RewardedAdManager';
 import { GAMES, FRIEND_GAMES, GAME_ICONS } from './miniGames';
+import SignInDrawer from '../Firebase/SigninDrawer';
 
 // iOS refuses to present a Modal from a screen that is still being pushed,
 // so a game asked for by the Home card waits for the push to finish. The
@@ -36,10 +37,14 @@ const OPEN_FALLBACK_MS = 700;
 
 const GameHub = ({ navigation, route }) => {
   const { t } = useTranslation();
-  const { theme } = useGlobalState();
+  const { theme, user } = useGlobalState();
   const isDarkMode = theme === 'dark';
   const c = getThemeColors(isDarkMode);
   const [openGame, setOpenGame] = useState(null);
+  // Guests may open the hub (Pet Runway works signed out); every other game
+  // asks for sign-in first, as the Home card used to (2026-11-27).
+  const [signin, setSignin] = useState(false);
+  const needsSignIn = !user?.id;
 
   // Warm the rewarded ad when the hub opens: every game here has a "watch
   // ad for more plays" button, and a cold load at tap time used to time out.
@@ -48,10 +53,11 @@ const GameHub = ({ navigation, route }) => {
   }, []);
 
   const play = useCallback((id) => {
+    if (id !== 'runway' && needsSignIn) { setSignin(true); return; }
     if (id === 'runway') navigation.navigate('PetRunway');
     else if (id === 'arrow') navigation.navigate('ArrowGameScreen');
     else setOpenGame(id);
-  }, [navigation]);
+  }, [navigation, needsSignIn]);
 
   const requested = route?.params?.open;
   useEffect(() => {
@@ -117,7 +123,7 @@ const GameHub = ({ navigation, route }) => {
         <TouchableOpacity
           key={g.id}
           style={[styles.row, { backgroundColor: c.cardBg, borderColor: c.border }]}
-          onPress={() => navigation.navigate(g.screen)}
+          onPress={() => (needsSignIn ? setSignin(true) : navigation.navigate(g.screen))}
           activeOpacity={0.85}
         >
           <View style={[styles.tile, { backgroundColor: g.color + '1F' }]}>
@@ -145,6 +151,7 @@ const GameHub = ({ navigation, route }) => {
       <DailyQuiz visible={openGame === 'quiz'} onClose={close} />
       <MemoryMatch visible={openGame === 'memory'} onClose={close} />
       <WordScramble visible={openGame === 'scramble'} onClose={close} />
+      <SignInDrawer visible={signin} onClose={() => setSignin(false)} selectedTheme={{ colors: { text: c.text, background: c.bg } }} screen="GameHub" message={t('mini_games.sign_in')} />
     </ScrollView>
   );
 };

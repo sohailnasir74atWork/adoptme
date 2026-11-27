@@ -177,6 +177,8 @@
         "cancel": "Annuler"
     },
     "settings": {
+        "show_chat_tab": "Afficher l'onglet Chat",
+        "show_chat_tab_sub": "Désactive-le si tu n'utilises que les valeurs. Seulement sur ce téléphone.",
         "language": "Langue",
         "login_register": "Connexion / Inscription",
         "login_description": "Connecte-toi pour débloquer les notifs, les échanges, le chat et bien plus",
@@ -698,6 +700,7 @@
         "my_stuff_total": "Total : {{value}}"
     },
     "value": {
+        "source_from": "Valeurs de",
         "label": "Valeur :",
         "title": "Écran des valeurs",
         "description": "Valeurs Blox Fruits en direct, mises à jour toutes les heures. Trouvez des valeurs précises ici et consultez le fil d’échanges pour les fruits ou les game passes.",
@@ -1110,6 +1113,11 @@
         "tracker_desc": "Vois dans combien de temps ton animal sera adulte"
     },
     "chat": {
+        "restricted_bar": "Tu ne peux pas discuter pour le moment.",
+        "restricted_why": "Pourquoi ?",
+        "restricted_title": "Pourquoi je ne peux pas discuter ?",
+        "restricted_no_reason": "Un modérateur a limité ton chat. Tu peux faire appel.",
+        "restricted_ok": "OK",
         "who_reacted": "Qui a réagi",
         "top_rated": "Mieux notés",
         "groups": "Groupes",
@@ -3177,6 +3185,8 @@
         "load_more": "Voir plus"
     },
     "trade_match": {
+        "post_alert": "Préviens-moi quand un nouvel échange contient {{pet}}",
+        "all_alerts": "Toutes mes alertes d'échange",
         "title": "Match d'échange",
         "subtitle": "Trouve les joueurs qui ont l'animal que tu veux",
         "dream_label": "Ton animal de rêve",

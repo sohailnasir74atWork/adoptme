@@ -53,13 +53,14 @@ export default function ReportScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [review, setReview] = useState(null);
 
-  // A fresh open from the ban card or a review flag (params.at changes each time).
+  // A fresh open from the ban card, a review flag or Settings ▸ Help
+  // (params.at changes each time).
   useEffect(() => {
-    if (!params?.at || !params.category) return;
-    setType('complaint');
-    setCategory(params.category);
+    if (!params?.at) return;
+    setType(params.type === 'suggestion' ? 'suggestion' : 'complaint');
+    setCategory(params.category || null);
     setReview(params.review?.id ? params.review : null);
-  }, [params?.at, params?.category, params?.review]);
+  }, [params?.at, params?.type, params?.category, params?.review]);
 
   const loadMine = useCallback(async () => {
     if (!uid || !appdatabase) return;

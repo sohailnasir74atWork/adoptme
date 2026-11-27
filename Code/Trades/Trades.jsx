@@ -278,13 +278,9 @@ const TradeList = ({ route }) => {
             >
               <Icon name={isSavedActive ? 'bookmark' : 'bookmark-outline'} size={16} color={iconColor(isSavedActive)} />
             </TouchableOpacity>
-            {/* Trade notifications */}
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Trade Notifier')}
-              style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Icon name="notifications" size={22} color={config.colors.primary} />
-            </TouchableOpacity>
+            {/* Trade alerts moved to Trade Match (dream-pet switch + "All my
+                trade alerts"), one place for "tell me when pet X shows up"
+                (UX review 2026-11-27). */}
           </View>
         );
       },

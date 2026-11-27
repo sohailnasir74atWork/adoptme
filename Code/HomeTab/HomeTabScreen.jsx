@@ -264,10 +264,10 @@ const HomeTabScreen = ({ selectedTheme }) => {
   ], [t, i18n.language, navigation, canClaimStar, tradeMatchCount, user?.id]);
 
   // ── Play & collect tiles (one card instead of the Pet Cards, Pet Runway,
-  // cosmetics and mini-games cards). Pet Runway works signed out, as before.
+  // cosmetics and mini-games cards). Pet Runway lives in Game Hub, which guests
+  // may open (each other game there asks for sign-in) — 2026-11-27.
   const playTiles = useMemo(() => [
-    { key: 'games', image: GAME_ICONS.controller, label: t('home_tab.tile_games'), onPress: () => requireSignIn(() => navigation.navigate('GameHub'), t('mini_games.sign_in')) },
-    { key: 'runway', image: GAME_ICONS.runway, label: t('mini_games.runway_name'), onPress: () => navigation.navigate('PetRunway') },
+    { key: 'games', image: GAME_ICONS.controller, label: t('home_tab.tile_games'), onPress: () => navigation.navigate('GameHub') },
     { key: 'cards', image: require('../../assets/pet-cards/icons/cards.png'), label: t('pet_cards.title'), dot: packReady, onPress: () => requireSignIn(() => navigation.navigate('PetCards'), t('pet_cards.sign_in')) },
     { key: 'egg', image: require('../../assets/home-actions/mystery-egg.png'), label: t('home_tab.game_mystery_egg'), onPress: () => requireSignIn(() => navigation.navigate('MysteryEggScreen'), t('home_tab.signin_mystery_egg')) },
   ], [t, i18n.language, navigation, packReady, user?.id]);

@@ -5,7 +5,9 @@
 // The calculator stays mounted while Values is shown, so a half-built trade
 // survives the trip; Values mounts on demand. Only the visible side renders a
 // banner (HomeScreen hideBanner), never two at once.
-import React from 'react';
+import React, { useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { getAnalytics, logEvent } from '@react-native-firebase/analytics';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import HomeScreen from './HomeScreen';
@@ -44,6 +46,12 @@ export const CalcValuesSwitch = ({ value, onChange, isDarkMode, accent }) => {
 
 const CalculatorTab = ({ view, selectedTheme }) => {
   const showValues = view === CALC_VIEW.VALUES;
+  // The tab logs as "Calculator" for both halves; log the Values list as its
+  // own screen whenever it is what the player sees (on focus and on switch),
+  // so values users and calculator users can be told apart (2026-11-27).
+  useFocusEffect(useCallback(() => {
+    if (showValues) logEvent(getAnalytics(), 'screen_view', { screen_name: 'Values', screen_class: 'Values' }).catch(() => {});
+  }, [showValues]));
   return (
     <View style={styles.flex}>
       <View style={[styles.flex, showValues && styles.hidden]}>

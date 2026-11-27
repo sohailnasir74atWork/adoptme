@@ -21,6 +21,7 @@
  * - Skip duplicate markViewed writes
  */
 
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, Image, Animated,
@@ -670,6 +671,7 @@ const StatusFeed = ({ user, firestoreDB, appdatabase, isDarkMode, onRequireSignI
   }, [showCreator]);
 
   const handlePostStatus = useCallback(async () => {
+    trackGrowthEvent('story_post_tap'); // Stories usage (2026-11-27)
     if (!user?.id || !firestoreDB) return;
     // ✅ Ban check — banned users cannot post status (covers email + device ban)
     if (isUserBlocked) {
@@ -883,6 +885,7 @@ const StatusFeed = ({ user, firestoreDB, appdatabase, isDarkMode, onRequireSignI
   }, [user?.id, firestoreDB]);
 
   const handleViewStatus = useCallback((group) => {
+    trackGrowthEvent('story_view'); // Stories usage (2026-11-27)
     setStoryIndex(0);
     setViewingStatus(group);
     // Mark ALL statuses in this group as viewed (not just the first)
@@ -920,6 +923,7 @@ const StatusFeed = ({ user, firestoreDB, appdatabase, isDarkMode, onRequireSignI
 
   // ── React to a status ──
   const handleReaction = useCallback(async (statusId, emoji) => {
+    trackGrowthEvent('story_react'); // Stories usage (2026-11-27)
     if (!user?.id) {
       stopStoryTimer();
       setViewingStatus(null);
@@ -1010,6 +1014,7 @@ const StatusFeed = ({ user, firestoreDB, appdatabase, isDarkMode, onRequireSignI
 
   // ── Poll vote handler ──
   const handlePollVote = useCallback(async (statusId, optionIndex) => {
+    trackGrowthEvent('story_poll_vote'); // Stories usage (2026-11-27)
     if (!user?.id) {
       stopStoryTimer();
       setViewingStatus(null);
@@ -1090,6 +1095,7 @@ const StatusFeed = ({ user, firestoreDB, appdatabase, isDarkMode, onRequireSignI
   // The story stays mounted and paused underneath, so closing the sheet drops
   // the viewer back exactly where it was — the same way replying to a story works.
   const handleOpenComments = useCallback(() => {
+    trackGrowthEvent('story_comments_open'); // Stories usage (2026-11-27)
     if (!user?.id) {
       stopStoryTimer();
       setViewingStatus(null);
@@ -1146,6 +1152,7 @@ const StatusFeed = ({ user, firestoreDB, appdatabase, isDarkMode, onRequireSignI
 
   // ── Open profile drawer from status (same BottomDrawer pattern used everywhere) ──
   const handleChatFromStatus = useCallback(() => {
+    trackGrowthEvent('story_chat_tap'); // Stories usage (2026-11-27)
     if (!user?.id) {
       stopStoryTimer();
       setViewingStatus(null);

@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import config from '../Helper/Environment';
 import FontAwesome from 'react-native-vector-icons/FontAwesome6';
 import { useGlobalState } from '../GlobelStats';
+import { useLocalState } from '../LocalGlobelStats';
 import DesignUploader from '../Design/DesignMainScreen';
 import DesignStack from '../Design/DesignNavigation';
 import HomeTabScreen from '../HomeTab/HomeTabScreen';
@@ -41,6 +42,7 @@ const tabScreenListeners = ({ navigation, route }) => ({
 });
 
 const Tab = createBottomTabNavigator();
+const HIDDEN_TAB = { display: 'none' };
 
 // Glossy tab icons from scripts/tab-icons/make-icons.mjs: colour when selected, soft grey otherwise.
 const TAB_IMAGES = {
@@ -86,6 +88,8 @@ const TabBarButton = React.memo(({ onPress, children, isSelected, isDarkMode, ta
 const MainTabs = React.memo(({ selectedTheme, chatFocused, setChatFocused, modalVisibleChatinfo, setModalVisibleChatinfo }) => {
   const { t, i18n } = useTranslation();
   const { isAdmin, user, theme, appdatabase, firestoreDB } = useGlobalState();
+  const { localState } = useLocalState();
+  const hideChatTab = !!localState?.hideChatTab;
 
   // 🔥 Daily login streak check + cosmetics sync (fire-and-forget)
   useEffect(() => {
@@ -280,6 +284,9 @@ const MainTabs = React.memo(({ selectedTheme, chatFocused, setChatFocused, modal
           name="Chat"
           options={{
             headerShown: false,
+            // Settings ▸ Privacy and chat ▸ "Show the Chat tab" (2026-11-27):
+            // players who only want values can hide chat from their app.
+            tabBarItemStyle: hideChatTab ? HIDDEN_TAB : undefined,
             title: t('tabs.chat'), // Translation applied here
             tabBarBadge: chatFocused ? "" : null,
             tabBarBadgeStyle: {

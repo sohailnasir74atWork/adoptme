@@ -177,6 +177,8 @@
         "cancel": "Abbrechen"
     },
     "settings": {
+        "show_chat_tab": "Chat-Tab anzeigen",
+        "show_chat_tab_sub": "Aus, wenn du nur die Werte nutzt. Gilt nur für dieses Handy.",
         "language": "Sprache",
         "login_register": "Anmelden / Registrieren",
         "login_description": "Melde dich an für Benachrichtigungen, Trades, Chat und vieles mehr",
@@ -683,6 +685,7 @@
         "my_stuff_total": "Gesamt: {{value}}"
     },
     "value": {
+        "source_from": "Werte von",
         "label": "Wert:",
         "title": "Wert-Bildschirm",
         "description": "Live-Blox-Fruits-Werte, stündlich aktualisiert. Finde hier genaue Item-Werte und besuche den Trade-Feed für Früchte oder Gamepasses.",
@@ -1092,6 +1095,11 @@
         "tracker_desc": "Sieh, wie lange dein Pet noch zum Erwachsenwerden braucht"
     },
     "chat": {
+        "restricted_bar": "Du kannst gerade nicht chatten.",
+        "restricted_why": "Warum?",
+        "restricted_title": "Warum kann ich nicht chatten?",
+        "restricted_no_reason": "Ein Mod hat deinen Chat eingeschränkt. Du kannst Einspruch einlegen.",
+        "restricted_ok": "OK",
         "who_reacted": "Wer reagiert hat",
         "top_rated": "Top bewertet",
         "groups": "Gruppen",
@@ -3117,6 +3125,8 @@
         "load_more": "Mehr laden"
     },
     "trade_match": {
+        "post_alert": "Benachrichtige mich bei neuen Trades mit {{pet}}",
+        "all_alerts": "Alle meine Trade-Benachrichtigungen",
         "title": "Trade-Match",
         "subtitle": "Finde Spieler, die das Pet haben, das du suchst",
         "dream_label": "Dein Traum-Pet",
