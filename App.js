@@ -97,7 +97,7 @@ const PrivateChatRootWrapper = (props) => {
 };
 
 function App() {
-  const { theme, single_offer_wall, firestoreDB, appdatabase, user, setUser } = useGlobalState();
+  const { theme, firestoreDB, appdatabase, user, setUser } = useGlobalState();
   const { t } = useTranslation();
   const { localState, updateLocalState } = useLocalState();
 
@@ -155,7 +155,6 @@ function App() {
   const [modalVisibleChatinfo, setModalVisibleChatinfo] = useState(false)
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  const [showofferwall, setShowofferwall] = useState(false);
   // ATT priming pre-prompt (iOS). The resolver ref lets the async consent
   // flow await the user tapping "Continue" before Apple's system dialog fires.
   const [attPrimerVisible, setAttPrimerVisible] = useState(false);
@@ -328,7 +327,6 @@ function App() {
     );
   }, [firestoreDB, appdatabase, user?.id, theme]);
 
-  const handleCloseOfferwall = useCallback(() => setShowofferwall(false), []);
 
   return (
     <View style={{ flex: 1 }} onTouchStartCapture={AppOpenAdManager.noteUserTouch}>
@@ -376,7 +374,6 @@ function App() {
           <Stack.Screen name="QuizBattleScreen" options={{ title: t('mini_games.quiz_battle_name'), ...headerOptions }} getComponent={() => require('./Code/ValuesScreen/PetGuessingGame/QuizBattle').default} />
           <Stack.Screen name="TradeShowdownScreen" options={{ title: t('mini_games.trade_showdown_name'), ...headerOptions }} getComponent={() => require('./Code/ValuesScreen/PetGuessingGame/TradeShowdown').default} />
           <Stack.Screen name="BadgesScreen" options={{ headerShown: false }} getComponent={() => require('./Code/SettingScreen/BadgesScreen').default} />
-          <Stack.Screen name="NotificationFeedScreen" options={{ title: t('settings.notifications'), ...headerOptions }} getComponent={() => require('./Code/Engagement/NotificationFeed').default} />
           <Stack.Screen name="SocialDashboardScreen" options={{ title: t('home_tab.action_friends'), ...headerOptions }} getComponent={() => require('./Code/AppHelper/SocialDashboard').default} />
           <Stack.Screen
             name="PrivateChatRoot"
@@ -426,10 +423,6 @@ function App() {
         </Stack.Navigator>
       </NavigationContainer>
 
-      {showofferwall && (() => {
-        const SubscriptionScreen = require('./Code/SettingScreen/OfferWall').default;
-        return <SubscriptionScreen visible={showofferwall} onClose={handleCloseOfferwall} track='Home' showoffer={!single_offer_wall} oneWallOnly={single_offer_wall} />;
-      })()}
 
       {/* DOB gate — blocks app until user provides date of birth */}
       <DateOfBirthModal

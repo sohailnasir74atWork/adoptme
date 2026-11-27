@@ -19,7 +19,6 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import config from '../Helper/Environment';
 import { getThemeColors } from '../Helper/themeColors';
 import { useGlobalState } from '../GlobelStats';
-import CodesDrawer from './Code';
 import { useHaptic } from '../Helper/HepticFeedBack';
 import { useLocalState } from '../LocalGlobelStats';
 import {
@@ -33,7 +32,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ref, update } from '@react-native-firebase/database';
 import { Menu, MenuOption, MenuOptions, MenuTrigger } from 'react-native-popup-menu';
-import InterstitialAdManager from '../Ads/IntAd';
 import BannerAdComponent from '../Ads/bannerAds';
 import ScreenBottomBanner from '../Ads/ScreenBottomBanner';
 import { handleBloxFruit, handleadoptme } from '../SettingScreen/settinghelper';
@@ -341,7 +339,6 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
     [localState?.ownedPets]
   );
   const [valuesData, setValuesData] = useState([]);
-  const [codesData, setCodesData] = useState([]);
   const { t } = useTranslation();
   const [filters, setFilters] = useState(['All']);
   const displayedFilter = selectedFilter === 'PREMIUM' ? t('categories.GAME PASS') : t(`categories.${selectedFilter.toUpperCase()}`, { defaultValue: selectedFilter });
@@ -369,8 +366,6 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
     loadAnalytics();
   }, []);
   const formatName = (name) => name.replace(/^\+/, '').replace(/\s+/g, '-');
-  const [isDrawerVisible, setIsDrawerVisible] = useState(false);
-  const [hasAdBeenShown, setHasAdBeenShown] = useState(false);
   const [isAdLoaded, setIsAdLoaded] = useState(false);
   const [isShowingAd, setIsShowingAd] = useState(false);
   const { triggerHapticFeedback } = useHaptic();
@@ -511,18 +506,6 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
   );
 
   // ✅ PERF FIX: getImageUrl moved to module level
-  // Memoize the parsed codes data
-  const parsedCodesData = useMemo(() => {
-    if (!localState.codes) return [];
-    try {
-      const parsed = typeof localState.codes === 'string' ? JSON.parse(localState.codes) : localState.codes;
-      return typeof parsed === 'object' && parsed !== null ? Object.values(parsed) : [];
-    } catch (error) {
-      console.error("❌ Error parsing codes:", error);
-      return [];
-    }
-  }, [localState.codes]);
-
   // Memoize the filters
   const availableFilters = useMemo(() => {
     const uniqueRarities = [...new Set(parsedValuesData.map(item =>
@@ -889,12 +872,6 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
     setFilters(availableFilters);
   }, [parsedValuesData, availableFilters]);
 
-  // Update the useEffect for codes data
-  useEffect(() => {
-    if (!isMountedRef.current) return;
-    setCodesData(parsedCodesData);
-  }, [parsedCodesData]);
-
   const handleRefresh = useCallback(async () => {
     if (!isMountedRef.current) return;
 
@@ -917,25 +894,6 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
     }
   }, [reload]);
 
-  const toggleDrawer = useCallback(() => {
-    if (!isMountedRef.current) return;
-
-    triggerHapticFeedback('impactLight');
-    const callbackfunction = () => {
-      if (!isMountedRef.current) return;
-      setHasAdBeenShown(true); // Mark the ad as shown
-      setIsDrawerVisible(prev => !prev);
-    };
-
-    if (!hasAdBeenShown && !localState.isPro) {
-      InterstitialAdManager.showAd(callbackfunction, undefined, 'value_drawer');
-    }
-    else {
-      if (isMountedRef.current) {
-        setIsDrawerVisible(prev => !prev);
-      }
-    }
-  }, [triggerHapticFeedback, hasAdBeenShown, localState.isPro]); // ✅ Removed isDrawerVisible - using functional update
 
 
   const applyFilter = (filter) => {
@@ -1274,7 +1232,6 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
             </Text>
           )}
         </View>
-        <CodesDrawer isVisible={isDrawerVisible} toggleModal={toggleDrawer} codes={codesData} />
 
         <ValueHistoryModal
           visible={!!historyTarget}

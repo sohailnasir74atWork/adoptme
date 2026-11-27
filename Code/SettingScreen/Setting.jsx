@@ -70,7 +70,6 @@ import {
   collection,
   doc,
   getDoc,
-  onSnapshot,
   setDoc,
   serverTimestamp,
   query,
@@ -79,8 +78,6 @@ import {
   orderBy,
   limit,
   startAfter,
-  deleteDoc,
-  writeBatch,
   runTransaction,
 } from '@react-native-firebase/firestore';
 import dayjs from 'dayjs';
@@ -88,14 +85,10 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 
 // Initialize dayjs plugins
 dayjs.extend(relativeTime);
-import PetModal from '../ChatScreen/PrivateChat/PetsModel';
-import PortfolioValuation from './PortfolioValuation';
 import GuidesScreen from './GuidesScreen';
 import { useNavigation } from '@react-navigation/native';
 import { openReportForm, reviewForReport } from '../Reports/openReportForm';
 import { launchImageLibrary } from 'react-native-image-picker';
-import { syncTradeInventory } from '../Helper/tradeMatch';
-import { tradeStatus as wflStatus } from '../Helper/tradeStatus';
 // Bunny avatar upload (same zone/keys as your post uploader)
 const BUNNY_STORAGE_HOST = 'storage.bunnycdn.com';
 const BUNNY_STORAGE_ZONE = 'post-gag';
@@ -137,74 +130,6 @@ const fetchRoblox = async (url, options) => {
   return fetch(url, options);
 };
 
-// Helper function to format item names
-const formatTradeName = (name) => {
-  if (!name || typeof name !== 'string') return '';
-  let formattedName = name.replace(/^\+/, '');
-  formattedName = formattedName.replace(/\s+/g, '-');
-  return formattedName;
-};
-
-// Helper function to format values
-const formatTradeValue = (value) => {
-  if (!value || typeof value !== 'number') return '0';
-  if (value >= 1_000_000_000) {
-    return `${(value / 1_000_000_000).toFixed(1)}B`;
-  } else if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)}M`;
-  } else if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1)}K`;
-  } else {
-    return value.toLocaleString();
-  }
-};
-
-// Helper function to group items
-const groupTradeItems = (items) => {
-  if (!Array.isArray(items)) return [];
-  const grouped = {};
-  items.forEach(({ name, type }) => {
-    const key = `${name}-${type}`;
-    if (grouped[key]) {
-      grouped[key].count += 1;
-    } else {
-      grouped[key] = { name, type, count: 1 };
-    }
-  });
-  return Object.values(grouped);
-};
-
-// Helper function to get trade deal
-const getTradeDeal = (hasTotal, wantsTotal) => {
-  // Handle both number and object formats
-  const hasValue = typeof hasTotal === 'number' ? hasTotal : hasTotal?.value;
-  const wantsValue = typeof wantsTotal === 'number' ? wantsTotal : wantsTotal?.value;
-
-  if (!hasValue || hasValue <= 0) {
-    return { deal: { label: "trade.unknown_deal", color: "#8E8E93" }, tradeRatio: 0 };
-  }
-
-  const tradeRatio = wantsValue ? wantsValue / hasValue : 0;
-  let deal;
-
-  // Fair is the shared 5% rule (Helper/tradeStatus); great and decent
-  // stretch to meet it, as fair used to span 0.75-1.25 here.
-  if (wflStatus(hasValue, wantsValue) === 'fair') {
-    deal = { label: "trade.fair_deal", color: "#FFCC00" };
-  } else if (tradeRatio >= 0.05 && tradeRatio <= 0.6) {
-    deal = { label: "trade.best_deal", color: "#34C759" };
-  } else if (tradeRatio > 0.6 && tradeRatio < 1) {
-    deal = { label: "trade.great_deal", color: "#32D74B" };
-  } else if (tradeRatio > 1 && tradeRatio <= 1.4) {
-    deal = { label: "trade.decent_deal", color: "#FF9F0A" };
-  } else if (tradeRatio > 1.4 && tradeRatio <= 1.55) {
-    deal = { label: "trade.weak_deal", color: "#D65A31" };
-  } else {
-    deal = { label: "trade.risky_deal", color: "#7D1128" };
-  }
-
-  return { deal, tradeRatio };
-};
 
 // Modern Minimalist Edit Profile Drawer Component
 const EditProfileDrawerContent = ({
@@ -554,10 +479,6 @@ export default function SettingsScreen({ selectedTheme }) {
   const [offerTrigger, setOfferTrigger] = useState(null);
   const openOfferWall = (spot) => { setOfferTrigger(spot); setShowofferWall(true); };
   // useLanguage hook removed - using i18n from useTranslation now
-  const [ownedPets, setOwnedPets] = useState([]);
-  const [wishlistPets, setWishlistPets] = useState([]);
-  const [petModalVisible, setPetModalVisible] = useState(false);
-  const [owned, setOwned] = useState(false);
   const [avatarSearch, setAvatarSearch] = useState('');
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   // In-screen sub-page of the grouped list: null | 'privacy' | 'help' | 'legal'.
@@ -587,19 +508,11 @@ export default function SettingsScreen({ selectedTheme }) {
   const [robloxUsername, setRobloxUsername] = useState('');
   const [robloxUsernameVerified, setRobloxUsernameVerified] = useState(false);
   const [isVerifyingRoblox, setIsVerifyingRoblox] = useState(false);
-  const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [bio, setBio] = useState('');
   const [isSavingBio, setIsSavingBio] = useState(false);
   const [ratingSummary, setRatingSummary] = useState(null);
   const [loadingRating, setLoadingRating] = useState(false);
   const [createdAtText, setCreatedAtText] = useState(null);
-  const [showMyTradesModal, setShowMyTradesModal] = useState(false);
-  const [modalMyTrades, setModalMyTrades] = useState([]);
-  const [modalLastTradeDoc, setModalLastTradeDoc] = useState(null);
-  const [modalHasMoreTrades, setModalHasMoreTrades] = useState(false);
-  const [loadingModalMyTrades, setLoadingModalMyTrades] = useState(false);
-  const [isDeletingAll, setIsDeletingAll] = useState(false);
-  const [deletingTradeId, setDeletingTradeId] = useState(null);
 
   // Followers modal (load 2 by 2 like trades)
   const [showFollowersModal, setShowFollowersModal] = useState(false);
@@ -983,18 +896,6 @@ export default function SettingsScreen({ selectedTheme }) {
     );
   };
 
-  const languageOptions = [
-    { code: "en", label: t("settings.languages.en"), flag: "🇺🇸" },
-    { code: "fil", label: t("settings.languages.fil"), flag: "🇵🇭" },
-    { code: "vi", label: t("settings.languages.vi"), flag: "🇻🇳" },
-    { code: "pt", label: t("settings.languages.pt"), flag: "🇵🇹" },
-    { code: "id", label: t("settings.languages.id"), flag: "🇮🇩" },
-    { code: "es", label: t("settings.languages.es"), flag: "🇪🇸" },
-    { code: "fr", label: t("settings.languages.fr"), flag: "🇫🇷" },
-    { code: "de", label: t("settings.languages.de"), flag: "🇩🇪" },
-    { code: "ru", label: t("settings.languages.ru"), flag: "🇷🇺" },
-    { code: "ar", label: t("settings.languages.ar"), flag: "🇸🇦" }
-  ];
 
 
   const isDarkMode = theme === 'dark';
@@ -1570,37 +1471,7 @@ export default function SettingsScreen({ selectedTheme }) {
   };
 
 
-  // Later you’ll hook these into a modal / selector
-  const handleManagePets = (owned) => {
-    // e.g. open modal to pick owned pets
-    owned === 'owned' ? setOwned(true) : setOwned(false)
-    setPetModalVisible(true)
-  };
 
-  // Load owned / wishlist pets from Firestore on screen load
-  useEffect(() => {
-    if (!user?.id || !firestoreDB) {
-      setOwnedPets([]);
-      setWishlistPets([]);
-      return;
-    }
-
-    const userReviewRef = doc(firestoreDB, 'reviews', user.id);
-
-    const unsubscribe = onSnapshot(userReviewRef, (docSnap) => {
-      const data = docSnap.data();
-      if (!data) {
-        setOwnedPets([]);
-        setWishlistPets([]);
-        return;
-      }
-
-      setOwnedPets(Array.isArray(data.ownedPets) ? data.ownedPets : []);
-      setWishlistPets(Array.isArray(data.wishlistPets) ? data.wishlistPets : []);
-    });
-
-    return () => unsubscribe();
-  }, [user?.id, firestoreDB]);
 
   // Don't load reviews initially - only load when modals open
 
@@ -1724,79 +1595,7 @@ export default function SettingsScreen({ selectedTheme }) {
     loadReceivedModalReviews();
   }, [showReceivedReviewsModal, user?.id, firestoreDB, appdatabase]);
 
-  // Load "My Trades" modal when opens
-  useEffect(() => {
-    if (!showMyTradesModal || !user?.id || !firestoreDB) {
-      return;
-    }
 
-    const loadMyTrades = async () => {
-      setLoadingModalMyTrades(true);
-      try {
-        // Load initial batch of 3 trades
-        const tradesQuery = await getDocs(query(
-          collection(firestoreDB, 'trades_new'),
-          where('userId', '==', user.id),
-          orderBy('timestamp', 'desc'),
-          limit(3)
-        ));
-
-        const tradesDocs = tradesQuery.docs;
-        const tradesData = tradesDocs.map(doc => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-
-        setModalMyTrades(tradesData);
-        setModalLastTradeDoc(tradesDocs[tradesDocs.length - 1] || null);
-        setModalHasMoreTrades(tradesDocs.length === 3);
-      } catch (error) {
-        console.error('Error loading my trades:', error);
-        setModalMyTrades([]);
-        setModalHasMoreTrades(false);
-      } finally {
-        setLoadingModalMyTrades(false);
-      }
-    };
-
-    loadMyTrades();
-  }, [showMyTradesModal, user?.id, firestoreDB]);
-
-  // Load more "My Trades" in modal
-  const loadMoreMyTrades = useCallback(async () => {
-    if (!user?.id || !firestoreDB || loadingModalMyTrades || !modalLastTradeDoc) return;
-
-    setLoadingModalMyTrades(true);
-    try {
-      const tradesQuery = await getDocs(query(
-        collection(firestoreDB, 'trades_new'),
-        where('userId', '==', user.id),
-        orderBy('timestamp', 'desc'),
-        startAfter(modalLastTradeDoc),
-        limit(10) // Load 10 at a time
-      ));
-
-      const tradesDocs = tradesQuery.docs;
-
-      if (tradesDocs.length > 0) {
-        const newTrades = tradesDocs.map(doc => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
-
-        setModalMyTrades((prev) => [...prev, ...newTrades]);
-        setModalLastTradeDoc(tradesDocs[tradesDocs.length - 1]);
-        setModalHasMoreTrades(tradesDocs.length === 10);
-      } else {
-        setModalHasMoreTrades(false);
-      }
-    } catch (error) {
-      console.error('Error loading more trades:', error);
-      setModalHasMoreTrades(false);
-    } finally {
-      setLoadingModalMyTrades(false);
-    }
-  }, [user?.id, firestoreDB, modalLastTradeDoc, loadingModalMyTrades]);
 
   // Load Followers modal when opens
   const FOLLOWERS_PAGE_SIZE = 2;
@@ -1907,500 +1706,8 @@ export default function SettingsScreen({ selectedTheme }) {
     }
   }, [user?.id, firestoreDB, appdatabase, modalLastFollowerDoc, loadingModalFollowers]);
 
-  // Delete a single trade
-  const handleDeleteTrade = useCallback(async (tradeId, isFeatured) => {
-    if (!user?.id || !firestoreDB) return;
 
-    Alert.alert(
-      t("trade.delete_confirmation_title"),
-      t("trade.delete_confirmation_message"),
-      [
-        { text: t("trade.cancel"), style: "cancel" },
-        {
-          text: t("trade.delete"),
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setDeletingTradeId(tradeId);
-              const actualTradeId = tradeId.startsWith("featured-") ? tradeId.replace("featured-", "") : tradeId;
-              await deleteDoc(doc(firestoreDB, "trades_new", actualTradeId));
 
-              if (isFeatured) {
-                const currentFeaturedData = localState.featuredCount || { count: 0, time: null };
-                const newFeaturedCount = Math.max(0, currentFeaturedData.count - 1);
-                updateLocalState("featuredCount", {
-                  count: newFeaturedCount,
-                  time: currentFeaturedData.time,
-                });
-              }
-
-              setModalMyTrades((prev) => prev.filter((trade) => trade.id !== tradeId));
-              showSuccessMessage(
-                t("trade.delete_success"),
-                t("trade.delete_success_message")
-              );
-            } catch (error) {
-              console.error("Error deleting trade:", error);
-              showErrorMessage(
-                t("trade.delete_error"),
-                t("trade.delete_error_message")
-              );
-            } finally {
-              setDeletingTradeId(null);
-            }
-          },
-        },
-      ]
-    );
-  }, [user?.id, firestoreDB, localState.featuredCount, updateLocalState, t]);
-
-  // Delete all trades
-  const handleDeleteAllTrades = useCallback(async () => {
-    if (!user?.id || !firestoreDB || modalMyTrades.length === 0) return;
-
-    Alert.alert(
-      t('trade.delete_all_title'),
-      t('trade.delete_all_message', { count: modalMyTrades.length }),
-      [
-        { text: t("trade.cancel"), style: "cancel" },
-        {
-          text: t('trade.delete_all'),
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setIsDeletingAll(true);
-
-              if (modalMyTrades.length === 0) {
-                setIsDeletingAll(false);
-                return;
-              }
-
-              const batch = writeBatch(firestoreDB);
-              let featuredCount = 0;
-
-              modalMyTrades.forEach((trade) => {
-                const tradeId = trade.id.startsWith("featured-") ? trade.id.replace("featured-", "") : trade.id;
-                if (trade.isFeatured) {
-                  featuredCount++;
-                }
-                const tradeRef = doc(firestoreDB, "trades_new", tradeId);
-                batch.delete(tradeRef);
-              });
-
-              await batch.commit();
-
-              // Update featured count if needed
-              if (featuredCount > 0) {
-                const currentFeaturedData = localState.featuredCount || { count: 0, time: null };
-                const newFeaturedCount = Math.max(0, currentFeaturedData.count - featuredCount);
-                updateLocalState("featuredCount", {
-                  count: newFeaturedCount,
-                  time: currentFeaturedData.time,
-                });
-              }
-
-              setModalMyTrades([]);
-              setModalLastTradeDoc(null);
-              setModalHasMoreTrades(false);
-              setModalHasMoreTrades(false);
-              showSuccessMessage(t('alert.success'), t('trade.delete_all_success'));
-            } catch (error) {
-              console.error("Error deleting all trades:", error);
-              showErrorMessage(t('alert.error'), t('trade.delete_all_error'));
-            } finally {
-              setIsDeletingAll(false);
-            }
-          },
-        },
-      ]
-    );
-  }, [user?.id, firestoreDB, modalMyTrades, localState.featuredCount, updateLocalState, t]);
-
-  // Render trade item for modal
-  const renderTradeItem = useCallback((trade) => {
-    const { deal, tradeRatio } = getTradeDeal(trade.hasTotal, trade.wantsTotal);
-    const tradePercentage = Math.abs(((tradeRatio - 1) * 100).toFixed(0));
-    const isProfit = tradeRatio > 1;
-    const neutral = tradeRatio === 1;
-    const formattedTime = trade.timestamp ? dayjs(trade.timestamp.toDate()).fromNow() : t('profile.time_unknown');
-
-    const groupedHasItems = groupTradeItems(trade.hasItems || []);
-    const groupedWantsItems = groupTradeItems(trade.wantsItems || []);
-
-    const getTradeItemImageUrl = (item) => {
-      if (!item || !item.name) return '';
-
-      const baseImgUrl = localState.imgurl;
-      if (!baseImgUrl) return '';
-
-      // Try to find item in parsedValuesData to get image path
-      if (parsedValuesData.length > 0) {
-        const foundItem = parsedValuesData.find(
-          (i) => (i?.name || i?.Name || '').toLowerCase() === item.name.toLowerCase()
-        );
-        if (foundItem?.image) {
-          const path = foundItem.image.startsWith('/') ? foundItem.image : `/${foundItem.image}`;
-          return `${baseImgUrl.replace(/"/g, '').replace(/\/$/, '')}${path}`;
-        }
-      }
-
-      // Fallback: try item.image if available
-      if (item.image) {
-        const path = item.image.startsWith('/') ? item.image : `/${item.image}`;
-        return `${baseImgUrl.replace(/"/g, '').replace(/\/$/, '')}${path}`;
-      }
-
-      return '';
-    };
-
-    return (
-      <View
-        key={trade.id}
-        style={{
-          backgroundColor: c.bg,
-          borderRadius: 12,
-          padding: 12,
-          marginBottom: 12,
-          borderWidth: 1,
-          borderColor: c.border,
-          opacity: deletingTradeId === trade.id ? 0.5 : 1,
-        }}
-      >
-        {/* Trade Header */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-              {trade.isFeatured && (
-                <View style={{
-                  backgroundColor: config.colors.hasBlockGreen,
-                  paddingVertical: 1,
-                  paddingHorizontal: 6,
-                  borderRadius: 6,
-                  marginRight: 5,
-                  flexShrink: 0,
-                  flexGrow: 0,
-                }}>
-                  <Text style={{ color: 'white', fontWeight: '600', fontSize: 8, textAlign: 'center' }}>{t('trade.featured_badge')}</Text>
-                </View>
-              )}
-              <Text style={{ fontSize: 10, color: c.textSecondary }}>
-                {formattedTime}
-              </Text>
-            </View>
-            {/* Status and Mode Badges - Side by side like Trades.jsx */}
-            <View style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              marginTop: 4,
-              alignSelf: 'flex-start',
-              flexShrink: 1,
-              flexGrow: 0,
-              flexWrap: 'nowrap',
-              width: undefined,
-            }}>
-              {/* Status Badge (Win/Lose/Fair) - Only show if status field exists */}
-              {trade.status && (
-                <View style={{
-                  backgroundColor: trade.status === 'w' ? '#10B981' : // Green for win
-                    trade.status === 'f' ? config.colors.secondary : // Blue for fair
-                      config.colors.primary, // Pink/red for lose
-                  paddingVertical: 1,
-                  paddingHorizontal: 6,
-                  borderRadius: 6,
-                  marginRight: 5,
-                  flexShrink: 0,
-                  flexGrow: 0,
-                }}>
-                  <Text style={{ color: 'white', fontWeight: '600', fontSize: 8, textAlign: 'center' }}>
-                    {trade.status === 'w' ? t('trade.status_win') : trade.status === 'f' ? t('trade.status_fair') : t('trade.status_lose')}
-                  </Text>
-                </View>
-              )}
-              {/* Shark/Frost/GG Badge */}
-              {trade.isSharkMode !== undefined && (
-                <View style={{
-                  backgroundColor: trade.isSharkMode == 'GG' ? '#5c4c49' : trade.isSharkMode === true ? config.colors.secondary : config.colors.hasBlockGreen,
-                  paddingVertical: 1,
-                  paddingHorizontal: 6,
-                  borderRadius: 6,
-                  flexShrink: 0,
-                  flexGrow: 0,
-                }}>
-                  <Text style={{ color: 'white', fontWeight: '600', fontSize: 8, textAlign: 'center' }}>
-                    {trade.isSharkMode == 'GG' ? t('trade.shark_gg') : trade.isSharkMode === true ? t('trade.shark_shark') : t('trade.shark_frost')}
-                  </Text>
-                </View>
-              )}
-            </View>
-            {(groupedHasItems.length > 0 && groupedWantsItems.length > 0) && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-                <View style={{
-                  backgroundColor: deal.color,
-                  paddingHorizontal: 8,
-                  paddingVertical: 4,
-                  borderRadius: 6,
-                  marginRight: 8,
-                }}>
-                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '600' }}>
-                    {t(deal.label) || deal.label}
-                  </Text>
-                </View>
-                <Text style={{
-                  fontSize: 12,
-                  color: 'white',
-                  fontWeight: '600'
-                }}>
-                  {tradePercentage}% {!neutral && (
-                    <Icon
-                      name={isProfit ? 'arrow-down-outline' : 'arrow-up-outline'}
-                      size={12}
-                      color={isProfit ? config.colors.wantBlockRed : config.colors.hasBlockGreen}
-                    />
-                  )}
-                </Text>
-              </View>
-            )}
-          </View>
-          <TouchableOpacity
-            onPress={() => handleDeleteTrade(trade.id, trade.isFeatured)}
-            disabled={deletingTradeId === trade.id}
-            style={{
-              padding: 6,
-              borderRadius: 6,
-              backgroundColor: c.bgAlt,
-            }}
-          >
-            {deletingTradeId === trade.id ? (
-              <ActivityIndicator size="small" color="#EF4444" />
-            ) : (
-              <Icon name="trash-outline" size={18} color="#EF4444" />
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {/* Trade Items - Matching Trades.jsx structure */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: 10 }}>
-          {/* Has Items Grid */}
-          {trade.hasItems && trade.hasItems.length > 0 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '48%' }}>
-              {Array.from({
-                length: Math.max(4, Math.ceil(trade.hasItems.length / 4) * 4)
-              }).map((_, idx) => {
-                const tradeItem = trade.hasItems[idx];
-                return (
-                  <View key={idx} style={{ width: '22%', height: 40, margin: 1, alignItems: 'center', justifyContent: 'center', position: 'relative', marginBottom: 10 }}>
-                    {tradeItem ? (
-                      <>
-                        <Image resizeMethod="resize"
-                          source={{ uri: getTradeItemImageUrl(tradeItem) || 'https://bloxfruitscalc.com/wp-content/uploads/2025/display-pic.png' }}
-                          style={{ width: 30, height: 30, borderRadius: 6 }}
-                          resizeMode="contain"
-                          defaultSource={{ uri: 'https://bloxfruitscalc.com/wp-content/uploads/2025/display-pic.png' }}
-                        />
-                        <View style={{ position: 'absolute', bottom: -5, right: 0, flexDirection: 'row', gap: 1, padding: 1, alignItems: 'center', justifyContent: 'center' }}>
-                          {tradeItem.isFly && (
-                            <Text style={{ color: 'white', backgroundColor: '#3498db', borderRadius: 10, width: 10, height: 10, fontSize: 6, textAlign: 'center', lineHeight: 10, fontWeight: '600', overflow: 'hidden', padding: 0, margin: 0 }}>F</Text>
-                          )}
-                          {tradeItem.isRide && (
-                            <Text style={{ color: 'white', backgroundColor: '#e74c3c', borderRadius: 10, width: 10, height: 10, fontSize: 6, textAlign: 'center', lineHeight: 10, fontWeight: '600', overflow: 'hidden', padding: 0, margin: 0 }}>R</Text>
-                          )}
-                          {tradeItem.valueType && tradeItem.valueType !== 'd' && (
-                            <Text style={{
-                              color: 'white',
-                              backgroundColor: tradeItem.valueType === 'm' ? '#9b59b6' : '#2ecc71',
-                              borderRadius: 10,
-                              width: 10,
-                              height: 10,
-                              fontSize: 6,
-                              textAlign: 'center',
-                              lineHeight: 10,
-                              fontWeight: '600',
-                              overflow: 'hidden',
-                              padding: 0,
-                              margin: 0
-                            }}>{tradeItem.valueType.toUpperCase()}</Text>
-                          )}
-                        </View>
-                      </>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <View style={{ width: '48%', alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{
-                backgroundColor: 'black',
-                paddingVertical: 1,
-                paddingHorizontal: 6,
-                borderRadius: 6,
-                flexShrink: 0,
-                flexGrow: 0,
-              }}>
-                <Text style={{ color: 'white', fontWeight: '600', fontSize: 8, textAlign: 'center' }}>{t('trade.give_offer')}</Text>
-              </View>
-            </View>
-          )}
-
-          {/* Transfer Icon */}
-          <View style={{ justifyContent: 'center', alignItems: 'center' }}>
-            <Image resizeMethod="resize" source={require('../../assets/left-right.png')} style={{ width: 20, height: 20, borderRadius: 5 }} />
-          </View>
-
-          {/* Wants Items Grid */}
-          {trade.wantsItems && trade.wantsItems.length > 0 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: '48%' }}>
-              {Array.from({
-                length: Math.max(4, Math.ceil(trade.wantsItems.length / 4) * 4)
-              }).map((_, idx) => {
-                const tradeItem = trade.wantsItems[idx];
-                return (
-                  <View key={idx} style={{ width: '22%', height: 40, margin: 1, alignItems: 'center', justifyContent: 'center', position: 'relative', marginBottom: 10 }}>
-                    {tradeItem ? (
-                      <>
-                        <Image resizeMethod="resize"
-                          source={{ uri: getTradeItemImageUrl(tradeItem) || 'https://bloxfruitscalc.com/wp-content/uploads/2025/display-pic.png' }}
-                          style={{ width: 30, height: 30, borderRadius: 6 }}
-                          resizeMode="contain"
-                          defaultSource={{ uri: 'https://bloxfruitscalc.com/wp-content/uploads/2025/display-pic.png' }}
-                        />
-                        <View style={{ position: 'absolute', bottom: -5, right: 0, flexDirection: 'row', gap: 1, padding: 1, alignItems: 'center', justifyContent: 'center' }}>
-                          {tradeItem.isFly && (
-                            <Text style={{ color: 'white', backgroundColor: '#3498db', borderRadius: 10, width: 10, height: 10, fontSize: 6, textAlign: 'center', lineHeight: 10, fontWeight: '600', overflow: 'hidden', padding: 0, margin: 0 }}>F</Text>
-                          )}
-                          {tradeItem.isRide && (
-                            <Text style={{ color: 'white', backgroundColor: '#e74c3c', borderRadius: 10, width: 10, height: 10, fontSize: 6, textAlign: 'center', lineHeight: 10, fontWeight: '600', overflow: 'hidden', padding: 0, margin: 0 }}>R</Text>
-                          )}
-                          {tradeItem.valueType && tradeItem.valueType !== 'd' && (
-                            <Text style={{
-                              color: 'white',
-                              backgroundColor: tradeItem.valueType === 'm' ? '#9b59b6' : '#2ecc71',
-                              borderRadius: 10,
-                              width: 10,
-                              height: 10,
-                              fontSize: 6,
-                              textAlign: 'center',
-                              lineHeight: 10,
-                              fontWeight: '600',
-                              overflow: 'hidden',
-                              padding: 0,
-                              margin: 0
-                            }}>{tradeItem.valueType.toUpperCase()}</Text>
-                          )}
-                        </View>
-                      </>
-                    ) : null}
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <View style={{ width: '48%', alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{
-                backgroundColor: 'black',
-                paddingVertical: 1,
-                paddingHorizontal: 6,
-                borderRadius: 6,
-                flexShrink: 0,
-                flexGrow: 0,
-              }}>
-                <Text style={{ color: 'white', fontWeight: '600', fontSize: 8, textAlign: 'center' }}>{t('trade.give_offer')}</Text>
-              </View>
-            </View>
-          )}
-        </View>
-
-        {/* Trade Totals - Matching Trades.jsx structure */}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', width: '100%', marginTop: 10 }}>
-          {trade.hasItems && trade.hasItems.length > 0 && (
-            <Text style={{
-              fontSize: 8,
-              fontWeight: 'bold',
-              color: 'white',
-              textAlign: 'center',
-              alignSelf: 'center',
-              marginHorizontal: 'auto',
-              paddingHorizontal: 4,
-              paddingVertical: 2,
-              borderRadius: 6,
-              backgroundColor: config.colors.hasBlockGreen
-            }}>
-              {t('profile.trade_me_total', { value: formatTradeValue(typeof trade.hasTotal === 'number' ? trade.hasTotal : trade.hasTotal?.value || 0) })}
-            </Text>
-          )}
-          <View style={{ justifyContent: 'center', alignItems: 'center', marginHorizontal: 8 }}>
-            {(trade.hasItems && trade.hasItems.length > 0 && trade.wantsItems && trade.wantsItems.length > 0) && (
-              <>
-                {(() => {
-                  const hasValue = typeof trade.hasTotal === 'number' ? trade.hasTotal : trade.hasTotal?.value || 0;
-                  const wantsValue = typeof trade.wantsTotal === 'number' ? trade.wantsTotal : trade.wantsTotal?.value || 0;
-                  if (hasValue > wantsValue) {
-                    return (
-                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Icon name="arrow-up-outline" size={12} color="green" />
-                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: 'green', textAlign: 'center', alignSelf: 'center', marginHorizontal: 'auto', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 6 }}>
-                          {formatTradeValue(hasValue - wantsValue)}
-                        </Text>
-                      </View>
-                    );
-                  } else if (hasValue < wantsValue) {
-                    return (
-                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Icon name="arrow-down-outline" size={12} color={config.colors.hasBlockGreen} />
-                        <Text style={{ fontSize: 8, fontWeight: 'bold', color: config.colors.hasBlockGreen, textAlign: 'center', alignSelf: 'center', marginHorizontal: 'auto', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 6 }}>
-                          {formatTradeValue(wantsValue - hasValue)}
-                        </Text>
-                      </View>
-                    );
-                  } else {
-                    return <Text style={{ fontSize: 8, fontWeight: 'bold', color: config.colors.primary, textAlign: 'center' }}>-</Text>;
-                  }
-                })()}
-              </>
-            )}
-          </View>
-          {trade.wantsItems && trade.wantsItems.length > 0 && (
-            <Text style={{
-              fontSize: 8,
-              fontWeight: 'bold',
-              color: 'white',
-              textAlign: 'center',
-              alignSelf: 'center',
-              marginHorizontal: 'auto',
-              paddingHorizontal: 4,
-              paddingVertical: 2,
-              borderRadius: 6,
-              backgroundColor: config.colors.wantBlockRed
-            }}>
-              {t('profile.trade_you_total', { value: formatTradeValue(typeof trade.wantsTotal === 'number' ? trade.wantsTotal : trade.wantsTotal?.value || 0) })}
-            </Text>
-          )}
-        </View>
-
-        {/* Description */}
-        {trade.description && (
-          <Text style={{
-            fontSize: 11,
-            color: c.textSecondary,
-            marginTop: 8,
-            paddingTop: 8,
-            borderTopWidth: 1,
-            borderTopColor: c.border,
-          }}>
-            {trade.description}
-          </Text>
-        )}
-      </View>
-    );
-  }, [
-    isDarkMode,
-    t,
-    deletingTradeId,
-    handleDeleteTrade,
-    localState.imgurl,
-    parsedValuesData,
-    firestoreDB
-  ]);
 
   // Load more "gave" reviews in modal - keeps loading until all are fetched
   const loadMoreGaveModalReviews = useCallback(async () => {
@@ -2647,27 +1954,6 @@ export default function SettingsScreen({ selectedTheme }) {
     }
   };
 
-  // 📅 2026-03-13: Pets dual-write to user_profiles (new primary) + reviews (backward compat).
-  //    🔮 FUTURE CLEANUP: Once all users updated, remove the setDoc to 'reviews' below.
-  const savePetsToReviews = async (newOwned, newWishlist) => {
-    if (!user?.id || !firestoreDB) return;
-
-    const payload = {
-      ownedPets: newOwned,
-      wishlistPets: newWishlist,
-      updatedAt: serverTimestamp(),
-    };
-
-    await Promise.all([
-      setDoc(doc(firestoreDB, 'user_profiles', user.id), payload, { merge: true }),
-      // ⬇️ BACKWARD COMPAT (2026-03-13): Remove this line once all users updated
-      setDoc(doc(firestoreDB, 'reviews', user.id), payload, { merge: true }),
-    ]);
-
-    setOwnedPets(newOwned);
-    setWishlistPets(newWishlist);
-    syncTradeInventory(user.id, newOwned, newWishlist);
-  };
 
 
 

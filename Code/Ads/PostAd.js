@@ -35,7 +35,6 @@ import InterstitialAdManager from './IntAd';
 const PLACEMENTS = {
   trade: { key: 'trade_post', unitType: 'tradePost' },
   feed: { key: 'feed_post', unitType: 'feedPost' },
-  review: { key: 'review', unitType: 'reviewPost' },
 };
 
 const sources = {};

@@ -42,7 +42,6 @@ import ValueHistoryModal from '../ValuesScreen/ValueHistoryModal';
 import { addDoc, collection, serverTimestamp, doc, getDoc, setDoc } from '@react-native-firebase/firestore';
 import { buildVariantTags } from '../Trades/tradeHelpers';
 import { verifiedRobloxName, readVerifiedRobloxName, robloxFieldsForTrade } from '../Helper/robloxIdentity';
-import SubscriptionScreen from '../SettingScreen/OfferWall';
 import TradeCompletion from '../Engagement/TradeCompletion';
 import { maybeAskForReview } from '../AppHelper/reviewPrompt';
 import {
@@ -151,7 +150,7 @@ const getTradeStatus = (hasTotal, wantsTotal) => {
 const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { theme, user, setUser, firestoreDB, single_offer_wall, reload, appdatabase, isUserBlocked, strikeInfo, deviceBanInfo } = useGlobalState();
+  const { theme, user, setUser, firestoreDB, reload, appdatabase, isUserBlocked, strikeInfo, deviceBanInfo } = useGlobalState();
   const tradesCollection = collection(firestoreDB, 'trades_new');
   const [gridStepIndex, setGridStepIndex] = useState(0); // 0 -> 9, 1 -> 12, 2 -> 15, 3 -> 18
   const [scannerVisible, setScannerVisible] = useState(false);
@@ -247,7 +246,6 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
   const [isShareModalVisible, setIsShareModalVisible] = useState(false);
   const [debouncedSearchText, setDebouncedSearchText] = useState(searchText);
   const [factor, setFactor] = useState(null);
-  const [showofferwall, setShowofferwall] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // When the values were really downloaded (GlobelStats writes fetchDataTime on
   // every network fetch), not when this screen mounted — that read "just now"
@@ -2610,7 +2608,6 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
             message={t("home.alert.sign_in_required")}
           />
         </View>
-        <SubscriptionScreen visible={showofferwall} onClose={() => setShowofferwall(false)} track='Home' oneWallOnly={single_offer_wall} showoffer={!single_offer_wall} />
       </View>
       {/* Always-mounted slot so the banner appearing/vanishing never changes
           this level's child count. */}
