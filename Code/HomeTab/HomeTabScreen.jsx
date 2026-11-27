@@ -256,9 +256,10 @@ const HomeTabScreen = ({ selectedTheme }) => {
   // of a second copy of the Values screen.
   const quickActions = useMemo(() => [
     { key: 'values', image: require('../../assets/home-actions/pet-values.png'), label: t('home_tab.action_pet_values'), color: '#2563EB', onPress: () => { requestCalc(CALC_REQUEST.VALUES); navigation.navigate('Calculator'); } },
-    { key: 'scanner', image: require('../../assets/home-actions/scanner.png'), label: t('home_tab.action_scanner'), color: '#6366F1', isNew: true, onPress: () => { requestCalc(CALC_REQUEST.SCANNER); navigation.navigate('Calculator'); } },
+    { key: 'scanner', image: require('../../assets/home-actions/scanner.png'), label: t('home_tab.action_scanner'), color: '#6366F1', onPress: () => { requestCalc(CALC_REQUEST.SCANNER); navigation.navigate('Calculator'); } },
     { key: 'match', image: require('../../assets/home-cards/match.png'), label: t('trade_match.title'), color: '#7C3AED', hasBadge: tradeMatchCount > 0, onPress: () => requireSignIn(() => navigation.navigate('TradeMatch'), t('trade_match.sign_in')) },
-    { key: 'stuff', image: require('../../assets/home-actions/my-stuff.png'), label: t('home_tab.action_my_stuff'), color: '#F97316', onPress: () => requireSignIn(() => navigation.navigate('MyStuffScreen'), t('home_tab.signin_my_stuff')) },
+    // Neon & Mega Planner (2026-11-27) took the My Stuff slot: the My Stuff Worth card above already opens My Stuff.
+    { key: 'planner', image: require('../../assets/home-actions/neon-planner.png'), label: t('home_tab.action_planner'), color: '#22C55E', isNew: true, onPress: () => navigation.navigate('NeonPlanner') },
     { key: 'stars', image: require('../../assets/home-actions/badges.png'), label: t('home_tab.action_badges'), color: '#FB923C', onPress: () => requireSignIn(() => navigation.navigate('BadgesScreen'), t('home_tab.signin_claim_stars')), hasBadge: canClaimStar },
   ], [t, i18n.language, navigation, canClaimStar, tradeMatchCount, user?.id]);
 

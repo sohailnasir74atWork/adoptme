@@ -363,8 +363,9 @@ function App() {
           />
 
           <Stack.Screen name="Analytics" options={{ title: t('nav.market_analytics'), ...headerOptions }} getComponent={() => require('./Code/Analytics/AnalyticsScreen').default} />
-          <Stack.Screen name="PetTracker" options={{ headerShown: false }} getComponent={() => require('./Code/PetTracker/PetTrackerScreen').default} />
-          <Stack.Screen name="GrindDetail" options={{ headerShown: false }} getComponent={() => require('./Code/PetTracker/GrindDetailScreen').default} />
+          {/* Neon & Mega Planner replaced the Pet Tracker (PetTracker / GrindDetail) 2026-11-27 */}
+          <Stack.Screen name="NeonPlanner" options={{ headerShown: false }} getComponent={() => require('./Code/NeonPlanner/NeonPlannerScreen').default} />
+          <Stack.Screen name="NeonGoal" options={{ headerShown: false }} getComponent={() => require('./Code/NeonPlanner/NeonGoalScreen').default} />
           <Stack.Screen name="MysteryEggScreen" options={{ headerShown: false }} getComponent={() => require('./Code/Engagement/MysteryEgg').default} />
           <Stack.Screen name="MyCosmeticsScreen" options={{ headerShown: false }} getComponent={() => require('./Code/Engagement/MyCosmeticsScreen').default} />
           <Stack.Screen name="GameHub" options={{ title: t('mini_games.title'), ...headerOptions }} getComponent={() => require('./Code/Engagement/GameHub').default} />

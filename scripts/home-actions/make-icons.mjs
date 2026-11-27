@@ -5,7 +5,7 @@
  *   node scripts/home-actions/make-icons.mjs
  *
  *   scanner   Trade Scanner (a chubby camera with a smiling lens and yellow scan corners)
- *   my-stuff  My Stuff      (a round orange pet bag with a white paw and a cute face)
+ *   neon-planner  Neon & Mega Planner (a glowing green paw in a purple sparkle ring)
  *
  * Same friendly style as scripts/home-cards/make-art.mjs: chunky rounded
  * shapes, two-tone shading, one white shine, no outlines. Writes
@@ -50,17 +50,21 @@ const ICONS = {
      ${face(32, 33.2, 3.6, 0.95)}
      <ellipse cx="18" cy="23" rx="4.5" ry="2.2" fill="#fff" opacity="0.45" transform="rotate(-20 18 23)"/>`,
   ),
-  'my-stuff': svg(
-    grad('bag', [[0, '#FDBA74'], [1, '#F97316']]) + grad('flap', [[0, '#FB923C'], [1, '#EA580C']]),
-    `<path d="M22 20 Q22 9 32 9 Q42 9 42 20" stroke="#C2410C" stroke-width="4.6" stroke-linecap="round" fill="none"/>
-     <rect x="9" y="18" width="46" height="40" rx="15" fill="url(#bag)"/>
-     <path d="M9 31 Q9 18 22 18 H42 Q55 18 55 31 V33 Q32 40 9 33 Z" fill="url(#flap)"/>
-     <rect x="9" y="48" width="46" height="10" rx="5" fill="#C2410C" opacity="0.25"/>
-     <ellipse cx="32" cy="28.5" rx="4.4" ry="3.6" fill="#fff"/>
-     <circle cx="25.6" cy="23.8" r="1.9" fill="#fff"/><circle cx="29.4" cy="21.6" r="1.9" fill="#fff"/>
-     <circle cx="34.6" cy="21.6" r="1.9" fill="#fff"/><circle cx="38.4" cy="23.8" r="1.9" fill="#fff"/>
-     ${face(32, 44, 5, 1)}
-     <ellipse cx="16.5" cy="40" rx="2.6" ry="5" fill="#fff" opacity="0.4"/>`,
+  // Neon & Mega Planner (2026-11-27): a glowing neon-green paw inside a purple sparkle ring.
+  'neon-planner': svg(
+    grad('ring', [[0, '#C084FC'], [1, '#7C3AED']]) + grad('paw', [[0, '#86EFAC'], [1, '#16A34A']])
+      + '<radialGradient id="glow"><stop offset="0" stop-color="#4ADE80" stop-opacity="0.55"/><stop offset="1" stop-color="#4ADE80" stop-opacity="0"/></radialGradient>',
+    `<circle cx="32" cy="33" r="29" fill="url(#glow)"/>
+     <circle cx="32" cy="33" r="22" fill="none" stroke="url(#ring)" stroke-width="5"/>
+     <ellipse cx="32" cy="39" rx="9" ry="7.4" fill="url(#paw)"/>
+     <ellipse cx="22.5" cy="29" rx="3.8" ry="4.6" fill="url(#paw)"/>
+     <ellipse cx="28.5" cy="23.5" rx="3.8" ry="4.8" fill="url(#paw)"/>
+     <ellipse cx="35.5" cy="23.5" rx="3.8" ry="4.8" fill="url(#paw)"/>
+     <ellipse cx="41.5" cy="29" rx="3.8" ry="4.6" fill="url(#paw)"/>
+     ${face(32, 38.5, 3.2, 0.8)}
+     <path d="M50 8 L52 13 L57 15 L52 17 L50 22 L48 17 L43 15 L48 13 Z" fill="#FDE047"/>
+     <path d="M12 46 L13.2 49 L16 50 L13.2 51 L12 54 L10.8 51 L8 50 L10.8 49 Z" fill="#FDE047"/>
+     <ellipse cx="25" cy="36" rx="2" ry="3.4" fill="#fff" opacity="0.45"/>`,
   ),
 };
 
