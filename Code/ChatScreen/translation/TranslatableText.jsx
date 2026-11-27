@@ -33,7 +33,9 @@ export function showTranslationLimit(t) {
 }
 
 // `source`: the screen name sent with the request for the usage stats.
-const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'other' }) => {
+// `inlineGlobe`: put the untapped 🌐 at the end of the text line instead of on
+// its own line (community chat rows, 2026-11-27). Other states keep the footer.
+const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'other', inlineGlobe = false }) => {
   const { t } = useTranslation();
   const can = !isMine && isTranslatable(text);
   const entry = useSyncExternalStore(
@@ -66,6 +68,7 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
   const autoFailed = status === 'failed' && !entry.manual;
 
   let footer = null;
+  let plainGlobe = false;
   if (translated) {
     footer = showOriginal ? (
       <TouchableOpacity onPress={() => setShowOriginal(false)} hitSlop={HIT} style={styles.row}>
@@ -98,6 +101,7 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
     );
   } else if ((!status && !auto) || autoFailed) {
     // Not asked yet (free), or an automatic try failed: just the globe.
+    plainGlobe = true;
     footer = (
       <TouchableOpacity
         onPress={tap}
@@ -118,6 +122,15 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
     );
   }
 
+  if (inlineGlobe && plainGlobe) {
+    return (
+      <View style={styles.inline}>
+        <View style={styles.inlineText}>{renderText(text)}</View>
+        <View style={styles.inlineGlobe}>{footer}</View>
+      </View>
+    );
+  }
+
   return (
     <View>
       {renderText(translated && !showOriginal ? entry.t : text)}
@@ -128,6 +141,10 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
 
 const styles = {
   row: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
+  inline: { flexDirection: 'row', alignItems: 'flex-end' },
+  inlineText: { flexShrink: 1 },
+  // Cancels the footer row's top margin so the globe sits on the last text line.
+  inlineGlobe: { marginLeft: 6, marginTop: -4, marginBottom: 1 },
 };
 
 export default memo(TranslatableText);

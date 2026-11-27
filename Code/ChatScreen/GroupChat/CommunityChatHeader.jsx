@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import AutoTranslateToggle from '../translation/AutoTranslateToggle';
+import ChatMoreMenu from './ChatMoreMenu';
 import { View, Text, TouchableOpacity, Animated, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useGlobalState } from '../../GlobelStats';
@@ -53,7 +54,7 @@ const CommunityChatHeader = ({
   triggerHapticFeedback,
   onOnlineUsersPress,
 }) => {
-  const { user, firestoreDB, theme, isAdmin } = useGlobalState();
+  const { user, firestoreDB, theme } = useGlobalState();
   const navigation = useNavigation();
   const { t } = useTranslation();
   const [pendingGroupInvitationsCount, setPendingGroupInvitationsCount] = useState(0);
@@ -170,38 +171,16 @@ const CommunityChatHeader = ({
         }}
       />
 
-      {/* 🟢 Online Users */}
-      <Btn
-        icon="globe-outline"
-        bg="#22C55E15"
-        color="#22C55E"
-        badge={0}
-        onPress={() => {
-          if (onOnlineUsersPress) onOnlineUsersPress();
-        }}
-      />
-
-      {/* 🛡️ Admin (only for admins/mods) */}
-      {(isAdmin || user?.isModerator) && (
-        <Btn
-          icon="shield-checkmark"
-          bg="#3B82F618"
-          color="#3B82F6"
-          badge={0}
-          onPress={() => navigation.navigate('AdminDashboard')}
-        />
-      )}
-
       {/* 🌐 Auto-translate: Pro switch, free sees the Pro offer (2026-11-27). */}
       <AutoTranslateToggle color="#8B5CF6" size={22} />
 
-      {/* 🚫 Blocked Users — subtle, last */}
-      <Btn
-        icon="ban-outline"
-        bg={isDarkMode ? '#37415120' : '#F3F4F6'}
-        color={isDarkMode ? '#6B7280' : '#9CA3AF'}
-        badge={0}
-        onPress={() => navigation.navigate('BlockedUsers')}
+      {/* ⋯ Online players + Blocked users (2026-11-27 cleaner top bar: the bar keeps
+          only Messages, Groups and Translate; the staff shield moved to More ▸ Staff). */}
+      <ChatMoreMenu
+        isDarkMode={isDarkMode}
+        onOpen={() => triggerHapticFeedback?.('impactLight')}
+        onOnlineUsers={() => onOnlineUsersPress?.()}
+        onBlockedUsers={() => navigation.navigate('BlockedUsers')}
       />
     </View>
   );

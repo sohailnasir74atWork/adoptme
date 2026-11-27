@@ -263,8 +263,10 @@ export const ChatStack = ({ selectedTheme, setChatFocused, modalVisibleChatinfo,
   const openOnlineUsers = useCallback(() => setOnlineUsersVisible(true), []);
 
   const getGroupChatOptions = useCallback(({ navigation }) => ({
-    // Show "Community Chat" title only when NOT logged in
-    title: user?.id ? '' : t('chat.community_chat'),
+    // Cleaner chat top bar (2026-11-27): "Community" title for everyone, next to
+    // Messages / Groups / Translate / ⋯. The header title is one line, so on a
+    // narrow screen it ends in "…" instead of pushing the icons off.
+    title: user?.id ? t('more_hub.community') : t('chat.community_chat'),
     headerTitleAlign: 'left',
     headerTitleStyle: {
       fontWeight: 'bold',

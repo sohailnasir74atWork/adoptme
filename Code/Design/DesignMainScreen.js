@@ -833,7 +833,12 @@ const DesignFeedScreen = ({ route }) => {
           onPress={handleFeedScrollToTop}
           activeOpacity={0.8}
         >
-          <Ionicons name="chevron-up-circle" size={FLOATING_BUTTON_ICON_SIZE} color={'#3b82f6'} />
+          {/* A filled circle the same size as the "+" (2026-11-27): the old
+              chevron-up-circle glyph drew its circle smaller than its box, so the
+              pair looked like two sizes. */}
+          <View style={[styles.fabInner, styles.scrollTopInner]}>
+            <Ionicons name="chevron-up" size={22} color="#fff" />
+          </View>
         </TouchableOpacity>
       )}
 
@@ -908,6 +913,10 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.45,
     shadowRadius: 10,
     elevation: 8,
+  },
+  scrollTopInner: {
+    backgroundColor: '#3b82f6',
+    shadowColor: '#3b82f6',
   },
   skeletonPost: {
     height: 180,

@@ -42,6 +42,10 @@ import { BirthdayCake } from '../../Birthdays/BirthdayBits';
 
 // Above this many items a message switches to the compact two-column grid.
 const COMPACT_FRUITS_THRESHOLD = 9;
+// Messages with this many pets or more show a picture strip + total first;
+// tapping it opens the full list (cleaner chat, 2026-11-27).
+const PET_STRIP_MIN = 3;
+const PET_STRIP_SHOW = 6;
 
 // Fresh reactions for one message, for the staff "who reacted" list (public
 // chat reactions are not live). Module-level so the drawer prop stays stable.
@@ -87,6 +91,15 @@ const MessagesList = ({
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [showReportPopup, setShowReportPopup] = useState(false);
   const [highlightedMessageId, setHighlightedMessageId] = useState(null);
+  // Message ids whose pet strip was tapped open to the full list.
+  const [expandedPets, setExpandedPets] = useState(() => new Set());
+  const togglePets = useCallback((id) => {
+    setExpandedPets((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
   const [actionDrawerVisible, setActionDrawerVisible] = useState(false);
   // frameBorderColorIndex removed — was causing unnecessary FlatList re-renders
   const { triggerHapticFeedback } = useHaptic();
@@ -434,6 +447,7 @@ const MessagesList = ({
                         badgeStyles: profile.badgeStyles, customBadges: profile.customBadges,
                       }}
                       isDarkMode={isDarkMode}
+                      max={2}
                     />
 
                     {isAdmin && item.OS && (
@@ -445,6 +459,19 @@ const MessagesList = ({
                         />
                       </View>
                     )}
+                    {/* Time on the name line (cleaner chat 2026-11-27; was a row under the text). */}
+                    <Text style={[rowStyles.inlineTime, {
+                      color: item.senderId === user?.id
+                        ? (isDarkMode ? '#ffffffaa' : '#00000066')
+                        : (isDarkMode ? '#ffffff77' : '#00000055'),
+                    }]}>
+                      {item.timestamp
+                        ? new Date(item.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                        : ''}
+                    </Text>
                   </View>
 
 
@@ -460,7 +487,7 @@ const MessagesList = ({
                   {/* {'\n'} */}
                   {item?.text && (
                     // 🌐 flip / Pro auto-translate in place (ChatScreen/translation).
-                    <TranslatableText source="community_chat"
+                    <TranslatableText source="community_chat" inlineGlobe
                       text={item.text}
                       isMine={item.senderId === user?.id}
                       isDarkMode={isDarkMode}
@@ -478,24 +505,27 @@ const MessagesList = ({
                     />
                   )}
 
-                  {/* Timestamp inside bubble — WhatsApp style */}
-                  <Text style={{
-                    fontSize: 9,
-                    color: item.senderId === user?.id
-                      ? (isDarkMode ? '#ffffffaa' : '#00000066')
-                      : (isDarkMode ? '#ffffff77' : '#00000055'),
-                    alignSelf: 'flex-end',
-                    marginTop: 2,
-                  }}>
-                    {item.timestamp
-                      ? new Date(item.timestamp).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })
-                      : ''}
-                  </Text>
                 </View>
-                {hasFruits && (
+                {hasFruits && fruits.length >= PET_STRIP_MIN && !expandedPets.has(item.id) ? (
+                  // 🐾 Pets as a picture strip + total (cleaner chat 2026-11-27); tap for the full list.
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => togglePets(item.id)}
+                    onLongPress={() => handleLongPress(item)}
+                    style={[fruitStyles.strip, { backgroundColor: fruitColors.wrapperBg }]}
+                  >
+                    {fruits.slice(0, PET_STRIP_SHOW).map((fruit, index) => (
+                      <Image resizeMethod="resize" key={`${fruit.id || fruit.name}-${index}`} source={{ uri: fruit.imageUrl }} style={fruitStyles.stripImage} />
+                    ))}
+                    {fruits.length > PET_STRIP_SHOW && (
+                      <Text style={[fruitStyles.stripMore, { color: fruitColors.totalLabel }]}>+{fruits.length - PET_STRIP_SHOW}</Text>
+                    )}
+                    <View style={fruitStyles.stripTotal}>
+                      <Text style={[fruitStyles.totalValue, { color: fruitColors.totalValue }]}>{t('chat.total_label')}{totalFruitValue.toLocaleString()}</Text>
+                      <Icon name="chevron-down" size={14} color={fruitColors.totalLabel} />
+                    </View>
+                  </TouchableOpacity>
+                ) : hasFruits && (
                   <View
                     style={[
                       fruitStyles.fruitsWrapper,
@@ -675,7 +705,7 @@ const MessagesList = ({
         )}
       </View>
     );
-  }, [highlightedMessageId, user?.id, styles, getReplyPreview, getDateLabel, handleCopy, handleReport, handleLongPress, handleProfileClick, scrollToMessage, isAdmin, isAdminOrMod, t, fruitColors, onReply, onDeleteMessage, onDeleteAllMessage, onReaction, isDarkMode]);
+  }, [highlightedMessageId, user?.id, styles, getReplyPreview, getDateLabel, handleCopy, handleReport, handleLongPress, handleProfileClick, scrollToMessage, isAdmin, isAdminOrMod, t, fruitColors, onReply, onDeleteMessage, onDeleteAllMessage, onReaction, isDarkMode, expandedPets, togglePets]);
 
   return (
     <>
@@ -685,7 +715,7 @@ const MessagesList = ({
         renderItem={renderMessage}
         contentContainerStyle={styles.chatList}
         inverted
-        extraData={`${highlightedMessageId}-${profileCacheVersion}`}
+        extraData={`${highlightedMessageId}-${profileCacheVersion}-${expandedPets.size}`}
         ref={flatListRef}
         scrollEventThrottle={16}
         onScroll={({ nativeEvent }) => {
@@ -796,6 +826,11 @@ const MessagesList = ({
     </>
   );
 };
+const rowStyles = StyleSheet.create({
+  // Same 9 pt as the old under-text timestamp; pushed to the end of the name row.
+  inlineTime: { fontSize: 9, marginLeft: 'auto', paddingLeft: 8 },
+});
+
 const messageLayoutStyles = StyleSheet.create({
   content: {
     maxWidth: '100%',
@@ -819,6 +854,11 @@ const messageLayoutStyles = StyleSheet.create({
 });
 
 export const fruitStyles = StyleSheet.create({
+  // Pet picture strip (cleaner chat 2026-11-27).
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 10, paddingVertical: 5, paddingHorizontal: 6, marginTop: 4 },
+  stripImage: { width: 24, height: 24, borderRadius: 5, backgroundColor: '#0001' },
+  stripMore: { fontSize: 11, fontWeight: '800', paddingHorizontal: 2 },
+  stripTotal: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 6 },
   fruitsWrapper: {
     marginTop: 1,
     // gap: 1,

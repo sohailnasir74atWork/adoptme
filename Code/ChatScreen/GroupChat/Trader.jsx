@@ -7,7 +7,6 @@ import {
   Text,
   Platform,
   ScrollView,
-  StyleSheet as RNStyleSheet,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import FontAwesome from 'react-native-vector-icons/FontAwesome6';
@@ -15,6 +14,7 @@ import config from '../../Helper/Environment';
 import { serverNowMs } from '../../Helper/serverTime';
 import { useGlobalState } from '../../GlobelStats';
 import SignInDrawer from '../../Firebase/SigninDrawer';
+import ChatRoomPicker from './ChatRoomPicker';
 import ChatHeaderContent from './ChatHeaderContent';
 import MessagesList from './MessagesList';
 import MessageInput from './MessageInput';
@@ -1185,43 +1185,6 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
       <GestureHandlerRootView>
 
         <View style={styles.container} onTouchStart={registerChatActivity}>
-          {/* ✅ Channel Pill Switcher */}
-          <ScrollView
-            horizontal
-            maxHeight={Platform.OS === 'ios' ? 50 : 35}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={channelTabStyles.scrollContent}
-          >
-            {orderedChannels.map((channel) => {
-              const isActive = channel.id === activeChannel.id;
-              return (
-                <TouchableOpacity
-                  key={channel.id}
-                  style={[
-                    channelTabStyles.pill,
-                    isActive
-                      ? { backgroundColor: config.colors.primary, borderColor: config.colors.primary }
-                      : { backgroundColor: 'transparent', borderColor: theme === 'dark' ? '#444' : '#ccc' },
-                  ]}
-                  onPress={() => handleChannelSwitch(channel)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={{ fontSize: 13, marginRight: 5 }}>{channel.flag}</Text>
-                  <Text
-                    style={[
-                      channelTabStyles.pillText,
-                      { color: isActive ? '#fff' : (theme === 'dark' ? '#aaa' : '#666') },
-                      isActive && channelTabStyles.pillTextActive,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {channel.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
           <ChatHeaderContent
             pinnedMessages={pinnedMessages}
             onUnpinMessage={unpinSingleMessage}
@@ -1231,6 +1194,16 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
             triggerHapticFeedback={triggerHapticFeedback}
             onlineUsersVisible={onlineUsersVisible}
             setOnlineUsersVisible={setOnlineUsersVisible}
+            leading={(
+              // Language rooms: one flag button instead of a row of chips (cleaner chat 2026-11-27).
+              <ChatRoomPicker
+                channels={orderedChannels}
+                active={activeChannel}
+                onPick={handleChannelSwitch}
+                isDarkMode={theme === 'dark'}
+                title={t('home_tab.choose_language')}
+              />
+            )}
           />
 
           <ConditionalKeyboardWrapper style={{ flex: 1 }} chatscreen={true}>
@@ -1363,28 +1336,5 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
   );
 };
 
-const channelTabStyles = RNStyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: 12,
-    // paddingVertical: 3,
-    alignItems: 'center',
-    gap: 8,
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 2,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  pillText: {
-    fontSize: 10.5,
-    fontWeight: '500',
-  },
-  pillTextActive: {
-    fontWeight: '700',
-  },
-});
 
 export default React.memo(ChatScreen);

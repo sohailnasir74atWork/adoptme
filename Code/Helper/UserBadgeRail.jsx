@@ -98,7 +98,7 @@ const VerifiedPill = ({ isDarkMode, t }) => {
  * @param children extra pills appended after the badges (full variant)
  */
 const UserBadgeRail = React.memo(({
-  user, variant = 'inline', size = 14, isDarkMode = false, allowed, style, children,
+  user, variant = 'inline', size = 14, isDarkMode = false, allowed, style, children, max,
 }) => {
   const { t } = useTranslation();
   // Subscribes to the custom-badge registry so a renamed / recoloured /
@@ -133,12 +133,20 @@ const UserBadgeRail = React.memo(({
     );
   }
 
+  // `max` (inline only): show the first N items (Pro counts as one), then "+M".
+  // Used by the community chat rows (2026-11-27) so a name keeps one line.
+  const room = max > 0 ? Math.max(0, max - (showPro ? 1 : 0)) : shown.length;
+  const visible = shown.slice(0, room);
+  const extra = shown.length - visible.length;
   return (
     <View style={[styles.inline, style]}>
       {showPro && <Image resizeMethod="resize" source={PRO} style={{ width: size, height: size }} resizeMode="contain" />}
-      {shown.map((k) => (AUTHORITY.includes(k)
+      {visible.map((k) => (AUTHORITY.includes(k)
         ? <UserBadgePill key={k} type={k} size="sm" isDarkMode={isDarkMode} glow={glow === k} />
         : <Glyph key={k} k={k} user={user} size={size} custom={customOf(k)} />))}
+      {extra > 0 && (
+        <Text style={[styles.more, { color: isDarkMode ? '#94a3b8' : '#64748b' }]}>+{extra}</Text>
+      )}
     </View>
   );
 });
@@ -149,6 +157,7 @@ const styles = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   pillText: { fontSize: 9, fontWeight: '800' },
   pillTextLight: { fontSize: 9, fontWeight: '700' },
+  more: { fontSize: 10, fontWeight: '800', marginLeft: 1 },
 });
 
 export default UserBadgeRail;

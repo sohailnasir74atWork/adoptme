@@ -90,6 +90,7 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
     return t(`feed.tags.${tagKey}`, { defaultValue: tag });
   };
 
+
   const closeProfileDrawer = () => setIsDrawerVisible(false);
 
   const openProfileDrawer = async () => {
@@ -140,6 +141,16 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
   }, [myReaction, item, onReaction]);
 
   const s = useMemo(() => getStyles(isDark), [isDark]);
+  // Tag pills, drawn inline at the start of the text (cleaner feed 2026-11-27).
+  const tagPills = (item.selectedTags || []).map((tag, idx) => {
+    const cfg = getTagConfig(tag);
+    return (
+      <View key={idx} style={[s.overlayPill, s.inlinePill, { backgroundColor: cfg.color }]}>
+        <FontAwesome6 name={cfg.icon} size={9} color="#fff" solid />
+        <Text style={s.overlayPillText}>{getTranslatedTag(tag)}</Text>
+      </View>
+    );
+  });
   const formattedTime = item.createdAt
     ? dayjs(item.createdAt.toDate()).fromNow()
     : t('chat.anonymous');
@@ -196,11 +207,13 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
                     badgeStyles: p.badgeStyles, customBadges: p.customBadges,
                   }}
                   isDarkMode={isDark}
+                  max={2}
                 />
               );
             })()}
+            {/* Time on the name line (cleaner feed 2026-11-27; was its own line). */}
+            <Text style={[s.time, { marginLeft: 'auto', paddingLeft: 6, marginTop: 0 }]} numberOfLines={1}>{formattedTime}</Text>
           </View>
-          <Text style={s.time}>{formattedTime}</Text>
         </TouchableOpacity>
 
         {/* Kebab menu */}
@@ -256,27 +269,25 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
       {/* ── Text-only: tags row + desc ── */}
       {hasNoImages && (
         <View style={s.textOnlyWrapper}>
-          {item.selectedTags?.length > 0 && (
-            <View style={s.textOnlyTagsRow}>
-              {item.selectedTags.map((tag, idx) => {
-                const cfg = getTagConfig(tag);
-                return (
-                  <View key={idx} style={[s.overlayPill, { backgroundColor: cfg.color }]}>
-                    <FontAwesome6 name={cfg.icon} size={9} color="#fff" solid />
-                    <Text style={s.overlayPillText}>{getTranslatedTag(tag)}</Text>
-                  </View>
-                );
-              })}
-            </View>
+          {item.selectedTags?.length > 0 && !item?.desc && (
+            <View style={s.textOnlyTagsRow}>{tagPills}</View>
           )}
           {!!item?.desc && (
-            // 🌐 translate the post text (2026-11-27).
-            <TranslatableText source="posts"
-              text={item.desc}
-              isMine={!!user?.id && user.id === item.userId}
-              isDarkMode={isDark}
-              renderText={(str) => <Text style={s.desc}>{str}</Text>}
-            />
+            // Text on the left, tag(s) on the right beside the first line
+            // (owner 2026-11-27: keep tags on the right, no line of their own).
+            // The untapped 🌐 sits at the end of the text.
+            <View style={s.textWithTags}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <TranslatableText source="posts"
+                  text={item.desc}
+                  isMine={!!user?.id && user.id === item.userId}
+                  isDarkMode={isDark}
+                  inlineGlobe
+                  renderText={(str) => <Text style={s.desc}>{str}</Text>}
+                />
+              </View>
+              {item.selectedTags?.length > 0 && <View style={s.sideTags}>{tagPills}</View>}
+            </View>
           )}
         </View>
       )}
@@ -339,6 +350,7 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
             text={item.desc}
             isMine={!!user?.id && user.id === item.userId}
             isDarkMode={isDark}
+            inlineGlobe
             renderText={(str) => <Text style={s.desc}>{str}</Text>}
           />
         </View>
@@ -346,21 +358,6 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
 
       {hasNoImages && (
         <ReportModal visible={showReportModal} onClose={() => setShowReportModal(false)} item={item} />
-      )}
-
-      {/* ── Reaction summary chips ── */}
-      {reactionCounts.length > 0 && (
-        <View style={s.reactionSummary}>
-          {reactionCounts.map(([emoji, count]) => (
-            <View key={emoji} style={[s.reactionChip, mergedReactions[userId] === emoji && s.reactionChipActive]}>
-              <Text style={{ fontSize: 11 }}>{emoji}</Text>
-              <Text style={s.reactionChipCount}>{count}</Text>
-            </View>
-          ))}
-          {totalReactions > 0 && (
-            <Text style={s.totalReactionsText}>{t('feed.reaction_count', { count: totalReactions })}</Text>
-          )}
-        </View>
       )}
 
       {/* ── Action Bar ── */}
@@ -376,6 +373,10 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
             {totalReactions > 0 && (
               <Text style={[s.actionBtnLabel, myReaction && { color: '#EF4444' }]}>{totalReactions}</Text>
             )}
+            {/* Other players' reactions, inside the button (was a separate row, 2026-11-27). */}
+            {reactionCounts.filter(([emoji]) => emoji !== myReaction).slice(0, 3).map(([emoji]) => (
+              <Text key={emoji} style={{ fontSize: 11 }}>{emoji}</Text>
+            ))}
           </TouchableOpacity>
         </Animated.View>
 
@@ -566,6 +567,9 @@ const getStyles = (isDark) =>
       paddingHorizontal: 14,
       paddingBottom: 10,
     },
+    inlinePill: { marginLeft: 6 },
+    textWithTags: { flexDirection: 'row', alignItems: 'flex-start' },
+    sideTags: { alignItems: 'flex-end', gap: 4, paddingTop: 2 },
     textOnlyTagsRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
