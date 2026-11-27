@@ -149,16 +149,16 @@
     var mask = new Uint8Array(w * h);
     for (var i = 0, p = 0; i < w * h; i++, p += 4) if (isTile(px[p], px[p + 1], px[p + 2])) mask[i] = 1;
     var minSide = Math.max(18, Math.round(Math.min(w, h) * (loose ? 0.05 : 0.035)));
-    var tiles = [];
+    var tiles = [], cut = [];
     blobs(mask, w, h).forEach(function (b) {
       var bw = b.x1 - b.x0, bh = b.y1 - b.y0;
       if (bw < minSide || bh < minSide) return;
-      if (bw / bh < 0.82 || bw / bh > 1.22) return;
+      if (bw / bh < 0.82 || bw / bh > CUT_MAX) return;
       if (bw > Math.min(w, h) * 0.95) return;
       if (b.n < (loose ? 0.15 : 0.22) * bw * bh) return;
       var t = { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 };
       if (ringWhite(px, w, t) < (loose ? 0.55 : 0.7)) return;
-      tiles.push(t);
+      if (bw / bh > 1.22) cut.push(t); else tiles.push(t);
     });
     tiles = dropSmall(tiles, w, h);
     // A tight crop can make one tile most of the picture, so size alone does
@@ -208,7 +208,44 @@
         }));
       });
     }
-    return readingOrder(tiles);
+    return readingOrder(tiles.concat(cutTiles(cut, tiles, h)));
+  }
+
+  // ── Cut tiles (2026-11-27) ──
+  // The offer grids scroll: the top row often sits half under the panel's
+  // top edge (Offers / Search "Them" and "They Give" rows, reports b2e159ae,
+  // 1684030e, 6fc04f69, 173e1d76 — the biggest finder fault). Such a tile is
+  // a white square cut short, up to CUT_MAX times wider than tall. It is kept
+  // when it is as wide as a whole tile and lines up with one (same column,
+  // or the same row as a cut tile already kept), then made square again on
+  // its hidden side, so the model sees a tile-shaped picture.
+  var CUT_MAX = 2.2;
+  function cutTiles(cut, tiles, h) {
+    if (!cut.length || !tiles.length) return [];
+    var kept = [], left = cut.slice(), grew = true;
+    function sameWidth(a, b) { var s = a.x1 - a.x0; return Math.abs((b.x1 - b.x0) - s) < 0.12 * s; }
+    while (grew) {
+      grew = false;
+      left = left.filter(function (c) {
+        var s = c.x1 - c.x0;
+        var mate = tiles.filter(function (o) {
+          return sameWidth(c, o) && Math.abs(o.x0 - c.x0) < 0.12 * s && Math.abs((o.y0 + o.y1) / 2 - (c.y0 + c.y1) / 2) < 3.2 * s;
+        })[0];
+        var row = !mate && kept.filter(function (o) {
+          return sameWidth(c, o) && Math.abs(o.cutY - (o.cutTop ? c.y1 : c.y0)) < 0.12 * s && Math.max(o.x0 - c.x1, c.x0 - o.x1) < 0.6 * s;
+        })[0];
+        if (!mate && !row) return true;
+        // Hidden side: away from the whole tile in its column; a row mate's
+        // side; else the top (a scrolled list hides its top row).
+        var top = mate ? mate.y0 > c.y0 : row ? row.cutTop : true;
+        var t = top ? { x0: c.x0, y0: Math.max(0, c.y1 - s), x1: c.x1, y1: c.y1 } : { x0: c.x0, y0: c.y0, x1: c.x1, y1: Math.min(h, c.y0 + s) };
+        if (tiles.concat(kept).some(function (o) { return inside(o, t) > 0.15; })) return false;
+        t.cut = true; t.cutTop = top; t.cutY = top ? c.y1 : c.y0;
+        kept.push(t); grew = true;
+        return false;
+      });
+    }
+    return kept;
   }
 
   // White letters on the CANCEL / MAKE OFFER buttons and on headings ("You
@@ -619,7 +656,7 @@
       var sig = tileSignature(px, w, t, loose ? [] : badges.boxes, loose);
       W = loose ? PHOTO_W : SHOT_W;
       return {
-        x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, filled: !!t.filled,
+        x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1, filled: !!t.filled, cut: !!t.cut, bg: !!t.bg,
         variant: badges.variant, fly: badges.fly, ride: badges.ride, badgesUnsure: badges.unsure,
         candidates: sig ? rank(sig, templates, 5) : [],
       };
@@ -679,6 +716,62 @@
   }
 
   function median(v) { v = v.slice().sort(function (m, n) { return m - n; }); return v[Math.floor(v.length / 2)]; }
+
+  // ── Empty slots place the grid (2026-11-27) ──
+  // A tile whose pet fills it (a pink pig, a dark pet on a gold "favourite"
+  // frame, a pale egg) has no clean white ring and is not found as a white
+  // square. When the rest of its grid is empty, no found tile places it
+  // either (2125d396, 8e0a4113, 031f15fb, 5d95cb4e, 0165f591). Empty slots
+  // are flat squares of one colour (grey, light blue, lilac, pink): found
+  // here, they join the grid as cells, the grid adds the cell the pet tile
+  // sits in, and emptySlot() later drops every flat cell again.
+  function slotCandidates(soft, w, h, px) {
+    var k = Math.max(2, Math.round(Math.min(w, h) / 300)), mask = new Uint8Array(w * h);
+    for (var y = 0; y < h - k; y++) {
+      for (var x = 0; x < w - k; x++) {
+        var p = (y * w + x) * 4, q = p + k * 4, r = p + k * w * 4;
+        var d1 = Math.abs(soft[p] - soft[q]) + Math.abs(soft[p + 1] - soft[q + 1]) + Math.abs(soft[p + 2] - soft[q + 2]);
+        var d2 = Math.abs(soft[p] - soft[r]) + Math.abs(soft[p + 1] - soft[r + 1]) + Math.abs(soft[p + 2] - soft[r + 2]);
+        if (d1 < SLOT_FLAT && d2 < SLOT_FLAT) mask[y * w + x] = 1;
+      }
+    }
+    var minSide = Math.max(18, Math.round(Math.min(w, h) * 0.05)), maxSide = Math.min(w, h) * 0.4;
+    var out = [];
+    function square(b, fill, grow, green) {
+      var bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+      if (bw < minSide || bh < minSide || bw > maxSide || bh > maxSide) return;
+      if (bw / bh < 0.8 || bw / bh > 1.25 || b.n < fill * bw * bh) return;
+      out.push({ x0: Math.max(0, b.x0 - grow), y0: Math.max(0, b.y0 - grow), x1: Math.min(w, b.x1 + grow), y1: Math.min(h, b.y1 + grow), slot: true, green: !!green });
+    }
+    // The flat area stops k px short of the slot's edge on every side.
+    blobs(mask, w, h).forEach(function (b) { square(b, 0.8, k); });
+    // The green "+" (add an item) button sits in a slot of the user's own
+    // grid: its green square (white cross inside) marks that slot too.
+    var green = new Uint8Array(w * h);
+    for (var i = 0; i < w * h; i++) { var c = hsv(soft[i * 4], soft[i * 4 + 1], soft[i * 4 + 2]); if (c[0] > 85 && c[0] < 150 && c[1] > 0.4 && c[2] > 90) green[i] = 1; }
+    blobs(green, w, h).forEach(function (b) { square(b, 0.5, 0, true); });
+    // A green square with a pet on it is an item tile, not a slot.
+    out.forEach(function (t) { if (t.green && !emptySlot(px, w, t)) { t.slot = false; t.bg = true; } });
+    // A slot always has another slot or tile of its size beside it.
+    return out.filter(function (t) {
+      var s = t.x1 - t.x0;
+      return out.some(function (o) {
+        if (o === t || Math.abs(o.x1 - o.x0 - s) > 0.2 * s) return false;
+        var dx = Math.abs(o.x0 - t.x0), dy = Math.abs(o.y0 - t.y0);
+        return (dy < 0.2 * s && dx < 1.6 * s) || (dx < 0.2 * s && dy < 1.6 * s);
+      });
+    });
+  }
+  var SLOT_FLAT = 18, WHITE_KEEP = 0.6, WHITE_LOW = 0.3, PHOTO_TIE = true;
+  // Squares of t's size in t's row or column, at most 2.6 steps away.
+  function gridMates(t, all) {
+    var s = t.x1 - t.x0;
+    return all.filter(function (o) {
+      if (o === t || Math.abs(o.x1 - o.x0 - s) > 0.2 * s || inside(o, t) > 0.3) return false;
+      var dx = Math.abs(o.x0 - t.x0), dy = Math.abs(o.y0 - t.y0);
+      return (dy < 0.2 * s && dx < 2.6 * s) || (dx < 0.2 * s && dy < 2.6 * s);
+    }).length;
+  }
 
   // tiles of one size that line up in rows and columns -> every cell of
   // each grid, in reading order. Squares that fit no grid are kept as they
@@ -788,7 +881,22 @@
   // their pitch), then counted: share of sampled points in the inner 70% of
   // the cell with a sharp step to the point a few px right or below. The
   // "+" button is mostly bright green.
-  var EMPTY_EDGES = 0.05;
+  var EMPTY_EDGES = 0.05, PLUS_OTHER = 0.08;
+  // The "+" button by its shape: a white cross (centre and four arms) on
+  // green (the four corners between the arms). Its shading and a photo's
+  // colour cast can pass for a pet's colours; the shape cannot.
+  function plusShape(px, w, t) {
+    var sx = t.x1 - t.x0, sy = t.y1 - t.y0, r = Math.max(1, Math.round(sx * 0.03));
+    function at(fx, fy) {
+      var cx = Math.round(t.x0 + fx * sx), cy = Math.round(t.y0 + fy * sy), c = [0, 0, 0], m = 0;
+      for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) { var p = ((cy + dy) * w + cx + dx) * 4; c[0] += px[p]; c[1] += px[p + 1]; c[2] += px[p + 2]; m++; }
+      return hsv(c[0] / m, c[1] / m, c[2] / m);
+    }
+    function white(c) { return c[1] < 0.3 && c[2] > 150; }
+    function green(c) { return c[0] > 70 && c[0] < 160 && c[1] > 0.3; }
+    return [[0.5, 0.5], [0.5, 0.32], [0.5, 0.68], [0.32, 0.5], [0.68, 0.5]].every(function (f) { return white(at(f[0], f[1])); }) &&
+      [[0.22, 0.22], [0.78, 0.22], [0.22, 0.78], [0.78, 0.78]].filter(function (f) { return green(at(f[0], f[1])); }).length >= 3;
+  }
   function emptySlot(px, w, t) {
     var side = t.x1 - t.x0, inset = Math.round(side * 0.15), r = Math.max(1, Math.round(side * 0.02));
     var k = Math.max(2, Math.round(side * 0.04)), edges = 0, green = 0, n = 0;
@@ -803,16 +911,21 @@
       return [c[0] / m, c[1] / m, c[2] / m];
     }
     function diff(m, o) { return Math.abs(m[0] - o[0]) + Math.abs(m[1] - o[1]) + Math.abs(m[2] - o[2]); }
+    var other = 0;
     for (var y = t.y0 + inset; y < t.y1 - inset - k; y += 3) {
       for (var x = t.x0 + inset; x < t.x1 - inset - k; x += 3) {
         var here = mean(x, y);
         if (Math.max(diff(here, mean(x + k, y)), diff(here, mean(x, y + k))) > 80) edges++;
         var c = hsv(here[0], here[1], here[2]);
         if (c[0] > 80 && c[0] < 150 && c[1] > 0.4 && c[2] > 90) green++;
+        else if (!(c[1] < 0.25 && c[2] > 150)) other++;
         n++;
       }
     }
-    if (!n || green > 0.35 * n) return true;
+    // The "+" is green with a white cross; the Search screen shows the pet
+    // the user adds on that same green square (2026-11-27: 515be8e6,
+    // 7fd4169f, a54a2ca5, ed5add79): green with other colours in it is a pet.
+    if (!n || (green > 0.35 * n && (other < PLUS_OTHER * n || plusShape(px, w, t)))) return true;
     return edges < EMPTY_EDGES * n;
   }
 
@@ -854,13 +967,32 @@
     // from the grid is placed by its neighbours and can sit a little off its
     // tile (the frame then shows in its border): emptySlot() judged it.
     var levels = normalizeColors(px, w, h);
-    var cells = gridCells(photoCandidates(px, soft, w, h), w, h).filter(function (t) { return !emptySlot(px, w, t); });
+    var cand = photoCandidates(px, soft, w, h);
+    // In a photo a light grey empty slot can pass as tile white, and a part
+    // of one then as a cut tile (1e3b0933): a cut tile must be as white as
+    // the real tiles.
+    var topWhite = Math.max.apply(null, cand.filter(function (t) { return !t.cut; }).map(function (t) { return whiteness(levels, w, t); }).concat([0]));
+    cand = cand.filter(function (t) { return !t.cut || whiteness(levels, w, t) >= WHITE_KEEP * topWhite; });
+    var slots = slotCandidates(soft, w, h, px);
+    slots.forEach(function (t) { if (!cand.some(function (o) { return inside(o, t) > 0.3; })) cand.push(t); });
+    var cells = gridCells(cand, w, h).filter(function (t) { return !t.slot && !emptySlot(px, w, t); });
     var photo = scanTiles(normPx, w, templates, cells, true, px);
     var white = photo.map(function (t) { return whiteness(levels, w, t); });
     var top = Math.max.apply(null, white.concat([0]));
-    photo = photo.filter(function (t, i) { return t.filled || white[i] >= 0.6 * top; });
+    // A tile whose pet fills it, or a dark pet on a gold "favourite" frame,
+    // is less white (2125d396, 031f15fb): kept down to WHITE_LOW of the
+    // whitest when it lines up with two squares of its size (tiles or empty
+    // slots) in its row or column, as a trade slot does.
+    photo = photo.filter(function (t, i) {
+      if (t.filled || white[i] >= WHITE_KEEP * top) return true;
+      if (t.bg) return gridMates(t, cand) >= 1;
+      return !t.cut && white[i] >= WHITE_LOW * top && gridMates(t, cand) >= 2;
+    });
     photo = dropSmall(photo, w, h);
-    if (photo.length <= plain.length) return plain;
+    // A tie goes to the photo pass when empty slots placed its grid (the
+    // plain pass has no grid: 2125d396 kept a letter "M" instead of the
+    // gold-framed tile).
+    if (photo.length < plain.length || (photo.length === plain.length && (!PHOTO_TIE || slots.length < 2))) return plain;
     return photo.map(function (s) { s.photo = true; return s; });
   }
 
