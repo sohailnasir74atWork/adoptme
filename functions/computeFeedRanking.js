@@ -14,26 +14,52 @@ const rtdb = admin.database();
  * then fetches individual post docs by ID (~20 reads per user).
  *
  * Scoring:
- *   Hot      = (reactions + comments×2) / (hoursAge + 2)^1.5
- *   Trending = (reactions + comments×2) / (hoursAge + 0.5)^2
+ *   Hot      = (reactions + commenters×2) / (hoursAge + 2)^1.5
+ *   Trending = (reactions + commenters×2) / (hoursAge + 0.5)^2
+ *
+ *   reactions  = players other than the author who liked / reacted
+ *   commenters = players other than the author who commented, each once
+ *   (2026-11-27: an author commenting "blah" ten times on their own post
+ *   pushed it into Hot — commentCount counted every comment, theirs too.)
  *
  * Deployment:
  *   firebase deploy --only functions:computeFeedRanking
  */
-// ── Helper: count total reactions on a post ──
+// ── Helper: players (not the author) who liked or reacted ──
 const countReactions = (post) => {
-  let count = 0;
-  if (post.reactions && typeof post.reactions === 'object') {
-    count += Object.keys(post.reactions).length;
+  const users = new Set([
+    ...(post.reactions && typeof post.reactions === 'object' ? Object.keys(post.reactions) : []),
+    ...(post.likes && typeof post.likes === 'object' ? Object.keys(post.likes) : []),
+  ]);
+  if (post.userId) users.delete(post.userId);
+  return users.size;
+};
+
+// ── Helper: players (not the author) who commented, each counted once ──
+const countCommenters = (commenterIds, authorId) => {
+  const users = new Set((commenterIds || []).filter(Boolean));
+  if (authorId) users.delete(authorId);
+  return users.size;
+};
+
+const MAX_COMMENTS_READ = 300; // per post; plenty to tell 1 commenter from many
+
+// Commenter ids for one post (field mask: only userId is read back).
+const loadCommenterIds = async (postId) => {
+  try {
+    const snap = await firestore.collection('designPosts').doc(postId).collection('comments')
+      .select('userId').limit(MAX_COMMENTS_READ).get();
+    return snap.docs.map((d) => d.get('userId'));
+  } catch (e) {
+    console.warn(`⚠️ comments for ${postId}:`, e.message);
+    return null; // fall back to 0 commenters for this post
   }
-  if (post.likes && typeof post.likes === 'object') {
-    // Don't double-count users who also have a reaction
-    const reactionUsers = post.reactions ? new Set(Object.keys(post.reactions)) : new Set();
-    Object.keys(post.likes).forEach(uid => {
-      if (!reactionUsers.has(uid)) count++;
-    });
-  }
-  return count;
+};
+
+const engagementFor = (post, commenterIds) => {
+  const reactions = countReactions(post);
+  const comments = countCommenters(commenterIds, post.userId);
+  return { reactions, comments, engagement: reactions + comments * 2 };
 };
 // ── Helper: get hours since post creation ──
 const getHoursAge = (post, now) => {
@@ -66,12 +92,18 @@ exports.computeFeedRanking = functions
       }
       const posts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       console.log(`📦 Fetched ${posts.length} posts from last 48h`);
+      // Who commented, for posts that have comments (8 at a time).
+      const commenters = {};
+      const withComments = posts.filter((p) => (p.commentCount || 0) > 0);
+      for (let i = 0; i < withComments.length; i += 8) {
+        const batch = withComments.slice(i, i + 8);
+        const ids = await Promise.all(batch.map((p) => loadCommenterIds(p.id)));
+        batch.forEach((p, k) => { commenters[p.id] = ids[k]; });
+      }
       // ── Compute scores ──
       const scored = posts.map(post => {
-        const reactions = countReactions(post);
-        const comments = post.commentCount || 0;
+        const { reactions, comments, engagement } = engagementFor(post, commenters[post.id]);
         const hoursAge = getHoursAge(post, now);
-        const engagement = reactions + (comments * 2);
         // Hot: engagement decays slowly (rewards sustained popularity)
         const hotScore = engagement / Math.pow(hoursAge + 2, 1.5);
         // Trending: steeper decay (rewards recent bursts)
@@ -130,3 +162,6 @@ exports.computeFeedRanking = functions
       return null;
     }
   });
+
+// Exported for tests.
+exports._test = { countReactions, countCommenters, engagementFor };
