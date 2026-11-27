@@ -30,6 +30,7 @@ import { requestCalc, CALC_REQUEST } from '../Homescreen/calcRequests';
 import BirthdayHomeCard from '../Birthdays/BirthdayHomeCard';
 import { openReportForm } from '../Reports/openReportForm';
 import { GAME_ICONS } from '../Engagement/miniGames';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 import BannerAdComponent from '../Ads/bannerAds';
 import {
   VALUE_SOURCE,
@@ -267,6 +268,8 @@ const HomeTabScreen = ({ selectedTheme }) => {
   // cosmetics and mini-games cards). Pet Runway lives in Game Hub, which guests
   // may open (each other game there asks for sign-in) — 2026-11-27.
   const playTiles = useMemo(() => [
+    // Egg Dash (2026-11-27): the daily meadow run, tagged NEW. Rewards are server-side, so it needs an account.
+    { key: 'eggdash', image: GAME_ICONS.eggdash, label: t('mini_games.eggdash_short'), isNew: true, onPress: () => { trackGrowthEvent('game_open', { game: 'eggdash', signed_in: user?.id ? 1 : 0, from: 'home' }); requireSignIn(() => navigation.navigate('EggDash'), t('egg_dash_app.sign_in')); } },
     // Value Guess (2026-11-27): today's mystery pet, one tap from Home.
     { key: 'value', image: GAME_ICONS.value, label: t('mini_games.value_short'), onPress: () => navigation.navigate('GameHub', { open: 'value' }) },
     { key: 'games', image: GAME_ICONS.controller, label: t('home_tab.tile_games'), onPress: () => navigation.navigate('GameHub') },
@@ -706,6 +709,11 @@ const HomeTabScreen = ({ selectedTheme }) => {
                   <Image resizeMethod="resize" source={tile.image} style={styles.playTileIcon} resizeMode="contain" />
                   <Text style={styles.miniGamesTileText} numberOfLines={1}>{tile.label}</Text>
                   {tile.dot && <View style={styles.playTileDot} />}
+                  {tile.isNew && (
+                    <View style={styles.playTileNew}>
+                      <Text style={styles.newTileBadgeText}>{t('home_tab.new')}</Text>
+                    </View>
+                  )}
                 </TouchableOpacity>
               ))}
             </View>
@@ -1111,6 +1119,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.16)',
   },
   playTileIcon: { width: 36, height: 36 },
+  playTileNew: {
+    position: 'absolute', top: 2, right: 2, backgroundColor: '#EF4444', borderRadius: 8,
+    paddingHorizontal: 4, paddingVertical: 1, borderWidth: 1, borderColor: '#fff',
+  },
   playTileDot: {
     position: 'absolute', top: 5, right: 8, width: 10, height: 10, borderRadius: 5,
     backgroundColor: '#EF4444', borderWidth: 1.5, borderColor: '#fff',

@@ -59,6 +59,7 @@ const GameHub = ({ navigation, route }) => {
     // Pet Runway and Value Guess work signed out; the rest ask for sign-in.
     if (id !== 'runway' && id !== 'value' && needsSignIn) { setSignin(true); return; }
     if (id === 'runway') navigation.navigate('PetRunway');
+    else if (id === 'eggdash') navigation.navigate('EggDash');
     else if (id === 'arrow') navigation.navigate('ArrowGameScreen');
     else setOpenGame(id);
   }, [navigation, needsSignIn]);

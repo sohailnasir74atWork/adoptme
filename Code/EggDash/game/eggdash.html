@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Egg Dash</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#BFF0C4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#24324A}
+button{font:inherit;border:0;cursor:pointer}
+#app{position:fixed;inset:0;overflow:hidden}
+.screen{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px 22px;display:none;background:linear-gradient(180deg,#CFF5FF 0%,#E8FFE6 46%,#C9F2C2 100%)}
+.screen.on{display:block}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.icon-btn{width:38px;height:38px;border-radius:50%;background:#fff;box-shadow:0 2px 0 #0000001a;font-size:18px;font-weight:900;color:#24324A;display:flex;align-items:center;justify-content:center}
+.logo{flex:1;text-align:center;font-size:24px;font-weight:900;letter-spacing:.3px;color:#FF5C8A;text-shadow:0 2px 0 #fff,0 3px 0 #ffb3c8}
+.logo span{color:#F59E0B}
+.card{background:#fff;border-radius:18px;padding:12px 14px;margin-bottom:10px;box-shadow:0 3px 0 #00000012}
+.row{display:flex;align-items:center;gap:10px}
+.muted{color:#6B7A90;font-size:12.5px}
+.small{font-size:12px}
+.h{font-weight:900;font-size:15px}
+.guard-emoji{width:56px;height:56px;border-radius:16px;background:#EEF4FF;display:flex;align-items:center;justify-content:center;font-size:34px;flex:none}
+.big-btn{display:block;width:100%;padding:14px;border-radius:16px;font-size:18px;font-weight:900;color:#fff;background:linear-gradient(180deg,#FF7AA2,#FF4F86);box-shadow:0 4px 0 #D63A6B;margin:4px 0 10px}
+.big-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #D63A6B}
+.big-btn[disabled]{background:#C9D2DE;box-shadow:0 4px 0 #A7B2C2;color:#fff}
+.btn{padding:10px 12px;border-radius:12px;font-weight:800;font-size:14px;background:#FFE7A3;color:#7A4B00;box-shadow:0 3px 0 #E0B95A}
+.btn.ad{background:#E3DBFF;color:#4A2FB8;box-shadow:0 3px 0 #B8A8F5}
+.btn.green{background:#BDF2C6;color:#126A2A;box-shadow:0 3px 0 #86D695}
+.btn[disabled]{opacity:.5}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns .btn{flex:1;min-width:130px}
+.pen{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0}
+.slot{aspect-ratio:1;border-radius:12px;background:#F3F7EE;border:2px dashed #CFE3C4;display:flex;align-items:center;justify-content:center;font-size:24px;position:relative}
+.slot.r-common{border:2px solid #E2E8F0;background:#FBFBF7}
+.slot.r-uncommon{border:2px solid #7AD38B;background:#EFFFF1}
+.slot.r-rare{border:2px solid #63B3FF;background:#ECF6FF}
+.slot.r-legendary{border:2px solid #F7B500;background:#FFF7D6;box-shadow:0 0 10px #FFD54F}
+.bar{height:10px;border-radius:999px;background:#EEF1F5;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#FFC94A,#FF8A3D)}
+.bar.blue i{background:linear-gradient(90deg,#8BD3FF,#7C6CFF)}
+.stars{font-size:22px;font-weight:900;color:#E08A00}
+.dex{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.dex b{width:30px;height:30px;border-radius:9px;background:#F1F4F8;display:flex;align-items:center;justify-content:center;font-size:18px}
+.dex b.no{filter:grayscale(1) brightness(0.2);opacity:.25}
+.note{font-size:12px;color:#B42318;margin-top:6px;min-height:0}
+.tag{display:inline-block;font-size:10.5px;font-weight:900;padding:2px 7px;border-radius:999px;background:#FFE1EA;color:#D6336C}
+#run{position:absolute;inset:0;display:none;background:#9BE08F}
+#run.on{display:block}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;left:0;right:0;top:8px;display:flex;justify-content:space-between;align-items:center;padding:0 10px;pointer-events:none}
+.pill{background:#ffffffe6;border-radius:999px;padding:6px 12px;font-weight:900;font-size:15px;box-shadow:0 2px 0 #0000001a}
+.pill.time{font-size:18px;min-width:64px;text-align:center}
+.pill.warn{background:#FF5C5C;color:#fff}
+#pauseBtn{pointer-events:auto;width:36px;height:36px;padding:0;border-radius:50%}
+.banner{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);font-size:34px;font-weight:900;color:#fff;text-shadow:0 3px 0 #D63A6B,0 0 12px #0004;pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .25s}
+.banner.on{opacity:1}
+.overlay{position:absolute;inset:0;background:#24324Acc;display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+.overlay.on{display:flex}
+.sheet{background:#fff;border-radius:22px;padding:18px;max-width:360px;width:100%;text-align:center}
+.sheet .em{font-size:52px}
+.sheet h2{margin:6px 0 4px;font-size:20px}
+.sheet p{margin:0 0 12px;color:#55657E;font-size:14px;line-height:1.4}
+.dots{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#D8DEE8}
+.dots i.on{background:#FF4F86}
+.hatch{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin:10px 0}
+.pet{border-radius:14px;padding:6px 2px;text-align:center;background:#F7F9FC;border:2px solid #E2E8F0;position:relative;animation:pop .45s both}
+.pet .e{font-size:30px;line-height:36px}
+.pet .n{font-size:10.5px;font-weight:800;color:#55657E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pet.r-uncommon{border-color:#7AD38B;background:#EFFFF1}
+.pet.r-rare{border-color:#63B3FF;background:#ECF6FF}
+.pet.r-legendary{border-color:#F7B500;background:#FFF7D6}
+.pet .new{position:absolute;top:-7px;right:-4px;font-size:9px;font-weight:900;background:#FF4F86;color:#fff;border-radius:999px;padding:1px 5px}
+.pet.off{opacity:.55}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+.res-big{font-size:46px;font-weight:900;color:#FF4F86;text-align:center;line-height:1}
+.center{text-align:center}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #FFC0D3;border-top-color:#FF4F86;border-radius:50%;animation:sp 0.8s linear infinite;vertical-align:middle}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:#24324A;color:#fff;padding:10px 14px;border-radius:12px;font-size:13.5px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+.bigegg{width:54px;height:66px;flex:none}
+[dir=rtl] .top .icon-btn:first-child{transform:scaleX(-1)}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- MENU -->
+  <section id="menu" class="screen">
+    <div class="top">
+      <button class="icon-btn" id="backBtn" aria-label="back">‹</button>
+      <div class="logo"><span data-t="logo1"></span> <b data-t="logo2"></b></div>
+      <button class="icon-btn" id="howBtn" aria-label="help">?</button>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="guard-emoji" id="gEmoji"></div>
+        <div style="flex:1">
+          <div class="muted" data-t="todays_guardian"></div>
+          <div class="h" id="gName"></div>
+          <div class="muted small" id="gTip"></div>
+        </div>
+      </div>
+    </div>
+
+    <button class="big-btn" id="playBtn"></button>
+    <div class="btns" id="moreRuns"></div>
+    <div class="note" id="playNote"></div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="h" data-t="your_pen"></div>
+        <div class="muted small" id="penRate"></div>
+      </div>
+      <div class="pen" id="pen"></div>
+      <div class="row">
+        <div class="stars" id="penStars">0</div>
+        <div style="flex:1">
+          <div class="muted small" id="penNext"></div>
+          <div class="bar"><i id="penBar" style="width:0%"></i></div>
+        </div>
+      </div>
+      <div class="btns" style="margin-top:10px">
+        <button class="btn green" id="collectBtn"></button>
+        <button class="btn ad" id="doubleBtn"></button>
+      </div>
+      <div class="note" id="penNote"></div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <canvas class="bigegg" id="bigEggCv" width="108" height="132"></canvas>
+        <div style="flex:1">
+          <div class="h" data-t="big_egg"></div>
+          <div class="muted small" id="bigEggLine"></div>
+          <div class="bar blue" style="margin:6px 0"><i id="bigEggBar" style="width:0%"></i></div>
+          <div class="muted small" id="bigEggMine"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div class="h" data-t="pets_found"></div>
+        <div class="muted small" id="dexCount"></div>
+      </div>
+      <div class="dex" id="dex"></div>
+    </div>
+    <div class="muted small center" data-t="disclaimer"></div>
+  </section>
+
+  <!-- RUN -->
+  <section id="run">
+    <canvas id="cv"></canvas>
+    <div class="hud">
+      <div class="pill" id="hudHome">🥚 0</div>
+      <div class="pill time" id="hudTime">45</div>
+      <div class="row" style="gap:6px">
+        <div class="pill" id="hudBasket">🧺 0/3</div>
+        <button class="pill" id="pauseBtn" aria-label="pause">II</button>
+      </div>
+    </div>
+    <div class="banner" id="banner"></div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="screen">
+    <div class="top">
+      <div style="width:38px"></div>
+      <div class="logo" id="resTitle"></div>
+      <div style="width:38px"></div>
+    </div>
+    <div class="card center">
+      <div class="res-big" id="resEggs">0</div>
+      <div class="h" data-t="eggs_home"></div>
+      <div class="muted small" id="resSub"></div>
+      <div id="resBody"></div>
+      <div class="btns" id="resExtra" style="margin-top:6px"></div>
+      <div class="note" id="resNote"></div>
+    </div>
+    <button class="big-btn" id="againBtn"></button>
+    <div class="btns">
+      <button class="btn" id="menuBtn"></button>
+    </div>
+  </section>
+
+  <!-- HOW TO -->
+  <div class="overlay" id="how">
+    <div class="sheet">
+      <div class="dots" id="howDots"></div>
+      <div class="em" id="howEm"></div>
+      <h2 id="howT"></h2>
+      <p id="howB"></p>
+      <button class="big-btn" id="howNext"></button>
+      <button class="btn" id="howSkip" style="width:100%"></button>
+    </div>
+  </div>
+
+  <!-- PAUSE -->
+  <div class="overlay" id="pause">
+    <div class="sheet">
+      <div class="em">⏸️</div>
+      <h2 data-t="paused"></h2>
+      <p data-t="quit_note"></p>
+      <button class="big-btn" id="resumeBtn" data-t="resume"></button>
+      <button class="btn" id="quitBtn" style="width:100%" data-t="quit"></button>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+<script>
+'use strict';
+// ───────────── English text (the app sends the player's language as strings) ─────────────
+const EN = {
+  logo1: 'Egg', logo2: 'Dash',
+  todays_guardian: "Today's guardian",
+  g_cloud: 'Grumpy Cloud', g_bee: 'Buzzy Bee', g_owl: 'Sleepy Owl', g_crab: 'Snappy Crab', g_wolf: 'Sneaky Wolf',
+  tip_cloud: 'Slow but big. Run around it.', tip_bee: 'Fast and wiggly. Keep moving!', tip_owl: 'Naps, then swoops. Grab eggs while it sleeps.',
+  tip_crab: 'Scuttles sideways fast. Run up and down.', tip_wolf: 'Guesses where you go. Change direction!',
+  play_n: 'Play · {n} runs left', play_one: 'Play · 1 run left', no_runs: 'No runs left today',
+  plus_run_ad: '▶ +1 run', plus_run_pro: '+1 run (Pro)', back_tomorrow: 'New runs in {time}',
+  sign_in_play: 'Sign in to play', getting_ready: 'Getting the meadow ready…',
+  your_pen: 'Your pen', pen_empty: 'Bring eggs home: they hatch into pets that earn ⭐ here, even while you are away.',
+  per_day: '+{n} ⭐ a day', next_star: 'Next ⭐ in {time}', pen_full: 'Pen is full of stars, collect them!',
+  collect: 'Collect {n} ⭐', collect_none: 'Collect', double: '▶ Collect 2×', double_pro: 'Collect 2× (Pro)', double_used: '2× used today',
+  collected: '+{n} ⭐ added to your stars!',
+  big_egg: 'The Big Egg', big_egg_line: 'Everyone today: {pct}% hatched', big_egg_hatched: 'It hatched! Every helper gets {n} ⭐',
+  big_egg_mine: 'You added {n} eggs. Helpers get {s} ⭐ when it hatches.', big_egg_none: 'Every egg you bring home helps. Helpers get {s} ⭐.',
+  big_egg_paid: 'Big Egg reward: +{n} ⭐!',
+  pets_found: 'Pets found', disclaimer: 'Fan-made mini game. Not affiliated with Roblox.',
+  hud_basket_full: 'Basket full! Go home', hurry: 'Hurry home!', go: 'Go!', times_up: "Time's up!", caught: 'Caught! Eggs dropped',
+  home_safe: 'Run complete!', eggs_home: 'eggs home',
+  res_sub: 'Caught {c}× · {d} eggs dropped', res_sub_clean: 'Never caught. Great run!',
+  hatching: 'Hatching…', hatched: 'They hatched!', in_pen: 'In your pen', pen_full_off: 'Pen full', new_pet: 'NEW',
+  rescue_ad: '▶ Rescue {n} dropped eggs', rescue_pro: 'Rescue {n} eggs (Pro)', rescued: 'Rescued {n} eggs!',
+  xp: '+{n} XP',
+  not_saved: 'This run could not be saved.', too_fast: 'That run ended too soon to count.', signin_needed: 'Sign in to keep your eggs.',
+  no_eggs: 'No eggs this time. Grab an egg and run back to the nest!',
+  again_n: 'Run again · {n} left', again_none: 'No runs left', to_menu: 'Back to the meadow',
+  ad_failed: 'No video right now. Try again in a minute.', ad_closed: 'Watch the whole video to get it.', try_again: 'Something went wrong. Try again.',
+  capped: 'No runs left today.', nothing: 'Nothing to collect yet.',
+  paused: 'Paused', quit_note: 'Eggs only count when the timer ends.', resume: 'Resume', quit: 'Leave the run',
+  how_1_t: 'Grab the eggs', how_1_b: 'Hold your finger on the meadow: your dasher runs to it. Touch eggs to put them in your basket (3 at a time).',
+  how_2_t: 'Run home', how_2_b: 'Bring the basket to the nest at the bottom before the 45 seconds are up. The nest is safe.',
+  how_3_t: 'Dodge the guardian', how_3_b: 'If it catches you, you drop your eggs. A new guardian every day!',
+  how_4_t: 'Hatch and earn', how_4_b: 'Eggs hatch into pets for your pen. Pets earn ⭐ even while you are away. Gold eggs are the rarest!',
+  how_next: 'Next', how_go: "Let's go!", how_skip: 'Skip',
+  r_common: 'Common', r_uncommon: 'Uncommon', r_rare: 'Rare', r_legendary: 'Legendary',
+  p_chick: 'Chick', p_bunny: 'Bunny', p_puppy: 'Puppy', p_kitten: 'Kitten', p_fox: 'Fox', p_panda: 'Panda', p_penguin: 'Penguin',
+  p_hedgehog: 'Hedgehog', p_koala: 'Koala', p_flamingo: 'Flamingo', p_unicorn: 'Unicorn', p_dragon: 'Dragon',
+  unit_h: '{n}h', unit_m: '{n}m', unit_s: '{n}s',
+};
+
+// ───────────── Rules shared with functions/_eggDashLogic.js (the jest test compares) ─────────────
+const RULES = { RUN_SECS: 45, MAX_SPAWNS: 40, MAX_BANKED: 24, MAX_DROPPED: 6, CARRY: 3, PEN_SLOTS: 6 };
+const PETS = [
+  { id: 'chick', r: 'common', e: '🐥' },
+  { id: 'bunny', r: 'common', e: '🐰' },
+  { id: 'puppy', r: 'common', e: '🐶' },
+  { id: 'kitten', r: 'common', e: '🐱' },
+  { id: 'fox', r: 'uncommon', e: '🦊' },
+  { id: 'panda', r: 'uncommon', e: '🐼' },
+  { id: 'penguin', r: 'uncommon', e: '🐧' },
+  { id: 'hedgehog', r: 'rare', e: '🦔' },
+  { id: 'koala', r: 'rare', e: '🐨' },
+  { id: 'flamingo', r: 'rare', e: '🦩' },
+  { id: 'unicorn', r: 'legendary', e: '🦄' },
+  { id: 'dragon', r: 'legendary', e: '🐲' },
+];
+const GUARDIANS = ['cloud', 'bee', 'owl', 'crab', 'wolf'];
+const GUARD_EMOJI = { cloud: '☁️', bee: '🐝', owl: '🦉', crab: '🦀', wolf: '🐺' };
+function eggHash(seed, i) {
+  let h = ((seed >>> 0) ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function eggRarity(seed, i) {
+  const r = eggHash(seed, i) % 100;
+  if (r < 2) return 'legendary';
+  if (r < 12) return 'rare';
+  if (r < 40) return 'uncommon';
+  return 'common';
+}
+
+// ───────────── Setup ─────────────
+const INIT = window.__EGG_INIT || {};
+const S = Object.assign({}, EN, INIT.strings || {});
+const RN = window.ReactNativeWebView;
+const $ = (id) => document.getElementById(id);
+const tr = (k, vars) => String(S[k] != null ? S[k] : (EN[k] != null ? EN[k] : k)).replace(/\{(\w+)\}/g, (m, n) => (vars && vars[n] != null ? vars[n] : m));
+const post = (msg) => { try { if (RN) RN.postMessage(JSON.stringify(msg)); else mock(msg); } catch (e) { /* ignore */ } };
+const haptic = (kind) => post({ type: 'haptic', kind });
+if (INIT.rtl) document.documentElement.dir = 'rtl';
+if (INIT.lang) document.documentElement.lang = INIT.lang;
+document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = tr(el.dataset.t); });
+
+const app = {
+  signedIn: !!INIT.signedIn,
+  isPro: !!INIT.isPro,
+  howSeen: !!INIT.howSeen,
+  state: INIT.state && INIT.state.day ? INIT.state : null,
+  stateAt: Date.now(),
+  screen: 'menu',
+  waitingTicket: false,
+  lastRun: null,
+};
+const petById = (id) => PETS.find((p) => p.id === id) || null;
+
+function fmtDur(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60);
+  if (h) return tr('unit_h', { n: h }) + ' ' + tr('unit_m', { n: m });
+  if (m) return tr('unit_m', { n: m });
+  return tr('unit_s', { n: s });
+}
+let toastTimer = null;
+function toast(text) {
+  const el = $('toast'); el.textContent = text; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2600);
+}
+function show(name) {
+  app.screen = name;
+  $('menu').classList.toggle('on', name === 'menu');
+  $('run').classList.toggle('on', name === 'run');
+  $('results').classList.toggle('on', name === 'results');
+  post({ type: 'screen', name });
+}
+
+// ───────────── Menu ─────────────
+function serverNow() { return app.state ? app.state.serverNow + (Date.now() - app.stateAt) : Date.now(); }
+function penPending() {
+  const st = app.state; if (!st) return 0;
+  const p = st.pen;
+  const earned = p.bank + (p.rate * (Date.now() - app.stateAt)) / 3600e3;
+  return p.bank >= p.cap ? p.bank : Math.min(p.cap, earned);
+}
+function renderMenu() {
+  const st = app.state;
+  const g = (st && st.guardian) || GUARDIANS[Math.floor(Date.now() / 864e5) % GUARDIANS.length];
+  $('gEmoji').textContent = GUARD_EMOJI[g];
+  $('gName').textContent = tr('g_' + g);
+  $('gTip').textContent = tr('tip_' + g);
+  const play = $('playBtn'); const more = $('moreRuns');
+  more.innerHTML = '';
+  if (!app.signedIn) { play.disabled = false; play.textContent = tr('sign_in_play'); }
+  else if (app.waitingTicket) { play.disabled = true; play.innerHTML = '<span class="spin"></span> ' + tr('getting_ready'); }
+  else if (!st) { play.disabled = true; play.innerHTML = '<span class="spin"></span>'; }
+  else if (st.runsLeft > 0) { play.disabled = false; play.textContent = st.runsLeft === 1 ? tr('play_one') : tr('play_n', { n: st.runsLeft }); }
+  else {
+    play.disabled = true; play.textContent = tr('no_runs');
+    const extra = app.isPro ? st.proRunsLeft : st.adRunsLeft;
+    if (extra > 0) more.appendChild(btn(app.isPro ? tr('plus_run_pro') : tr('plus_run_ad'), 'btn ad', () => askRewarded('run')));
+    else {
+      const next = Date.parse(st.day + 'T00:00:00Z') + 864e5;
+      const d = document.createElement('div'); d.className = 'muted center'; d.style.width = '100%';
+      d.textContent = tr('back_tomorrow', { time: fmtDur(next - serverNow()) }); more.appendChild(d);
+    }
+  }
+  renderPen(); renderBigEgg(); renderDex();
+}
+function btn(text, cls, fn) { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.onclick = fn; return b; }
+function renderPen() {
+  const st = app.state; const pen = $('pen'); pen.innerHTML = '';
+  const pets = st ? st.pen.pets : [];
+  for (let k = 0; k < RULES.PEN_SLOTS; k++) {
+    const s = document.createElement('div'); const p = pets[k] && petById(pets[k].p);
+    s.className = 'slot' + (p ? ' r-' + p.r : ''); s.textContent = p ? p.e : '＋';
+    if (!p) { s.style.color = '#B9CDB0'; s.style.fontSize = '18px'; }
+    pen.appendChild(s);
+  }
+  const pending = penPending();
+  const whole = Math.floor(pending / 1000);
+  $('penStars').textContent = '⭐ ' + (pending / 1000).toFixed(1);
+  const rate = st ? st.pen.rate : 0;
+  $('penRate').textContent = rate ? tr('per_day', { n: (rate * 24 / 1000).toFixed(1) }) : '';
+  const frac = (pending % 1000) / 1000;
+  $('penBar').style.width = (rate ? (st.pen.bank >= st.pen.cap || pending >= st.pen.cap ? 100 : frac * 100) : 0) + '%';
+  $('penNext').textContent = !rate ? tr('pen_empty') : pending >= st.pen.cap ? tr('pen_full') : tr('next_star', { time: fmtDur(((1 - frac) * 1000 / rate) * 3600e3) });
+  const c = $('collectBtn'); c.textContent = whole >= 1 ? tr('collect', { n: whole }) : tr('collect_none'); c.disabled = whole < 1 || !app.signedIn;
+  const d = $('doubleBtn');
+  if (!st || st.doublesLeft <= 0) { d.textContent = tr('double_used'); d.disabled = true; }
+  else { d.textContent = app.isPro ? tr('double_pro') : tr('double'); d.disabled = whole < 1; }
+}
+function renderBigEgg() {
+  const b = app.state ? app.state.bigEgg : { pct: 0, hatched: false, mine: 0, stars: 3 };
+  $('bigEggBar').style.width = b.pct + '%';
+  $('bigEggLine').textContent = b.hatched ? tr('big_egg_hatched', { n: b.stars }) : tr('big_egg_line', { pct: b.pct });
+  $('bigEggMine').textContent = b.mine ? tr('big_egg_mine', { n: b.mine, s: b.stars }) : tr('big_egg_none', { s: b.stars });
+  drawBigEgg($('bigEggCv'), b.pct, b.hatched);
+}
+function renderDex() {
+  const have = new Set(app.state ? app.state.dex : []);
+  const el = $('dex'); el.innerHTML = '';
+  PETS.forEach((p) => { const b = document.createElement('b'); b.textContent = p.e; if (!have.has(p.id)) b.className = 'no'; el.appendChild(b); });
+  $('dexCount').textContent = have.size + '/' + PETS.length;
+}
+function drawBigEgg(cv, pct, hatched) {
+  const x = cv.getContext('2d'); const w = cv.width; const h = cv.height;
+  x.clearRect(0, 0, w, h);
+  x.save(); x.translate(w / 2, h / 2 + 6);
+  const eggPath = () => { x.beginPath(); x.ellipse(0, 0, 44, 56, 0, 0, Math.PI * 2); };
+  eggPath(); x.fillStyle = '#FFF6E0'; x.fill();
+  x.save(); eggPath(); x.clip();
+  const fillH = 112 * Math.min(1, pct / 100);
+  const gr = x.createLinearGradient(0, 56, 0, -56); gr.addColorStop(0, '#FFB84D'); gr.addColorStop(1, '#FF6FA0');
+  x.fillStyle = gr; x.fillRect(-50, 56 - fillH, 100, fillH);
+  x.fillStyle = '#ffffff88'; [[-18, -24, 8], [14, -6, 6], [-8, 22, 7], [20, 28, 5]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fill(); });
+  x.restore();
+  eggPath(); x.lineWidth = 4; x.strokeStyle = '#E8B34A'; x.stroke();
+  if (pct >= 50 || hatched) {
+    x.beginPath(); x.moveTo(-30, -10); x.lineTo(-16, -2); x.lineTo(-6, -14); x.lineTo(6, -2); x.lineTo(18, -16); x.lineTo(30, -6);
+    x.lineWidth = 3; x.strokeStyle = '#8A5A00'; x.stroke();
+  }
+  if (hatched) { x.font = '40px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🐣', 0, 14); }
+  x.restore();
+}
+setInterval(() => { if (app.screen === 'menu') { renderPen(); if (app.state && app.state.runsLeft <= 0) renderMenu(); } }, 1000);
+
+$('playBtn').onclick = () => {
+  if (!app.signedIn) { post({ type: 'signin' }); return; }
+  if (!app.state || app.state.runsLeft <= 0 || app.waitingTicket) return;
+  if (!app.howSeen) { openHow(true); return; }
+  requestRun();
+};
+$('backBtn').onclick = () => post({ type: 'exit' });
+$('howBtn').onclick = () => openHow(false);
+$('collectBtn').onclick = () => { $('collectBtn').disabled = true; post({ type: 'collect', double: false }); };
+$('doubleBtn').onclick = () => { $('doubleBtn').disabled = true; askRewarded('double'); };
+function requestRun() {
+  app.waitingTicket = true; renderMenu(); $('playNote').textContent = '';
+  post({ type: 'start' });
+}
+function askRewarded(purpose) {
+  post({ type: 'rewarded_request', purpose, ticket: app.lastRun ? app.lastRun.ticket : null });
+}
+
+// ───────────── How to play ─────────────
+const HOW = [['🥚', 'how_1'], ['🏡', 'how_2'], ['🛡️', 'how_3'], ['🐣', 'how_4']];
+let howStep = 0; let howThenPlay = false;
+function openHow(thenPlay) { howStep = 0; howThenPlay = thenPlay; renderHow(); $('how').classList.add('on'); }
+function renderHow() {
+  const [em, k] = HOW[howStep];
+  $('howEm').textContent = em; $('howT').textContent = tr(k + '_t'); $('howB').textContent = tr(k + '_b');
+  $('howNext').textContent = howStep === HOW.length - 1 ? tr('how_go') : tr('how_next');
+  $('howSkip').textContent = tr('how_skip');
+  $('howDots').innerHTML = HOW.map((_, i) => `<i class="${i === howStep ? 'on' : ''}"></i>`).join('');
+}
+function closeHow() {
+  $('how').classList.remove('on');
+  if (!app.howSeen) { app.howSeen = true; post({ type: 'save', howSeen: true }); }
+  if (howThenPlay) requestRun();
+}
+$('howNext').onclick = () => { if (howStep < HOW.length - 1) { howStep++; renderHow(); } else closeHow(); };
+$('howSkip').onclick = closeHow;
+
+// ───────────── The run ─────────────
+const cv = $('cv'); const ctx = cv.getContext('2d');
+const G = {};
+let raf = 0; let lastT = 0; let paused = false;
+const spriteCache = new Map();
+function sprite(emoji, size) {
+  const key = emoji + size;
+  if (spriteCache.has(key)) return spriteCache.get(key);
+  const c = document.createElement('canvas'); const px = Math.ceil(size * 1.3 * (G.dpr || 1));
+  c.width = px; c.height = px;
+  const x = c.getContext('2d'); x.font = `${Math.round(size * (G.dpr || 1))}px "Apple Color Emoji","Noto Color Emoji","Segoe UI Emoji",sans-serif`;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(emoji, px / 2, px / 2 + px * 0.04);
+  spriteCache.set(key, c); return c;
+}
+function drawSprite(emoji, size, px, py, rot) {
+  const s = sprite(emoji, size); const d = size * 1.3;
+  if (rot) { ctx.save(); ctx.translate(px, py); ctx.rotate(rot); ctx.drawImage(s, -d / 2, -d / 2, d, d); ctx.restore(); }
+  else ctx.drawImage(s, px - d / 2, py - d / 2, d, d);
+}
+function resize() {
+  const r = cv.getBoundingClientRect();
+  G.dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  G.W = Math.max(280, r.width || window.innerWidth); G.H = Math.max(400, r.height || window.innerHeight);
+  cv.width = Math.round(G.W * G.dpr); cv.height = Math.round(G.H * G.dpr);
+  ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+  G.nest = { x: G.W / 2, y: G.H - 64, r: 46 };
+  G.top = 64; G.speed = Math.min(G.W, G.H * 0.75) * 0.58;
+  G.bg = null;
+  spriteCache.clear();
+}
+window.addEventListener('resize', () => { if (app.screen === 'run') { const fx = G.p ? G.p.x / G.W : 0.5; const fy = G.p ? G.p.y / G.H : 0.8; resize(); if (G.p) { G.p.x = fx * G.W; G.p.y = fy * G.H; } } });
+
+function makeBg() {
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const x = c.getContext('2d'); x.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+  const gr = x.createLinearGradient(0, 0, 0, G.H); gr.addColorStop(0, '#A8E6A1'); gr.addColorStop(1, '#7FD074');
+  x.fillStyle = gr; x.fillRect(0, 0, G.W, G.H);
+  for (let i = 0; i < 70; i++) {
+    const h = eggHash(G.seed ^ 0x2468ace, i); const px = (h % 1000) / 1000 * G.W; const py = ((h >>> 10) % 1000) / 1000 * G.H;
+    if ((h >>> 20) % 4 === 0) { x.fillStyle = ['#FFF6A8', '#FFC0DA', '#FFFFFF', '#C7B8FF'][(h >>> 22) % 4]; for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(px + Math.cos(k * 1.256) * 3.4, py + Math.sin(k * 1.256) * 3.4, 2.6, 0, 7); x.fill(); } x.fillStyle = '#F5B700'; x.beginPath(); x.arc(px, py, 2, 0, 7); x.fill(); }
+    else { x.strokeStyle = '#5FB653'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(px, py); x.lineTo(px - 2, py - 7); x.moveTo(px + 2, py); x.lineTo(px + 3, py - 6); x.stroke(); }
+  }
+  // the nest (safe)
+  const n = G.nest;
+  x.fillStyle = '#ffffff55'; x.beginPath(); x.arc(n.x, n.y, n.r + 10, 0, 7); x.fill();
+  x.fillStyle = '#C98A4B'; x.beginPath(); x.ellipse(n.x, n.y + 6, n.r, n.r * 0.62, 0, 0, 7); x.fill();
+  x.strokeStyle = '#8F5A2A'; x.lineWidth = 2;
+  for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; x.beginPath(); x.moveTo(n.x + Math.cos(a) * n.r * 0.55, n.y + 6 + Math.sin(a) * n.r * 0.35); x.lineTo(n.x + Math.cos(a + 0.5) * n.r * 0.98, n.y + 6 + Math.sin(a + 0.5) * n.r * 0.6); x.stroke(); }
+  x.fillStyle = '#7A4A1E'; x.beginPath(); x.ellipse(n.x, n.y + 4, n.r * 0.58, n.r * 0.32, 0, 0, 7); x.fill();
+  return c;
+}
+
+const GUARD = {
+  cloud: { speed: 0.42, r: 30 },
+  bee: { speed: 0.74, r: 15 },
+  owl: { speed: 1.55, r: 20 },
+  crab: { speed: 0.92, r: 19 },
+  wolf: { speed: 0.6, r: 19 },
+};
+function newRun(ticket, seed, guardian) {
+  resize();
+  Object.assign(G, {
+    ticket, seed: Number(seed) >>> 0, guardian: GUARDIANS.includes(guardian) ? guardian : 'cloud',
+    t: 0, left: RULES.RUN_SECS, eggs: [], spawnI: 0, nextSpawn: 0.2, banked: [], dropped: [], lost: 0, caught: 0,
+    target: null, fx: [], over: false, countdown: 3.2, hurry: false, fullHint: 0,
+  });
+  G.p = { x: G.nest.x, y: G.nest.y - 4, vx: 0, vy: 0, carry: [], stun: 0, inv: 0, face: 1, bob: 0 };
+  const gd = GUARD[G.guardian];
+  G.g = { x: G.W / 2, y: G.top + 30, r: gd.r, vx: 0, vy: 0, mode: 'sleep', modeT: 2.2, phase: 0, dash: null };
+  G.bg = makeBg();
+  for (let k = 0; k < 3; k++) spawnEgg();
+  updateHud(); show('run');
+  banner(tr('go'), 0);
+  cancelAnimationFrame(raf); lastT = performance.now(); paused = false; raf = requestAnimationFrame(loop);
+}
+function spawnEgg() {
+  if (G.spawnI >= RULES.MAX_SPAWNS || G.banked.length + G.p.carry.length >= RULES.MAX_BANKED) return;
+  const i = G.spawnI++; const h = eggHash(G.seed ^ 0x51ed27, i);
+  const m = 26; let x = m + (h % 10007) / 10007 * (G.W - 2 * m);
+  let y = G.top + 20 + ((h >>> 13) % 10007) / 10007 * (G.nest.y - 110 - G.top);
+  const r = eggRarity(G.seed, i);
+  G.eggs.push({ i, r, x, y, born: G.t, ttl: r === 'legendary' ? 5.5 : r === 'rare' ? 8 : 14, wob: (h >>> 7) % 100 / 16 });
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function step(dt) {
+  if (G.countdown > 0) { G.countdown -= dt; if (G.countdown <= 2.6) $('banner').classList.remove('on'); }
+  G.t += dt; G.left = Math.max(0, RULES.RUN_SECS - G.t);
+  const p = G.p; const g = G.g; const n = G.nest;
+  // spawns: one every ~1.4 s while fewer than 6 on the meadow
+  G.nextSpawn -= dt;
+  if (G.nextSpawn <= 0) { if (G.eggs.length < 6) spawnEgg(); G.nextSpawn = 1.4; }
+  G.eggs = G.eggs.filter((e) => G.t - e.born < e.ttl);
+  // player
+  p.stun = Math.max(0, p.stun - dt); p.inv = Math.max(0, p.inv - dt);
+  const sp = G.speed * (1 - 0.09 * p.carry.length);
+  let tvx = 0; let tvy = 0;
+  if (G.target && p.stun <= 0) {
+    const dx = G.target.x - p.x; const dy = G.target.y - p.y; const d = Math.hypot(dx, dy);
+    if (d > 4) { const k = Math.min(1, d / 30); tvx = dx / d * sp * k; tvy = dy / d * sp * k; }
+  }
+  if (G.keys) { const kx = (G.keys.ArrowRight ? 1 : 0) - (G.keys.ArrowLeft ? 1 : 0); const ky = (G.keys.ArrowDown ? 1 : 0) - (G.keys.ArrowUp ? 1 : 0); if ((kx || ky) && p.stun <= 0) { const d = Math.hypot(kx, ky); tvx = kx / d * sp; tvy = ky / d * sp; } }
+  const blend = Math.min(1, dt * 14); p.vx += (tvx - p.vx) * blend; p.vy += (tvy - p.vy) * blend;
+  p.x = Math.max(16, Math.min(G.W - 16, p.x + p.vx * dt)); p.y = Math.max(G.top, Math.min(G.H - 20, p.y + p.vy * dt));
+  if (Math.abs(p.vx) > 5) p.face = p.vx > 0 ? 1 : -1;
+  p.bob += Math.hypot(p.vx, p.vy) * dt * 0.06;
+  // pick up
+  for (const e of G.eggs) {
+    if (e.taken || dist(p, e) > 24 || p.stun > 0) continue;
+    if (p.carry.length >= RULES.CARRY) { if (G.t > G.fullHint) { G.fullHint = G.t + 2.5; banner(tr('hud_basket_full'), 1.2); } continue; }
+    e.taken = true; p.carry.push(e); haptic('light'); fx(e.x, e.y, '+1', e.r);
+  }
+  G.eggs = G.eggs.filter((e) => !e.taken);
+  // home
+  const inNest = dist(p, n) < n.r;
+  if (inNest && p.carry.length) {
+    for (const e of p.carry) G.banked.push(e.i);
+    fx(n.x, n.y - 40, '🥚×' + p.carry.length, 'home'); p.carry = []; haptic('success');
+  }
+  // guardian
+  moveGuardian(dt);
+  if (!inNest && p.inv <= 0 && dist(p, g) < g.r + 13) {
+    G.caught++; p.stun = 0.9; p.inv = 2.2; haptic('warning');
+    for (const e of p.carry) { if (G.dropped.length < RULES.MAX_DROPPED) G.dropped.push(e.i); else G.lost++; }
+    if (p.carry.length) banner(tr('caught'), 1.1);
+    p.carry = [];
+    const a = Math.atan2(p.y - g.y, p.x - g.x); p.vx = Math.cos(a) * 260; p.vy = Math.sin(a) * 260;
+    g.x -= Math.cos(a) * 30; g.y -= Math.sin(a) * 30;
+  }
+  if (!G.hurry && G.left <= 10) { G.hurry = true; banner(tr('hurry'), 1.5); haptic('medium'); }
+  G.fx = G.fx.filter((f) => (f.t += dt) < 0.9);
+  if (G.left <= 0) endRun();
+  updateHud();
+}
+function moveGuardian(dt) {
+  const g = G.g; const p = G.p; const n = G.nest; const gd = GUARD[G.guardian];
+  const rush = G.left < 15 ? 1.18 : 1;
+  const base = G.speed * gd.speed * rush;
+  g.phase += dt;
+  let tx = p.x; let ty = p.y;
+  if (G.countdown > 0) { tx = G.W / 2; ty = G.top + 30; }
+  const toward = (x, y, s) => { const dx = x - g.x; const dy = y - g.y; const d = Math.hypot(dx, dy) || 1; g.vx = dx / d * s; g.vy = dy / d * s; };
+  if (G.guardian === 'owl') {
+    g.modeT -= dt;
+    if (g.mode === 'sleep') { g.vx = 0; g.vy = 0; if (g.modeT <= 0 && G.countdown <= 0) { g.mode = 'dash'; g.modeT = 0.95; g.dash = { x: p.x, y: p.y }; } }
+    else { toward(g.dash.x, g.dash.y, base); if (g.modeT <= 0 || Math.hypot(g.dash.x - g.x, g.dash.y - g.y) < 8) { g.mode = 'sleep'; g.modeT = G.left < 15 ? 1.5 : 2.2; } }
+  } else if (G.guardian === 'crab') {
+    const dx = tx - g.x; g.vx = Math.sign(dx) * Math.min(Math.abs(dx) * 4, base);
+    const dy = ty - g.y; g.vy = Math.sign(dy) * Math.min(Math.abs(dy) * 2, base * 0.28);
+  } else if (G.guardian === 'wolf') {
+    toward(tx + p.vx * 0.55, ty + p.vy * 0.55, base);
+  } else if (G.guardian === 'bee') {
+    toward(tx, ty, base);
+    const w = Math.sin(g.phase * 7) * base * 0.9; g.vx += -g.vy / base * w; g.vy += g.vx / base * w * 0.2;
+  } else {
+    toward(tx, ty, base);
+  }
+  if (G.countdown > 0 && G.guardian !== 'owl') { g.vx *= 0.4; g.vy *= 0.4; }
+  g.x += g.vx * dt; g.y += g.vy * dt;
+  // the nest is safe: push the guardian out of it
+  const dn = dist(g, n); const keep = n.r + g.r + 8;
+  if (dn < keep) { const a = Math.atan2(g.y - n.y, g.x - n.x); g.x = n.x + Math.cos(a) * keep; g.y = n.y + Math.sin(a) * keep; }
+  g.x = Math.max(g.r, Math.min(G.W - g.r, g.x)); g.y = Math.max(G.top - 10, Math.min(G.H - g.r, g.y));
+}
+function updateHud() {
+  $('hudHome').textContent = '🥚 ' + G.banked.length;
+  $('hudBasket').textContent = '🧺 ' + G.p.carry.length + '/' + RULES.CARRY;
+  const tEl = $('hudTime'); tEl.textContent = Math.ceil(G.left);
+  tEl.classList.toggle('warn', G.left <= 10);
+}
+let bannerTimer = null;
+function banner(text, secs) {
+  const b = $('banner'); b.textContent = text; b.classList.add('on');
+  clearTimeout(bannerTimer); if (secs) bannerTimer = setTimeout(() => b.classList.remove('on'), secs * 1000);
+}
+function fx(x, y, text, kind) { G.fx.push({ x, y, text, kind, t: 0 }); }
+
+const EGG_COL = { common: ['#FFF8E7', '#E9D9B5'], uncommon: ['#B8F5B0', '#59C46A'], rare: ['#A9DCFF', '#3F8CFF'], legendary: ['#FFE476', '#F5A300'] };
+function drawEgg(x, y, r, s, t) {
+  const [c1, c2] = EGG_COL[r];
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 3 + s) * 0.12);
+  if (r === 'legendary' || r === 'rare') { ctx.fillStyle = r === 'legendary' ? '#FFD54F55' : '#7CC8FF44'; ctx.beginPath(); ctx.arc(0, 0, 18 + Math.sin(t * 6) * 3, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#00000022'; ctx.beginPath(); ctx.ellipse(0, 11, 9, 3.5, 0, 0, 7); ctx.fill();
+  const gr = ctx.createLinearGradient(-8, -12, 8, 12); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(0, 0, 9.5, 12.5, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#00000022'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#ffffffaa'; ctx.beginPath(); ctx.ellipse(-3, -5, 2.6, 4, -0.4, 0, 7); ctx.fill();
+  if (r === 'common') { ctx.fillStyle = '#D9C091'; [[3, 2], [-2, 6], [4, -5]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(a, b, 1.4, 0, 7); ctx.fill(); }); }
+  if (r === 'legendary') { ctx.fillStyle = '#fff'; const k = (t * 2 + s) % 2; if (k < 0.5) { ctx.beginPath(); ctx.arc(5, -8, 2, 0, 7); ctx.fill(); } }
+  ctx.restore();
+}
+function drawPlayer(p) {
+  const blink = p.inv > 0 && Math.floor(G.t * 12) % 2 === 0;
+  if (blink) return;
+  ctx.save(); ctx.translate(p.x, p.y);
+  ctx.fillStyle = '#00000026'; ctx.beginPath(); ctx.ellipse(0, 16, 14, 5, 0, 0, 7); ctx.fill();
+  const leg = Math.sin(p.bob) * 4;
+  ctx.fillStyle = '#E2557F'; ctx.beginPath(); ctx.ellipse(-6, 13 + leg * 0.3, 4, 3, 0, 0, 7); ctx.ellipse(6, 13 - leg * 0.3, 4, 3, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#FF8FB1'; ctx.beginPath(); ctx.arc(0, 0, 15, 0, 7); ctx.fill();
+  ctx.fillStyle = '#FF8FB1'; ctx.beginPath(); ctx.ellipse(-9, -12, 4.5, 7, -0.4, 0, 7); ctx.ellipse(9, -12, 4.5, 7, 0.4, 0, 7); ctx.fill();
+  ctx.fillStyle = '#FFD1DF'; ctx.beginPath(); ctx.ellipse(0, 5, 9, 7, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#24324A';
+  const ex = p.face * 2.5;
+  if (p.stun > 0) { ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('x  x', ex, -1); }
+  else { ctx.beginPath(); ctx.arc(-5 + ex, -3, 2.3, 0, 7); ctx.arc(5 + ex, -3, 2.3, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#FF5C8A'; ctx.beginPath(); ctx.arc(-9 + ex, 2, 2.4, 0, 7); ctx.arc(9 + ex, 2, 2.4, 0, 7); ctx.fill();
+  // basket
+  ctx.fillStyle = '#C98A4B'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(8 * p.face - 9, 2, 18, 11, 3) : ctx.rect(8 * p.face - 9, 2, 18, 11); ctx.fill();
+  p.carry.forEach((e, k) => { const [c1, c2] = EGG_COL[e.r]; ctx.fillStyle = c2; ctx.beginPath(); ctx.ellipse(8 * p.face - 5 + k * 5, 1, 3.2, 4.2, 0, 0, 7); ctx.fill(); ctx.fillStyle = c1; ctx.beginPath(); ctx.ellipse(8 * p.face - 6 + k * 5, 0, 1.6, 2.2, 0, 0, 7); ctx.fill(); });
+  ctx.strokeStyle = '#8F5A2A'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(8 * p.face, 2, 7, Math.PI, 0); ctx.stroke();
+  ctx.restore();
+}
+function drawGuardian(g) {
+  const sleeping = G.guardian === 'owl' && g.mode === 'sleep';
+  ctx.fillStyle = '#00000026'; ctx.beginPath(); ctx.ellipse(g.x, g.y + g.r * 0.9, g.r * 0.9, g.r * 0.3, 0, 0, 7); ctx.fill();
+  if (G.guardian === 'cloud') {
+    ctx.save(); ctx.translate(g.x, g.y + Math.sin(g.phase * 2) * 3);
+    ctx.fillStyle = '#EEF2F8';
+    [[-16, 4, 15], [0, -6, 19], [16, 4, 15], [0, 8, 16]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fill(); });
+    ctx.fillStyle = '#5B6B84'; ctx.beginPath(); ctx.arc(-7, 0, 3, 0, 7); ctx.arc(7, 0, 3, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#5B6B84'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-12, -8); ctx.lineTo(-3, -4); ctx.moveTo(12, -8); ctx.lineTo(3, -4); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 11, 5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    ctx.strokeStyle = '#7CC8FF'; ctx.lineWidth = 2;
+    for (let k = 0; k < 3; k++) { const yy = 24 + ((g.phase * 40 + k * 9) % 18); ctx.beginPath(); ctx.moveTo(-10 + k * 10, yy); ctx.lineTo(-12 + k * 10, yy + 5); ctx.stroke(); }
+    ctx.restore();
+  } else {
+    const size = g.r * 2.1;
+    const rot = G.guardian === 'bee' ? Math.sin(g.phase * 12) * 0.2 : G.guardian === 'crab' ? Math.sin(g.phase * 10) * 0.12 : 0;
+    drawSprite(GUARD_EMOJI[G.guardian], size, g.x, g.y, rot);
+    if (sleeping) { ctx.fillStyle = '#24324A'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('z', g.x + g.r * 0.7, g.y - g.r * 0.8 - (g.phase * 8 % 8)); ctx.fillText('Z', g.x + g.r, g.y - g.r * 1.2 - (g.phase * 6 % 6)); }
+    if (G.guardian === 'owl' && g.mode === 'sleep' && g.modeT < 0.5) { ctx.fillStyle = '#FF5C5C'; ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', g.x, g.y - g.r - 6); }
+  }
+}
+function draw() {
+  if (!G.bg) G.bg = makeBg();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(G.bg, 0, 0); ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
+  for (const e of G.eggs) {
+    const age = G.t - e.born; const fade = e.ttl - age < 1.5 ? (Math.floor(age * 8) % 2 ? 0.35 : 1) : 1;
+    ctx.globalAlpha = Math.min(1, age * 4) * fade; drawEgg(e.x, e.y, e.r, e.wob, G.t); ctx.globalAlpha = 1;
+  }
+  const items = [G.p, G.g].sort((a, b) => a.y - b.y);
+  for (const it of items) { if (it === G.p) drawPlayer(G.p); else drawGuardian(G.g); }
+  for (const f of G.fx) {
+    ctx.globalAlpha = 1 - f.t / 0.9; ctx.fillStyle = f.kind === 'home' ? '#fff' : f.kind === 'legendary' ? '#F5A300' : f.kind === 'rare' ? '#2F7BFF' : '#24324A';
+    ctx.font = `900 ${f.kind === 'home' ? 22 : 15}px system-ui,sans-serif`; ctx.textAlign = 'center';
+    if (f.kind === 'home') { ctx.strokeStyle = '#D63A6B'; ctx.lineWidth = 4; ctx.strokeText(f.text, f.x, f.y - f.t * 40); }
+    ctx.fillText(f.text, f.x, f.y - f.t * 40); ctx.globalAlpha = 1;
+  }
+}
+function loop(now) {
+  raf = requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (paused || G.over) return;
+  step(dt); if (!G.over) draw();
+}
+function pointer(e) {
+  if (app.screen !== 'run' || paused) return;
+  const r = cv.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e;
+  if (!t) return;
+  G.target = { x: t.clientX - r.left, y: t.clientY - r.top - 18 };
+  e.preventDefault();
+}
+cv.addEventListener('touchstart', pointer, { passive: false });
+cv.addEventListener('touchmove', pointer, { passive: false });
+cv.addEventListener('touchend', (e) => { if (!e.touches.length) G.target = null; });
+cv.addEventListener('mousedown', (e) => { G.mouse = true; pointer(e); });
+window.addEventListener('mousemove', (e) => { if (G.mouse) pointer(e); });
+window.addEventListener('mouseup', () => { G.mouse = false; G.target = null; });
+window.addEventListener('keydown', (e) => { G.keys = G.keys || {}; G.keys[e.key] = true; });
+window.addEventListener('keyup', (e) => { if (G.keys) G.keys[e.key] = false; });
+
+function endRun() {
+  if (G.over) return;
+  G.over = true; cancelAnimationFrame(raf);
+  for (const e of G.p.carry) { if (G.dropped.length < RULES.MAX_DROPPED) G.dropped.push(e.i); else G.lost++; }
+  G.p.carry = [];
+  haptic('success');
+  banner(tr('times_up'), 0);
+  app.lastRun = { ticket: G.ticket, banked: G.banked.slice(), dropped: G.dropped.slice(), caught: G.caught, secs: Math.round(G.t), result: null, rescued: false };
+  post({ type: 'run_end', ticket: G.ticket, banked: G.banked, dropped: G.dropped, caught: G.caught, secs: Math.round(G.t), guardian: G.guardian });
+  setTimeout(() => { $('banner').classList.remove('on'); showResults(); }, 900);
+}
+
+// ───────────── Results ─────────────
+const ERR = { too_fast: 'too_fast', sign_in: 'signin_needed', capped: 'capped', nothing: 'nothing', ad: 'ad_failed', ad_closed: 'ad_closed' };
+const errText = (r) => tr(r && ERR[r.error] ? ERR[r.error] : 'try_again');
+function showResults() {
+  const r = app.lastRun; if (!r) return;
+  $('resTitle').textContent = tr('home_safe');
+  $('resEggs').textContent = r.banked.length;
+  $('resSub').textContent = r.caught ? tr('res_sub', { c: r.caught, d: r.dropped.length }) : tr('res_sub_clean');
+  renderResults(); show('results');
+}
+function hatchHtml(list) {
+  return '<div class="hatch">' + list.map((h, k) => {
+    const p = petById(h.p) || { e: '🥚', r: 'common' };
+    return `<div class="pet r-${p.r}${h.kept ? '' : ' off'}" style="animation-delay:${k * 0.12}s"><div class="e">${p.e}</div><div class="n">${tr('p_' + h.p)}</div><div class="n" style="font-weight:600">${h.kept ? tr('r_' + p.r) : tr('pen_full_off')}</div>${h.isNew ? `<span class="new">${tr('new_pet')}</span>` : ''}</div>`;
+  }).join('') + '</div>';
+}
+function renderResults() {
+  const r = app.lastRun; const body = $('resBody'); const extra = $('resExtra'); const note = $('resNote');
+  extra.innerHTML = ''; note.textContent = '';
+  if (!r.result) body.innerHTML = r.banked.length ? `<p class="muted"><span class="spin"></span> ${tr('hatching')}</p>` : `<p class="muted">${tr('no_eggs')}</p>`;
+  else if (r.result.error) body.innerHTML = `<p class="muted">${tr(ERR[r.result.error] || 'not_saved')}</p>`;
+  else {
+    const res = r.result;
+    body.innerHTML = (res.hatched.length ? `<div class="h" style="margin-top:8px">${tr('hatched')}</div>` + hatchHtml(res.hatched) : `<p class="muted">${tr('no_eggs')}</p>`)
+      + (res.xp ? `<div class="tag">${tr('xp', { n: res.xp })}</div>` : '')
+      + (r.rescue ? `<div class="h" style="margin-top:10px">${tr('rescued', { n: r.rescue.eggs })}</div>` + hatchHtml(r.rescue.hatched) : '');
+    if (r.dropped.length && !r.rescued) extra.appendChild(btn(app.isPro ? tr('rescue_pro', { n: r.dropped.length }) : tr('rescue_ad', { n: r.dropped.length }), 'btn ad', (ev) => { ev.target.disabled = true; askRewarded('rescue'); }));
+  }
+  const st = app.state; const left = st ? st.runsLeft : 0;
+  const again = $('againBtn');
+  if (left > 0) { again.disabled = false; again.textContent = tr('again_n', { n: left }); again.onclick = () => leaveResults('again'); }
+  else {
+    const more = st && (app.isPro ? st.proRunsLeft : st.adRunsLeft) > 0;
+    again.disabled = !more; again.textContent = more ? (app.isPro ? tr('plus_run_pro') : tr('plus_run_ad')) : tr('again_none');
+    again.onclick = more ? () => { again.disabled = true; askRewarded('run'); } : null;
+  }
+  $('menuBtn').textContent = tr('to_menu');
+}
+$('menuBtn').onclick = () => leaveResults('menu');
+let leaving = null;
+function leaveResults(next) {
+  if (leaving) return;
+  leaving = next;
+  post({ type: 'results_leave', next }); // the app may show an interstitial here, then calls proceed()
+}
+function proceed() {
+  const next = leaving; leaving = null;
+  if (next === 'again') { show('menu'); requestRun(); } else { show('menu'); renderMenu(); }
+}
+
+// ───────────── Pause / back ─────────────
+function pauseRun() { if (app.screen !== 'run' || G.over) return; paused = true; G.target = null; $('pause').classList.add('on'); }
+$('pauseBtn').onclick = pauseRun;
+$('resumeBtn').onclick = () => { $('pause').classList.remove('on'); paused = false; lastT = performance.now(); };
+$('quitBtn').onclick = () => { $('pause').classList.remove('on'); paused = false; endRun(); };
+
+// ───────────── Bridge (the app calls window.__egg.*) ─────────────
+function setState(st) {
+  if (!st || !st.day) return;
+  app.state = st; app.stateAt = Date.now();
+  if (app.screen === 'menu') renderMenu();
+  if (app.screen === 'results') renderResults();
+}
+window.__egg = {
+  setState,
+  setAccount(a) { app.signedIn = !!(a && a.signedIn); if (a && a.isPro != null) app.isPro = !!a.isPro; renderMenu(); },
+  ticket(r) {
+    app.waitingTicket = false;
+    if (!r || r.error || !r.ticket) { renderMenu(); $('playNote').textContent = errText(r); return; }
+    if (r.state) setState(r.state);
+    newRun(r.ticket, r.seed, r.guardian);
+  },
+  result(r) {
+    if (!app.lastRun) return;
+    app.lastRun.result = r || { error: 'generic' };
+    if (r && r.state) setState(r.state);
+    if (r && r.hatched && r.hatched.some((h) => h.r === 'legendary')) haptic('success');
+    if (app.screen === 'results') renderResults();
+  },
+  rescued(r) {
+    const lr = app.lastRun; if (!lr) return;
+    if (r && !r.error) { lr.rescued = true; lr.rescue = r; if (r.state) setState(r.state); haptic('success'); }
+    renderResults();
+    if (!r || r.error) $('resNote').textContent = errText(r);
+  },
+  collected(r) {
+    if (r && !r.error) { toast(tr('collected', { n: r.stars })); haptic('success'); if (r.state) setState(r.state); }
+    else { $('penNote').textContent = errText(r); setTimeout(() => { $('penNote').textContent = ''; }, 3000); }
+    renderMenu();
+  },
+  rewarded(r) {
+    if (r && !r.error) { if (r.state) setState(r.state); }
+    else { const t = errText(r); if (app.screen === 'results') $('resNote').textContent = t; else $('playNote').textContent = t; }
+    if (app.screen === 'results') renderResults(); else renderMenu();
+  },
+  bigEggPaid(n) { if (n > 0) toast(tr('big_egg_paid', { n })); },
+  proceed,
+  pause() { pauseRun(); },
+  resume() { /* the player taps Resume */ },
+  back() {
+    if ($('how').classList.contains('on')) { closeHow(); return; }
+    if ($('pause').classList.contains('on')) { $('resumeBtn').onclick(); return; }
+    if (app.screen === 'run') { pauseRun(); return; }
+    if (app.screen === 'results') { leaveResults('menu'); return; }
+    post({ type: 'exit' });
+  },
+};
+
+// ───────────── Standalone page (a browser, no app): a local stand-in for the server ─────────────
+let MOCK = null;
+function mock(msg) {
+  if (!MOCK) {
+    const now = Date.now();
+    MOCK = { day: new Date(now).toISOString().slice(0, 10), runs: 0, ads: 0, doubles: 0, pets: [], bank: 2400, at: now, dex: [], round: null, last: null, big: 3050, mine: 0 };
+  }
+  const M = MOCK; const RATE = { common: 10, uncommon: 20, rare: 40, legendary: 80 }; const RANK = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
+  const rate = () => M.pets.reduce((s, p) => s + RATE[p.r], 0);
+  const settle = () => { const n = Date.now(); M.bank = Math.min(Math.max(M.bank, rate() * 24), M.bank + rate() * (n - M.at) / 3600e3); M.at = n; };
+  const st = () => ({ day: M.day, guardian: GUARDIANS[Math.floor(Date.now() / 864e5) % 5], runsLeft: Math.max(0, 2 + M.ads - M.runs), runsUsed: M.runs, runsMax: 2 + M.ads, adRunsLeft: 2 - M.ads, proRunsLeft: 0, doublesLeft: 1 - M.doubles, pen: { pets: M.pets.map((p) => ({ p: p.p, r: p.r })), bank: Math.floor(M.bank), rate: rate(), cap: Math.max(rate() * 24, M.bank), at: M.at, slots: 6 }, dex: M.dex, totalEggs: 0, bestToday: 0, eggsToday: 0, bigEgg: { eggs: M.big, goal: 5000, pct: Math.floor(M.big / 50), hatched: M.big >= 5000, mine: M.mine, stars: 3, rewarded: false }, serverNow: Date.now() });
+  const hatch = (idx, seed) => { settle(); const out = idx.map((i) => { const r = eggRarity(seed, i); const pool = PETS.filter((p) => p.r === r); const p = pool[Math.floor(Math.random() * pool.length)]; const isNew = !M.dex.includes(p.id); if (isNew) M.dex.push(p.id); return { p: p.id, r, isNew, at: Date.now() + Math.random() }; }); const all = M.pets.concat(out).sort((a, b) => RANK[b.r] - RANK[a.r] || b.at - a.at); M.pets = all.slice(0, 6); out.forEach((h) => { h.kept = M.pets.includes(h); }); M.big += idx.length; M.mine += idx.length; return out.map(({ p, r, isNew, kept }) => ({ p, r, isNew, kept })); };
+  const reply = (fn, arg) => setTimeout(() => window.__egg[fn](arg), 350);
+  switch (msg.type) {
+    case 'ready': reply('setState', st()); break;
+    case 'signin': app.signedIn = true; renderMenu(); break;
+    case 'start': if (st().runsLeft <= 0) { reply('ticket', { error: 'capped' }); break; } M.runs++; M.round = { id: 't' + Date.now(), seed: 1 + Math.floor(Math.random() * 2e9) }; reply('ticket', { ticket: M.round.id, seed: M.round.seed, guardian: st().guardian, state: st() }); break;
+    case 'run_end': { const rd = M.round; M.round = null; if (!rd || rd.id !== msg.ticket) { reply('result', { error: 'no_round' }); break; } M.last = { seed: rd.seed, dropped: msg.dropped, id: rd.id }; const hatched = hatch(msg.banked, rd.seed); reply('result', { eggs: msg.banked.length, hatched, state: st(), xp: Math.min(40, 5 + 2 * msg.banked.length) }); break; }
+    case 'collect': { settle(); const w = Math.floor(M.bank / 1000); if (w < 1) { reply('collected', { error: 'nothing' }); break; } M.bank -= w * 1000; reply('collected', { stars: msg.double ? w * 2 : w, state: st() }); break; }
+    case 'rewarded_request':
+      if (msg.purpose === 'run') { M.ads++; reply('rewarded', { state: st() }); }
+      else if (msg.purpose === 'double') { M.doubles++; settle(); const w = Math.floor(M.bank / 1000); M.bank -= w * 1000; reply('collected', { stars: w * 2, doubled: true, state: st() }); }
+      else if (msg.purpose === 'rescue' && M.last) { const hatched = hatch(M.last.dropped, M.last.seed); reply('rescued', { eggs: hatched.length, hatched, state: st() }); M.last = null; }
+      break;
+    case 'results_leave': reply('proceed'); break;
+    default: break;
+  }
+}
+
+// ───────────── Start ─────────────
+show('menu'); renderMenu();
+post({ type: 'ready' });
+</script>
+</body>
+</html>
