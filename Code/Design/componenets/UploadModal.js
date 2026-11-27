@@ -27,6 +27,7 @@ import RNFS from 'react-native-fs';
 import { validateContent } from '../../Helper/ContentModeration';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
+import { trackGrowthEvent } from '../../Helper/growthAnalytics';
 
 // Stored tag value (English, saved to Firestore) → translated label key
 const POST_TAGS = [
@@ -294,6 +295,7 @@ const UploadModal = ({ visible, onClose, onUpload, user }) => {
         const uploadedUrls = await uploadToBunny();
         // console.log('[UploadModal] submitting with email:', currentUserEmail);
         await onUpload(desc, uploadedUrls, selectedTags, currentUserEmail);
+        trackGrowthEvent('feed_action', { action: 'post', images: uploadedUrls?.length || 0 }); // analytics 2026-11-27
 
         // ✅ Clear all inputs after successful upload
         setDesc('');

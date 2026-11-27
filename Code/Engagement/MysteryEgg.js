@@ -26,6 +26,7 @@ import { EGG_LIST, RARITY_CONFIG, COSMETIC_TYPE, ALL_ITEMS, getCosmeticName } fr
 import FramedAvatar from '../ChatScreen/GroupChat/FramedAvatar';
 import RewardedAdManager from '../Ads/RewardedAdManager';
 import ScreenBottomBanner from '../Ads/ScreenBottomBanner';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 const { width } = Dimensions.get('window');
 
@@ -498,6 +499,7 @@ const MysteryEggScreen = ({ navigation }) => {
 
   // Handle egg purchase
   const handlePurchase = useCallback(async (egg) => {
+    trackGrowthEvent('egg_buy_tap', { egg: String(egg?.id || egg?.name || '') }); // analytics 2026-11-27
     if (loading) return;
 
     Alert.alert(

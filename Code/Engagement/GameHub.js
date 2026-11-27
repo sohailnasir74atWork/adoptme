@@ -29,6 +29,7 @@ import WordScramble from './WordScramble';
 import RewardedAdManager from '../Ads/RewardedAdManager';
 import { GAMES, FRIEND_GAMES, GAME_ICONS } from './miniGames';
 import SignInDrawer from '../Firebase/SigninDrawer';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 // iOS refuses to present a Modal from a screen that is still being pushed,
 // so a game asked for by the Home card waits for the push to finish. The
@@ -53,6 +54,7 @@ const GameHub = ({ navigation, route }) => {
   }, []);
 
   const play = useCallback((id) => {
+    trackGrowthEvent('game_open', { game: String(id), signed_in: needsSignIn ? 0 : 1 }); // analytics 2026-11-27
     if (id !== 'runway' && needsSignIn) { setSignin(true); return; }
     if (id === 'runway') navigation.navigate('PetRunway');
     else if (id === 'arrow') navigation.navigate('ArrowGameScreen');
@@ -123,7 +125,7 @@ const GameHub = ({ navigation, route }) => {
         <TouchableOpacity
           key={g.id}
           style={[styles.row, { backgroundColor: c.cardBg, borderColor: c.border }]}
-          onPress={() => (needsSignIn ? setSignin(true) : navigation.navigate(g.screen))}
+          onPress={() => { trackGrowthEvent('game_open', { game: String(g.id), signed_in: needsSignIn ? 0 : 1 }); if (needsSignIn) setSignin(true); else navigation.navigate(g.screen); }}
           activeOpacity={0.85}
         >
           <View style={[styles.tile, { backgroundColor: g.color + '1F' }]}>

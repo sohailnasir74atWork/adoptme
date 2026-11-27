@@ -59,6 +59,7 @@ import {
 } from '@react-native-firebase/firestore';
 import ProfileBottomDrawer from '../GroupChat/BottomDrawer';
 import { updateStreak } from '../../Helper/StreakHelper';
+import { trackGrowthEvent } from '../../Helper/growthAnalytics';
 
 // Cap on pets attached to one message. Raised from 9 once the message list
 // gained a compact two-column grid, which keeps 18 pets the same height 9 used
@@ -950,6 +951,7 @@ const PrivateChatScreen = ({ route, bannedUsers, isDrawerVisible, setIsDrawerVis
         // copy. Set on every drawer send, required on every safe-chat send.
         tpl,
       });
+      trackGrowthEvent('chat_message_send', { room: 'private', chat_type: String(chatType || 'general'), offer: isOffer ? 1 : 0 }); // analytics 2026-11-27
 
       // Atomic two-sided chat_meta_data upsert. Replaces the prior
       // RTDB multi-path update. Sender stays at unread=0; receiver

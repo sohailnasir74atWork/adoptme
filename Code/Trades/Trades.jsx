@@ -69,6 +69,7 @@ import {
   updateDoc,
   deleteField,
 } from '@react-native-firebase/firestore';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 // Initialize dayjs plugins
 dayjs.extend(relativeTime);
@@ -831,6 +832,7 @@ const TradeList = ({ route }) => {
 
 
     const callbackfunction = () => {
+      trackGrowthEvent('trade_action', { action: 'chat' }); // analytics 2026-11-27
       navigation.navigate('PrivateChatTrade', {
         selectedUser: selectedUser,
         item: selectedTrade,
@@ -1577,6 +1579,7 @@ const TradeList = ({ route }) => {
           setIsSigninDrawerVisible(true);
           return;
         }
+        trackGrowthEvent('trade_action', { action: 'chat' }); // analytics 2026-11-27
         navigation.navigate('PrivateChatTrade', {
           selectedUser: selectedUser,
           item,
@@ -1595,6 +1598,7 @@ const TradeList = ({ route }) => {
         return;
       }
       triggerHapticFeedback('impactLight');
+      trackGrowthEvent('trade_action', { action: 'counter' }); // analytics 2026-11-27
       requestCounterOffer({ trade: item, poster: selectedUser });
       navigation.navigate('Calculator');
     };
@@ -1913,6 +1917,7 @@ const TradeList = ({ route }) => {
             <TouchableOpacity
               onPress={() => {
                 setSelectedTrade(item);
+                trackGrowthEvent('trade_action', { action: 'share' }); // analytics 2026-11-27
                 setOpenShareModel(true);
               }}
               style={styles.socialBtn}
@@ -1939,6 +1944,7 @@ const TradeList = ({ route }) => {
                   } else {
                     try {
                       await saveTrade(appdatabase, user.id, item);
+                      trackGrowthEvent('trade_action', { action: 'save' }); // analytics 2026-11-27
                       setSavedTradeRefs(prev => ({ ...prev, [tradeId]: { type: 'saved' } }));
                       showSuccessMessage(
                         '🔖 ' + t('trade.saved', { defaultValue: 'Trade Saved!' }),

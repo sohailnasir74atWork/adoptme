@@ -52,6 +52,7 @@ import InterstitialAdManager from '../../Ads/IntAd';
 import BannerAdComponent from '../../Ads/bannerAds';
 import TranslateTip from '../TranslateTip';
 import { seedCurrentUser, getCachedProfile } from '../../Helper/profileCache';
+import { trackGrowthEvent } from '../../Helper/growthAnalytics';
 
 
 const INITIAL_PAGE_SIZE = 10; // ✅ Initial load: 10 messages
@@ -971,6 +972,7 @@ const GroupChatScreen = () => {
           },
           groupData
         );
+        trackGrowthEvent('chat_message_send', { room: 'group' }); // analytics 2026-11-27
 
         if (!result.success) {
           showErrorMessage(t('chat.error'), result.error || t('chat.send_error'));

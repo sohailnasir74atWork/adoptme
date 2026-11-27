@@ -38,6 +38,7 @@ import SwipeableBottomDrawer from '../../Helper/SwipeableBottomDrawer';
 import { useTranslation } from 'react-i18next';
 import TranslatableText from '../../ChatScreen/translation/TranslatableText';
 import FontAwesome from 'react-native-vector-icons/FontAwesome6';
+import { trackGrowthEvent } from '../../Helper/growthAnalytics';
 
 dayjs.extend(relativeTime);
 
@@ -205,6 +206,7 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
       const postRef = doc(firestoreDB, collectionName, postId);
 
       const newDoc = await addDoc(commentsRef, comment);
+      trackGrowthEvent('feed_action', { action: 'comment' }); // analytics 2026-11-27
       // commentCount is a denormalised convenience on the PARENT doc, which the
       // commenter does not own. Never fail a comment that already landed just
       // because the count bump was rejected — that would show "failed to post"

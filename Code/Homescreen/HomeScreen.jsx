@@ -57,6 +57,7 @@ import {
   resolveItemImage,
   normalizeName,
 } from '../Helper/valueSources';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 const GRID_STEPS = [9, 12, 15, 18];
 
@@ -240,6 +241,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
    * numbers should instead read in GG's own units.
    */
   const selectValueMode = useCallback((mode) => {
+    trackGrowthEvent('value_source_change', { mode: String(mode), from: 'calculator' }); // analytics 2026-11-27
     const nextSource = mode === 'gg' ? VALUE_SOURCE.GG : VALUE_SOURCE.ELVEBREDD;
     const nextUnit = mode === 'frost' ? VALUE_UNIT.FROST : VALUE_UNIT.SHARK;
     setValueSource(nextSource);
@@ -507,6 +509,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
       if (!item || !selectedSection) return;
 
       triggerHapticFeedback('impactLight');
+      trackGrowthEvent('calc_item_add', { side: String(selectedSection) }); // analytics 2026-11-27
       // console.log(item)
 
       const value = getItemValue(
@@ -1819,6 +1822,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
   }, [isSubmitting, user, localState.isPro, hasItems, wantsItems, description, robloxUsername, lockedRobloxName, appdatabase, type, lastTradeTime, tradesCollection, t, resetState, isBanned, banDetails]);
 
   const handleShareTrade = useCallback(() => {
+    trackGrowthEvent('calc_share', {}); // analytics 2026-11-27
     const hasItemsCount = hasItems.filter(Boolean).length;
     const wantsItemsCount = wantsItems.filter(Boolean).length;
 

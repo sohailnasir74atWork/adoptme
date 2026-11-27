@@ -41,6 +41,7 @@ import {
   DEFAULT_VALUE_SOURCE,
   valueOf,
 } from '../Helper/valueSources';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PET_CARD_SIZE = (SCREEN_WIDTH - 64) / 3;
@@ -495,6 +496,7 @@ const TradeJournal = ({
       updateLocalState('ownedPets', newOwned);
       updateLocalState('wishlistPets', newWishlist);
       syncTradeInventory(uid, newOwned, newWishlist);
+      trackGrowthEvent('my_stuff_save', { owned: newOwned.length, wishlist: newWishlist.length }); // analytics 2026-11-27
     } catch (err) {
       console.warn('[MyStuff] save error:', err?.message);
     }

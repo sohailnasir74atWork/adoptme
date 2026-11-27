@@ -42,6 +42,7 @@ import { fetchAnalyticsData, getDemandScore, getHotStatus, getMarket } from '../
 import { useNavigation } from '@react-navigation/native';
 import ValueHistoryModal from './ValueHistoryModal';
 import { prefetchHistoryIndex } from '../Helper/valueHistoryHelper';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 
 const VALUE_TYPES = ['D', 'N', 'M'];
@@ -771,6 +772,7 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
         // now runs on sheet close instead.
         if (!fromChat && !fromSetting) {
           triggerHapticFeedback('impactLight');
+          trackGrowthEvent('value_history_open', { source: String(valueSource) }); // analytics 2026-11-27
           setHistoryTarget({ item, imageUrl });
         }
       };
@@ -1097,6 +1099,7 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
                     if (valueSource === src) return;
                     triggerHapticFeedback('impactLight');
                     updateLocalState('valueSource', src);
+                    trackGrowthEvent('value_source_change', { mode: String(src), from: 'values' }); // analytics 2026-11-27
                     // GG is read in Sharks; keep the Calculator's pair valid.
                     if (src === VALUE_SOURCE.GG) updateLocalState('valueUnit', VALUE_UNIT.SHARK);
                   }}

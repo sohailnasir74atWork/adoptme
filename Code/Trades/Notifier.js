@@ -11,6 +11,7 @@ import { showMessage } from 'react-native-flash-message';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import config from '../Helper/Environment';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 const NotifierDrawer = () => {
   const { user, appdatabase, theme } = useGlobalState();
@@ -260,6 +261,7 @@ const NotifierDrawer = () => {
 
 
   const handleSelect = (item) => {
+    trackGrowthEvent('trade_alert_change', { action: 'add', mode, from: 'notifier' }); // analytics 2026-11-27
     const itemName = item?.name || item?.Name;
     if (!itemName) return;
     const key = itemName.replace(/[^a-zA-Z0-9]/g, '_');
@@ -288,6 +290,7 @@ const NotifierDrawer = () => {
     if (!user?.id) return;
 
     const proceedToRemove = () => {
+      trackGrowthEvent('trade_alert_change', { action: 'remove', mode, from: 'notifier' }); // analytics 2026-11-27
       const itemRef = ref(appdatabase, `/notifier/${mode}/${user.id}/${key}`);
       const indexRef = ref(appdatabase, `/notifier_index/${mode}/${key}/${user.id}`);
 

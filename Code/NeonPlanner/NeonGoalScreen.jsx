@@ -15,6 +15,8 @@ import { getThemeColors } from '../Helper/themeColors';
 import { formatValue } from '../Helper/valueSources';
 import { trackGrowthEvent } from '../Helper/growthAnalytics';
 import SignInDrawer from '../Firebase/SigninDrawer';
+import BannerAdComponent from '../Ads/bannerAds';
+import InterstitialAdManager from '../Ads/IntAd';
 import { ProgressRing } from '../PetTracker/trackerShared';
 import { getGoal, saveGoal, deleteGoal, subscribe } from './plannerStorage';
 import {
@@ -161,6 +163,9 @@ const NeonGoalScreen = () => {
         if (goal.reminderId) await cancelReminder(goal.reminderId);
         saveGoal({ ...goal, doneAt: Date.now(), reminderId: null, reminderAt: null });
         trackGrowthEvent('planner_made', { kind: goal.kind, to_stuff: toStuff ? 1 : 0 });
+        // Natural break: the goal is finished (2026-11-27). Pro / cooldown
+        // rules live in the manager; the screen never waits on the ad.
+        InterstitialAdManager.showAd(() => {}, undefined, 'planner_made');
       } catch (e) {
         Alert.alert(t('neon_planner.error_title'), t('neon_planner.error_save'));
       } finally { setBusy(false); }
@@ -333,6 +338,7 @@ const NeonGoalScreen = () => {
         )}
       </ScrollView>
 
+      {!localState.isPro && <BannerAdComponent collapsible />}
       <StageSheet target={sheet} onPick={pick} onClose={() => setSheet(null)} c={c} t={t} />
       <SignInDrawer visible={!!signin} onClose={() => setSignin('')} selectedTheme={{ colors: { text: c.text, background: c.bg } }} screen="NeonPlanner" message={signin} />
     </SafeAreaView>

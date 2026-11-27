@@ -16,6 +16,9 @@ import { useGlobalState } from '../GlobelStats';
 import { getThemeColors } from '../Helper/themeColors';
 import { trackGrowthEvent } from '../Helper/growthAnalytics';
 import SignInDrawer from '../Firebase/SigninDrawer';
+import BannerAdComponent from '../Ads/bannerAds';
+import InterstitialAdManager from '../Ads/IntAd';
+import { useLocalState } from '../LocalGlobelStats';
 import {
   loadApproved, loadMine, loadLastSubmitAt, submitWallpaper, setLike, countDownload, likeCount,
   checkPicture, cleanTitle, waitMs, removeSubmission, MAX_TITLE, MIN_WIDTH, MIN_HEIGHT,
@@ -167,6 +170,7 @@ const SubmitSheet = ({ visible, onClose, c, t, user, db, onDone }) => {
   const [sending, setSending] = useState(false);
   const [wait, setWait] = useState(0);
   const insets = useSafeAreaInsets();
+  const { localState } = useLocalState();
 
   useEffect(() => {
     if (!visible || !db || !user?.id) return;
@@ -192,8 +196,12 @@ const SubmitSheet = ({ visible, onClose, c, t, user, db, onDone }) => {
       await submitWallpaper(db, user, asset, title);
       trackGrowthEvent('wallpaper_submit', {});
       reset();
-      Alert.alert(t('community_wp.sent_title'), t('community_wp.sent_body'));
-      onDone();
+      // Interstitial after a submission goes to the mods (owner 2026-11-27);
+      // the "Sent!" note and My submissions follow when it closes.
+      InterstitialAdManager.showAd(() => {
+        Alert.alert(t('community_wp.sent_title'), t('community_wp.sent_body'));
+        onDone();
+      }, undefined, 'wallpaper_submit');
     } catch (e) {
       setSending(false);
       Alert.alert(t('alert.error'), t('community_wp.send_failed'));
@@ -237,6 +245,7 @@ const SubmitSheet = ({ visible, onClose, c, t, user, db, onDone }) => {
             </>
           )}
         </ScrollView>
+        {!localState?.isPro && <BannerAdComponent />}
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -245,6 +254,7 @@ const SubmitSheet = ({ visible, onClose, c, t, user, db, onDone }) => {
 const MySubmissions = ({ visible, onClose, c, t, user, db }) => {
   const [mine, setMine] = useState(null);
   const insets = useSafeAreaInsets();
+  const { localState } = useLocalState();
   useEffect(() => {
     if (!visible || !db || !user?.id) return;
     setMine(null);
@@ -290,6 +300,7 @@ const MySubmissions = ({ visible, onClose, c, t, user, db }) => {
             }}
           />
         )}
+        {!localState?.isPro && <BannerAdComponent />}
       </View>
     </Modal>
   );

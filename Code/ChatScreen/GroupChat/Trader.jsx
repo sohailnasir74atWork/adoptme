@@ -55,6 +55,7 @@ import PetModal from '../PrivateChat/PetsModel';
 
 import { incrementAndCheckBadge, MESSAGE_BADGE_THRESHOLDS } from './badgeUtils';
 import { seedCurrentUser, getCachedProfile } from '../../Helper/profileCache';
+import { trackGrowthEvent } from '../../Helper/growthAnalytics';
 
 // Cap on pets attached to one message. Raised from 9 once the message list
 // gained a compact two-column grid, which keeps 18 pets the same height 9 used
@@ -1154,6 +1155,7 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
 
     try {
       const saved = await sbSendMessage(roomId, payload);
+      trackGrowthEvent('chat_message_send', { room: 'community', has_pets: fruits?.length ? 1 : 0 }); // analytics 2026-11-27
       // Upgrade the optimistic placeholder to the server row. The
       // realtime INSERT handler may beat us to it; both paths use
       // clientMsgId matching and are idempotent.

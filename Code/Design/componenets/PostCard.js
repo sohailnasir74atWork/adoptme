@@ -125,6 +125,7 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
       Animated.spring(heartScale, { toValue: 1.4, useNativeDriver: true, speed: 40 }),
       Animated.spring(heartScale, { toValue: 1.0, useNativeDriver: true, speed: 40 }),
     ]).start();
+    trackGrowthEvent('feed_action', { action: 'react' }); // analytics 2026-11-27
     onReaction(item, emoji);
   }, [item, onReaction]);
 
@@ -133,6 +134,7 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
       Animated.spring(heartScale, { toValue: 1.35, useNativeDriver: true, speed: 40 }),
       Animated.spring(heartScale, { toValue: 1.0, useNativeDriver: true, speed: 40 }),
     ]).start();
+    trackGrowthEvent('feed_action', { action: myReaction ? 'unreact' : 'react' }); // analytics 2026-11-27
     if (myReaction) {
       onReaction(item, myReaction);
     } else {

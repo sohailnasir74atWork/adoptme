@@ -40,6 +40,7 @@ import {
   petKey, getDreamKey, setDreamKeyLocal, alertsEnabled, setAlertsEnabled,
   syncTradeInventory, fetchTradeMatches, fetchPetWanters, fetchTradeMatchStats, reportDreamFound,
 } from '../Helper/tradeMatch';
+import { trackGrowthEvent } from '../Helper/growthAnalytics';
 
 const ACCENT = '#8B5CF6';
 const GREEN = '#10B981';
@@ -334,6 +335,7 @@ export default function TradeMatchScreen() {
     return () => off();
   }, [uid, appdatabase, notifierKey]);
   const togglePostAlert = useCallback(() => {
+    trackGrowthEvent('trade_alert_change', { action: postAlert ? 'remove' : 'add', from: 'trade_match' }); // analytics 2026-11-27
     if (!uid || !appdatabase || !notifierKey) return;
     const next = !postAlert;
     setPostAlert(next);
@@ -354,6 +356,7 @@ export default function TradeMatchScreen() {
   }, [alertsOn, uid, owned, wishlist, dreamKey, i18n.language]);
 
   const openChat = useCallback((m) => {
+    trackGrowthEvent('trade_match_action', { action: 'message' }); // analytics 2026-11-27
     navigation.navigate('PrivateChatRoot', {
       selectedUser: { senderId: m.uid, sender: m.name || t('chat.anonymous'), avatar: m.avatar || null },
     });
@@ -379,6 +382,7 @@ export default function TradeMatchScreen() {
   }, [proofPet, t]);
 
   const markGotIt = useCallback(async () => {
+    trackGrowthEvent('trade_match_action', { action: 'got_it' }); // analytics 2026-11-27
     const idx = wishlist.findIndex((p) => petKey(p) === dreamKey);
     if (idx < 0) return;
     const pet = wishlist[idx];
