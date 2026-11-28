@@ -2847,7 +2847,13 @@
       "mute_failed": "알림 설정을 바꾸지 못했어요. 다시 시도해 주세요.",
       "delete_failed": "채팅을 삭제하지 못했어요. 다시 시도해 주세요.",
       "open_failed": "채팅을 열지 못했어요. 다시 시도해 주세요."
-    }
+    },
+    "pin_chat": "채팅 고정",
+    "unpin_chat": "고정 해제",
+    "pinned_toast": "{{name}} 님이 맨 위에 고정되었어요",
+    "unpinned_toast": "{{name}} 님 고정 해제됨",
+    "pin_limit_title": "고정 한도 도달",
+    "pin_limit": "채팅은 최대 {{max}}개까지 고정할 수 있어요. 먼저 하나를 해제하세요."
   },
   "leaderboard": {
     "tab_top_picks": "베스트",

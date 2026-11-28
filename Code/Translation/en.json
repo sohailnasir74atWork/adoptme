@@ -2858,7 +2858,13 @@
             "mute_failed": "Failed to update notification settings. Please try again.",
             "delete_failed": "Failed to delete the chat. Please try again.",
             "open_failed": "Failed to open the chat. Please try again."
-        }
+        },
+        "pin_chat": "Pin chat",
+        "unpin_chat": "Unpin chat",
+        "pinned_toast": "{{name}} is pinned to the top",
+        "unpinned_toast": "{{name}} unpinned",
+        "pin_limit_title": "Pin limit reached",
+        "pin_limit": "You can pin up to {{max}} chats. Unpin one first."
     },
     "leaderboard": {
         "tab_top_picks": "Top Picks",

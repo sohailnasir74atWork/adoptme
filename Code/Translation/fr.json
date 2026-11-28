@@ -2897,7 +2897,13 @@
             "mute_failed": "Impossible de changer les paramètres de notifications. Réessaie.",
             "delete_failed": "Impossible de supprimer la discussion. Réessaie.",
             "open_failed": "Impossible d'ouvrir la discussion. Réessaie."
-        }
+        },
+        "pin_chat": "Épingler",
+        "unpin_chat": "Désépingler",
+        "pinned_toast": "{{name}} est épinglé en haut",
+        "unpinned_toast": "{{name}} désépinglé",
+        "pin_limit_title": "Limite atteinte",
+        "pin_limit": "Tu peux épingler jusqu'à {{max}} discussions. Désépingle-en une d'abord."
     },
     "leaderboard": {
         "tab_top_picks": "Mieux notés",

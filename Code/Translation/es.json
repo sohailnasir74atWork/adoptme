@@ -2897,7 +2897,13 @@
             "mute_failed": "No se pudieron cambiar los ajustes de notificaciones. Inténtalo de nuevo.",
             "delete_failed": "No se pudo eliminar el chat. Inténtalo de nuevo.",
             "open_failed": "No se pudo abrir el chat. Inténtalo de nuevo."
-        }
+        },
+        "pin_chat": "Fijar chat",
+        "unpin_chat": "Desfijar chat",
+        "pinned_toast": "{{name}} está fijado arriba",
+        "unpinned_toast": "{{name}} desfijado",
+        "pin_limit_title": "Límite de fijados",
+        "pin_limit": "Puedes fijar hasta {{max}} chats. Desfija uno primero."
     },
     "leaderboard": {
         "tab_top_picks": "Los mejores",

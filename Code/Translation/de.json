@@ -2840,7 +2840,13 @@
             "mute_failed": "Die Benachrichtigungseinstellungen konnten nicht geändert werden. Versuch's bitte noch mal.",
             "delete_failed": "Der Chat konnte nicht gelöscht werden. Versuch's bitte noch mal.",
             "open_failed": "Der Chat konnte nicht geöffnet werden. Versuch's bitte noch mal."
-        }
+        },
+        "pin_chat": "Chat anheften",
+        "unpin_chat": "Chat lösen",
+        "pinned_toast": "{{name}} ist oben angeheftet",
+        "unpinned_toast": "{{name}} gelöst",
+        "pin_limit_title": "Limit erreicht",
+        "pin_limit": "Du kannst bis zu {{max}} Chats anheften. Löse zuerst einen."
     },
     "leaderboard": {
         "tab_top_picks": "Top bewertet",
