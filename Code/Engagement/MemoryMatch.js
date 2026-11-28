@@ -34,6 +34,7 @@ import { useModalTransition } from '../Helper/modalPresentation';
 import { fetchAnalyticsData, normalizeName } from '../Helper/analyticsDataHelper';
 import { incrementAndCheckBadge, MEMORY_BADGE_THRESHOLDS } from '../ChatScreen/GroupChat/badgeUtils';
 import { getServerTime } from '../Helper/serverTime';
+import { petRecords } from './petCatalog';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_GAP = 8;
@@ -101,10 +102,9 @@ const MemoryMatch = ({ visible, onClose }) => {
   // Get real pet data with images — filtered to only pets with demand
   const petPool = useMemo(() => {
     try {
-      const rawData = localState.data;
-      if (!rawData) return [];
-      const parsed = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
-      const allItems = typeof parsed === 'object' && parsed !== null ? Object.values(parsed) : [];
+      // Nothing while closed: the Game Hub keeps this mounted (2026-11-28).
+      if (!visible) return [];
+      const allItems = petRecords(localState.data);
       const pets = allItems.filter(item =>
         (item?.type?.toLowerCase() === 'pets' || item?.type?.toLowerCase() === 'pet') && item?.image
       );
@@ -115,7 +115,7 @@ const MemoryMatch = ({ visible, onClose }) => {
       }
       return pets.length >= NUM_PAIRS ? pets : [];
     } catch { return []; }
-  }, [localState.data, demandMap]);
+  }, [localState.data, demandMap, visible]);
 
   const getImageUrl = useCallback((imageField) => {
     const base = (localState?.imgurl || '').replace(/"/g, '').replace(/\/$/, '');

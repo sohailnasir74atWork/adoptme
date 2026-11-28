@@ -38,6 +38,7 @@ import {
   buildPool, buildChoices, pickMystery, compareGuess, emojiRow, dayNumber, puzzleNumber, triesAllowed,
   xpFor, streakStatus, currentStreak, saveStreak, finishStreak, hitsChest, CHEST_XP, shortValue, shareText, groupOf,
 } from './valueGuessLogic';
+import { petRecords } from './petCatalog';
 
 let store = null;
 const getStore = () => {
@@ -67,13 +68,22 @@ const ValueGuess = ({ visible, onClose }) => {
   const uid = user?.id;
   const isPro = !!localState?.isPro;
 
+  // GameHub keeps this component mounted while closed, so nothing heavy may
+  // run until the first open (2026-11-28: opening the Game Hub froze while the
+  // 1.3 MB pet catalogue was parsed here). The parse starts after the slide-in
+  // animation; the sheet shows its loading line until then.
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    if (!visible || active) return undefined;
+    // InteractionManager is gone in RN 0.87: a short timer lets the slide start first.
+    const timer = setTimeout(() => setActive(true), 250);
+    return () => clearTimeout(timer);
+  }, [visible, active]);
+
   const records = useMemo(() => {
-    try {
-      const raw = localState?.data;
-      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      return parsed && typeof parsed === 'object' ? Object.values(parsed) : [];
-    } catch (_) { return []; }
-  }, [localState?.data]);
+    if (!active) return [];
+    return petRecords(localState?.data);
+  }, [localState?.data, active]);
   const pool = useMemo(() => buildPool(records), [records]);
   const choices = useMemo(() => buildChoices(records), [records]);
   const byName = useMemo(() => new Map(choices.map((p) => [p.name, p])), [choices]);

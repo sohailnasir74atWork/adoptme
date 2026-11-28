@@ -39,6 +39,7 @@ import { watchGameAd, adNoteKey } from './gameAds';
 import { getServerTime } from '../Helper/serverTime';
 import { useModalTransition } from '../Helper/modalPresentation';
 import { fetchAnalyticsData, normalizeName } from '../Helper/analyticsDataHelper';
+import { petRecords } from './petCatalog';
 
 const TOTAL_ROUNDS = 3;
 const GLOBAL_TIMER_SECONDS = 120;
@@ -142,10 +143,9 @@ const WordScramble = ({ visible, onClose }) => {
   // Get pet pool with full data — filtered to only pets with demand
   const petPool = useMemo(() => {
     try {
-      const rawData = localState.data;
-      if (!rawData) return [];
-      const parsed = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
-      const allItems = typeof parsed === 'object' && parsed !== null ? Object.values(parsed) : [];
+      // Nothing while closed: the Game Hub keeps this mounted (2026-11-28).
+      if (!visible) return [];
+      const allItems = petRecords(localState.data);
       const allPets = allItems.filter(item =>
         (item?.type?.toLowerCase() === 'pets' || item?.type?.toLowerCase() === 'pet') &&
         item?.name &&
@@ -160,7 +160,7 @@ const WordScramble = ({ visible, onClose }) => {
       }
       return allPets;
     } catch { return []; }
-  }, [localState.data, demandMap]);
+  }, [localState.data, demandMap, visible]);
 
   // Build hints for a pet
   const buildHints = useCallback((pet) => {

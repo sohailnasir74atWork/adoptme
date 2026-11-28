@@ -35,6 +35,7 @@ import { watchGameAd, adNoteKey } from './gameAds';
 import { getServerTime } from '../Helper/serverTime';
 import { useModalTransition } from '../Helper/modalPresentation';
 import { fetchAnalyticsData, normalizeName } from '../Helper/analyticsDataHelper';
+import { petRecords } from './petCatalog';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const ICE_SIZE = Math.min(SCREEN_WIDTH - 80, 220);
@@ -149,10 +150,9 @@ const IceBreaker = ({ visible, onClose }) => {
   // Get real pet data with images — filtered to only pets with demand
   const petPool = useMemo(() => {
     try {
-      const rawData = localState.data;
-      if (!rawData) return [];
-      const parsed = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
-      const allItems = typeof parsed === 'object' && parsed !== null ? Object.values(parsed) : [];
+      // Nothing while closed: the Game Hub keeps this mounted (2026-11-28).
+      if (!visible) return [];
+      const allItems = petRecords(localState.data);
       const pets = allItems.filter(item =>
         (item?.type?.toLowerCase() === 'pets' || item?.type?.toLowerCase() === 'pet') && item?.image
       );
@@ -163,7 +163,7 @@ const IceBreaker = ({ visible, onClose }) => {
       }
       return pets.length >= 4 ? pets : [];
     } catch { return []; }
-  }, [localState.data, demandMap]);
+  }, [localState.data, demandMap, visible]);
 
   const getImageUrl = useCallback((imageField) => {
     const base = (localState?.imgurl || '').replace(/"/g, '').replace(/\/$/, '');

@@ -14,6 +14,15 @@
  * (`rvalue`) and the neon value (`nvalue`). There is no egg or year field.
  */
 
+// Plain code-point order on lower-cased names. localeCompare goes through
+// Intl on Android Hermes and took seconds for a few thousand items, freezing
+// the screen (2026-11-28). The order only has to be stable, not linguistic.
+const byText = (a, b) => {
+  const x = String(a).toLowerCase();
+  const y = String(b).toLowerCase();
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
 export const MIN_VALUE = 1;          // skip near-zero pets nobody knows
 export const MAX_TRIES = 6;
 export const PRO_EXTRA_TRIES = 1;    // Pro: one free extra try a day
@@ -35,12 +44,12 @@ const num = (v) => {
 /** Pets that can be the mystery, in a stable order. */
 export const buildPool = (records) => (Array.isArray(records) ? records : [])
   .filter((r) => r && r.type === 'pets' && r.name && num(r.rvalue) >= MIN_VALUE)
-  .sort((a, b) => String(a.name).localeCompare(String(b.name), 'en'));
+  .sort((a, b) => byText(a.name, b.name));
 
 /** Every pet with a value, for the guess picker (A–Z). */
 export const buildChoices = (records) => (Array.isArray(records) ? records : [])
   .filter((r) => r && r.type === 'pets' && r.name && num(r.rvalue) > 0)
-  .sort((a, b) => String(a.name).localeCompare(String(b.name), 'en'));
+  .sort((a, b) => byText(a.name, b.name));
 
 // Small integer hash (xmur3-style) so neighbouring days land far apart.
 const hashDay = (day) => {
