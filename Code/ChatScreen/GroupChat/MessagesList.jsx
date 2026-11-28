@@ -480,7 +480,7 @@ const MessagesList = ({
                     <View>
                       <Image resizeMethod="resize"
                         source={{ uri: item.gif }}
-                        style={{ height: 50, width: 50, resizeMode: 'contain' }}
+                        style={{ height: 88, width: 88, resizeMode: 'contain' }}
                       />
                     </View>
                   )}

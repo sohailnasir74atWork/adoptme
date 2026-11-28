@@ -1524,6 +1524,10 @@
             "auto_pro_title": "Auto-translate is a Pro feature",
             "auto_pro_body": "Pro translates every message into your language automatically. You can still tap 🌐 on any message to translate it.",
             "tip": "Tip: tap 🌐 under a message to translate it."
+        },
+        "stickers": {
+            "title": "Stickers",
+            "pack_classic": "Classic"
         }
     },
     "first": {

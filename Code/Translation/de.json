@@ -1516,6 +1516,10 @@
             "auto_pro_title": "Automatisches Übersetzen ist eine Pro-Funktion",
             "auto_pro_body": "Pro übersetzt jede Nachricht automatisch in deine Sprache. Du kannst trotzdem bei jeder Nachricht auf 🌐 tippen.",
             "tip": "Tipp: Tippe auf 🌐 unter einer Nachricht, um sie zu übersetzen."
+        },
+        "stickers": {
+            "title": "Sticker",
+            "pack_classic": "Klassisch"
         }
     },
     "first": {

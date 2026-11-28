@@ -1543,6 +1543,10 @@
             "auto_pro_title": "La traducción automática es de Pro",
             "auto_pro_body": "Pro traduce todos los mensajes a tu idioma automáticamente. Igual puedes tocar 🌐 en cualquier mensaje para traducirlo.",
             "tip": "Consejo: toca 🌐 debajo de un mensaje para traducirlo."
+        },
+        "stickers": {
+            "title": "Stickers",
+            "pack_classic": "Clásicos"
         }
     },
     "first": {

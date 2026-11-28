@@ -1523,6 +1523,10 @@
       "auto_pro_title": "자동 번역은 Pro 기능이에요",
       "auto_pro_body": "Pro는 모든 메시지를 내 언어로 자동 번역해요. 언제든 메시지 아래 🌐를 눌러 번역할 수도 있어요.",
       "tip": "팁: 메시지 아래 🌐를 누르면 번역돼요."
+    },
+    "stickers": {
+      "title": "스티커",
+      "pack_classic": "클래식"
     }
   },
   "first": {
