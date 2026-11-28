@@ -349,7 +349,7 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
 
           {/* Comment text */}
           {/* 🌐 translate a comment (2026-11-27). */}
-          <TranslatableText source="comments"
+          <TranslatableText source="comments" inlineGlobe
             text={item.text}
             isMine={isMyComment}
             isDarkMode={isDarkMode}

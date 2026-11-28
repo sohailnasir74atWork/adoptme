@@ -412,7 +412,7 @@ const PrivateMessageRow = memo(({
             {!!displayText && (
               // 🌐 flip / Pro auto-translate in place (ChatScreen/translation).
               // A template message is already in the reader's language.
-              <TranslatableText source="private_chat"
+              <TranslatableText source="private_chat" inlineGlobe
                 text={displayText}
                 isMine={isMyMessage || !!tplId}
                 isDarkMode={isDarkMode}
