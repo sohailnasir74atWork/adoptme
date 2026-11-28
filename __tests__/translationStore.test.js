@@ -46,11 +46,11 @@ test('free player: nothing is translated automatically, a tap is', async () => {
 
 test('Pro with auto on: requests are batched into one call and never repeated', async () => {
   store.setSettings({ isPro: true, auto: true, lang: 'en' });
-  ['uno', 'dos', 'hi there', 'uno'].forEach((t) => store.request(t));
+  ['uno', 'dos', 'hijo mío', 'uno'].forEach((t) => store.request(t));
   await store._internal.flush();
   expect(translateBatch).toHaveBeenCalledTimes(1);
-  expect(translateBatch.mock.calls[0]).toEqual([['uno', 'dos', 'hi there'], 'en', ['other', 'other', 'other']]);
-  expect(store.getEntry('hi there').same).toBe(true);
+  expect(translateBatch.mock.calls[0]).toEqual([['uno', 'dos', 'hijo mío'], 'en', ['other', 'other', 'other']]);
+  expect(store.getEntry('hijo mío').same).toBe(true);
   store.request('uno');
   await store._internal.flush();
   expect(translateBatch).toHaveBeenCalledTimes(1);
@@ -145,3 +145,15 @@ test('each text carries its screen name to the server (usage stats)', async () =
   await store._internal.flush();
   expect(translateBatch.mock.calls[0][2]).toEqual(['comments', 'other']);
 });
+
+test('cost guard: an English reader does not auto-send plain English, but a tap still works', () => {
+  store.setSettings({ isPro: true, auto: true, lang: 'en' });
+  expect(store.request('anyone trading this for my dragon?')).toBe(false);
+  expect(store.getEntry('anyone trading this for my dragon?')?.status).toBe('skip');
+  expect(store.request('hola amigo')).toBe(true); // not English: still automatic
+  expect(store.request('¿Cambias tu dragón?')).toBe(true); // accents: still automatic
+  expect(store.request('anyone trading this for my dragon?', { manual: true })).toBe(true);
+  store.setSettings({ lang: 'es' });
+  expect(store.request('anyone trading this for my dragon?')).toBe(true); // a Spanish reader gets it translated
+});
+

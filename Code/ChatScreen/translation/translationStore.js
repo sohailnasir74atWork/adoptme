@@ -79,6 +79,18 @@ export function openPaywall() {
 }
 export const getPaywallRequests = () => paywallRequests;
 
+
+// Cost guard (2026-11-28 audit): automatic translation used to send every
+// bubble to Gemini, even English text for an English reader (Gemini then
+// answered "same" after being paid). For an English reader, an ASCII-only
+// text that reads as English is skipped in auto mode; the 🌐 tap still works.
+const EN_WORDS = /\b(the|an|and|or|is|are|was|you|it|to|of|for|in|on|my|me|your|this|that|what|how|who|have|has|do|does|can|will|not|yes|ok|okay|hi|hello|thanks|thank|ty|lol|pls|plz|please|trade|trading|want|need|got|anyone|any|offer|offers|value|worth|good|nice|bro|sure|gg|im|i'm|dont|don't)\b/i;
+const looksLikeEnglish = (text) => {
+  const s = String(text || '');
+  if (!/^[\x00-\x7F]*$/.test(s)) return false; // accents or other scripts: not English
+  return EN_WORDS.test(s);
+};
+
 /**
  * Queue `text` for translation into the reader's language.
  * Returns false when nothing was queued (already known, not translatable,
@@ -97,6 +109,10 @@ export function request(text, { manual = false, src } = {}) {
     return false;
   }
   if (!manual && !isAutoOn()) return false;
+  if (!manual && /^en\b/i.test(String(settings.lang || 'en')) && looksLikeEnglish(text)) {
+    if (!cur) { entries.set(key, { status: 'skip' }); emit(key); }
+    return false;
+  }
   entries.set(key, { status: 'loading', manual });
   emit(key);
   queue.set(key, { text, manual, src });

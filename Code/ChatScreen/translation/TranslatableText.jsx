@@ -99,7 +99,7 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
         <Text style={[small, { color: link }]}>{t('chat.tr.retry')}</Text>
       </TouchableOpacity>
     );
-  } else if ((!status && !auto) || autoFailed) {
+  } else if ((!status && !auto) || autoFailed || status === 'skip') {
     // Not asked yet (free), or an automatic try failed: just the globe.
     plainGlobe = true;
     footer = (
