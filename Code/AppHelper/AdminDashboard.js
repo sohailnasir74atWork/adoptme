@@ -85,6 +85,7 @@ import { adminApplications, adminReview } from '../Helper/staffElections';
 import ElectionResultsPanel from '../Elections/ElectionResultsPanel';
 import AdminNewsTab from './AdminNewsTab';
 import CustomBadgesTab from './CustomBadgesTab';
+import ModFeedbackAdminTab from './ModFeedbackAdminTab';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -2549,6 +2550,8 @@ const AdminDashboard = () => {
           // is on the player's profile (Mod Tools ▸ Badges). MODs and admins.
           { key: 'customBadges', label: 'Custom Badges' },
           { key: 'elections',  label: 'Elections', adminOnly: true },
+          // Anonymous notes and private reports about MODs/JMDs (063).
+          { key: 'modFeedback', label: 'Mod Feedback', adminOnly: true },
           // More ▸ News posts (AdminNewsTab).
           { key: 'news',       label: 'News', adminOnly: true },
           // The app-wide on/off switches. They used to sit above every tab,
@@ -3809,6 +3812,8 @@ const AdminDashboard = () => {
         </View>
       ) : activeTab === 'customBadges' ? (
         <CustomBadgesTab db={db} uid={currentUser?.id} isAdmin={isAdmin} isDark={isDark} C={C} accent={HUE.accent} danger={HUE.danger} bottomInset={insets.bottom} />
+      ) : activeTab === 'modFeedback' && isAdmin ? (
+        <ModFeedbackAdminTab C={C} accent={HUE.accent} danger={HUE.danger} bottomInset={insets.bottom} />
       ) : activeTab === 'news' && isAdmin ? (
         <AdminNewsTab db={db} uid={currentUser?.id} C={C} accent={HUE.accent} danger={HUE.danger} bottomInset={insets.bottom} />
       ) : activeTab === 'switches' && isAdmin ? (
