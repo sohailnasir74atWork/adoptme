@@ -93,13 +93,36 @@ exports.computeFeedRanking = functions
       const posts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       console.log(`📦 Fetched ${posts.length} posts from last 48h`);
       // Who commented, for posts that have comments (8 at a time).
+      // Cost guard (audit 2026-11-28): the distinct commenters of each post
+      // are kept in RTDB feedRankingCommenters/{postId} = { n: commentCount, c: [ids] },
+      // and a post's comments are read again only when its commentCount changed.
+      // Without this every run re-read up to 300 comment docs per post.
       const commenters = {};
       const withComments = posts.filter((p) => (p.commentCount || 0) > 0);
-      for (let i = 0; i < withComments.length; i += 8) {
-        const batch = withComments.slice(i, i + 8);
+      let prev = {};
+      try { prev = (await rtdb.ref('feedRankingCommenters').once('value')).val() || {}; } catch (e) { prev = {}; }
+      const nextCache = {};
+      const stale = [];
+      withComments.forEach((p) => {
+        const hit = prev[p.id];
+        if (hit && hit.n === p.commentCount && Array.isArray(hit.c)) {
+          commenters[p.id] = hit.c;
+          nextCache[p.id] = hit;
+        } else {
+          stale.push(p);
+        }
+      });
+      for (let i = 0; i < stale.length; i += 8) {
+        const batch = stale.slice(i, i + 8);
         const ids = await Promise.all(batch.map((p) => loadCommenterIds(p.id)));
-        batch.forEach((p, k) => { commenters[p.id] = ids[k]; });
+        batch.forEach((p, k) => {
+          commenters[p.id] = ids[k];
+          if (ids[k]) nextCache[p.id] = { n: p.commentCount, c: [...new Set(ids[k].filter(Boolean))] };
+        });
       }
+      console.log(`💬 commenters: ${withComments.length - stale.length} cached, ${stale.length} re-read`);
+      // Only posts still in the 48 h window stay in the cache.
+      try { await rtdb.ref('feedRankingCommenters').set(nextCache); } catch (e) { console.warn('⚠️ commenter cache write:', e.message); }
       // ── Compute scores ──
       const scored = posts.map(post => {
         const { reactions, comments, engagement } = engagementFor(post, commenters[post.id]);
