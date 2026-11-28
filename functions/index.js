@@ -162,3 +162,13 @@ exports.banDisablesAccount = require('./banDisablesAccount').banDisablesAccount;
 const worldCup = require('./fetchWorldCupData');
 exports.fetchWorldCupDataScheduled = worldCup.fetchWorldCupDataScheduled;
 exports.updateWorldCupLeaderboard = worldCup.updateWorldCupLeaderboard;
+
+// ── Egg Dash (2026-11-27): the daily meadow run. Tickets, hatching, the pen's
+// stars and the shared Big Egg are decided here. See functions/eggDash.js.
+const eggDash = require('./eggDash');
+exports.eggDashState = eggDash.eggDashState;
+exports.eggDashStart = eggDash.eggDashStart;
+exports.eggDashFinish = eggDash.eggDashFinish;
+exports.eggDashRescue = eggDash.eggDashRescue;
+exports.eggDashCollect = eggDash.eggDashCollect;
+exports.eggDashRewarded = eggDash.eggDashRewarded;

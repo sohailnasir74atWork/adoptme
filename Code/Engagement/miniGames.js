@@ -17,10 +17,13 @@ export const GAME_ICONS = {
   showdown: require('../../assets/mini-games/showdown.png'),
   runway: require('../../assets/mini-games/runway.png'),
   value: require('../../assets/home-actions/pet-values.png'),
+  eggdash: require('../../assets/mini-games/eggdash.png'),
 };
 
 // Labels live under mini_games.<id>_name / _desc / _short in the translations.
 export const GAMES = [
+  // Egg Dash (2026-11-27): the daily meadow run (its own screen, server-checked rewards). Needs sign-in.
+  { id: 'eggdash', color: '#FF4F86', tag: 'tag_new_daily' },
   // Value Guess (2026-11-27): the daily mystery pet, the same for everyone. Guests can play.
   { id: 'value', color: '#6C4CF1', tag: 'tag_new_daily' },
   { id: 'runway', color: '#FF4F9A', tag: 'tag_create' },
@@ -37,9 +40,10 @@ export const FRIEND_GAMES = [
   { id: 'trade_showdown', icon: 'showdown', color: '#F59E0B', screen: 'TradeShowdownScreen' },
 ];
 
-/** Open a game from anywhere: Pet Runway and the Arrow Puzzle are screens, the rest open inside the Game Hub. */
+/** Open a game from anywhere: Pet Runway, Egg Dash and the Arrow Puzzle are screens, the rest open inside the Game Hub. */
 export const openMiniGame = (navigation, id) => {
   if (id === 'runway') navigation.navigate('PetRunway');
+  else if (id === 'eggdash') navigation.navigate('EggDash');
   else if (id === 'arrow') navigation.navigate('ArrowGameScreen');
   else navigation.navigate('GameHub', { open: id });
 };

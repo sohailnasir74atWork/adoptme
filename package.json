@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "runway:build": "node scripts/pet-runway/build-game.js",
+    "eggdash:build": "node scripts/egg-dash/build-game.js",
     "android": "react-native run-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",
