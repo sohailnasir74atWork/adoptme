@@ -14,6 +14,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import RNFS from 'react-native-fs';
 import { validateContent, containsLink, isAllowedLink } from '../../Helper/ContentModeration';
 import { showMessage } from 'react-native-flash-message';
+import { usePhotoEditor, EditableThumb } from '../../Helper/PhotoEditor';
 
 const BUNNY_STORAGE_HOST = 'storage.bunnycdn.com';
 const BUNNY_STORAGE_ZONE = 'post-gag';
@@ -71,6 +72,7 @@ const GroupMessageInput = ({
   const [isSending, setIsSending] = useState(false);
   const [messageCount, setMessageCount] = useState(0);
   const [imageUris, setImageUris] = useState([]); // Array to hold up to 3 images
+  const { openEditor, editorElement } = usePhotoEditor();
 
   const { localState } = useLocalState();
   const { theme, user, isAdmin, linksAllowed } = useGlobalState();
@@ -410,15 +412,13 @@ const GroupMessageInput = ({
             {t('chat.images_attached', { count: imageUris.length })}
           </Text>
           {imageUris.map((uri, index) => (
-            <TouchableOpacity
+            <EditableThumb
               key={`${uri}-${index}`}
-              onPress={() => {
-                setImageUris(prev => prev.filter((_, i) => i !== index));
-              }}
-              style={{ marginLeft: 4 }}
-            >
-              <Icon name="close-circle" size={18} color={isDark ? '#ccc' : '#555'} />
-            </TouchableOpacity>
+              uri={uri}
+              isDark={isDark}
+              onEdit={() => openEditor(uri, (edited) => setImageUris(prev => prev.map((u, i) => (i === index && u === uri ? edited : u))))}
+              onRemove={() => setImageUris(prev => prev.filter((_, i) => i !== index))}
+            />
           ))}
         </View>
       )}
@@ -448,6 +448,7 @@ const GroupMessageInput = ({
           </TouchableOpacity>
         </View>
       )}
+      {editorElement}
     </View>
   );
 };

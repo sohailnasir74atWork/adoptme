@@ -4672,5 +4672,27 @@
     },
     "egg_dash_app": {
         "sign_in": "Sign in to play Egg Dash and keep your pets and stars! 🥚"
+    },
+    "photo_editor": {
+        "edit": "Edit photo",
+        "done": "Done",
+        "cancel": "Cancel",
+        "crop": "Crop",
+        "pen": "Pen",
+        "highlight": "Highlight",
+        "free": "Free",
+        "square": "Square",
+        "rotate": "Rotate",
+        "apply": "Apply",
+        "undo": "Undo",
+        "fit": "Fit",
+        "thin": "Thin",
+        "thick": "Thick",
+        "zoom_hint": "Pinch with two fingers to zoom",
+        "discard_title": "Discard your edits?",
+        "discard": "Discard",
+        "keep_editing": "Keep editing",
+        "error_title": "Oops",
+        "save_failed": "Could not save the edit. Your original photo is kept."
     }
 }

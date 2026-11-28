@@ -4659,5 +4659,27 @@
   },
   "egg_dash_app": {
     "sign_in": "로그인하고 Egg Dash를 플레이해 펫과 별을 지키세요! 🥚"
+  },
+  "photo_editor": {
+    "edit": "사진 편집",
+    "done": "완료",
+    "cancel": "취소",
+    "crop": "자르기",
+    "pen": "펜",
+    "highlight": "형광펜",
+    "free": "자유",
+    "square": "정사각형",
+    "rotate": "회전",
+    "apply": "적용",
+    "undo": "실행 취소",
+    "fit": "맞춤",
+    "thin": "얇게",
+    "thick": "굵게",
+    "zoom_hint": "두 손가락으로 확대",
+    "discard_title": "편집 내용을 버릴까요?",
+    "discard": "버리기",
+    "keep_editing": "계속 편집",
+    "error_title": "앗",
+    "save_failed": "편집을 저장하지 못했어요. 원본 사진은 그대로예요."
   }
 }

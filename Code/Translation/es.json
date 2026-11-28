@@ -4757,5 +4757,27 @@
     },
     "egg_dash_app": {
         "sign_in": "¡Inicia sesión para jugar a Egg Dash y guardar tus mascotas y estrellas! 🥚"
+    },
+    "photo_editor": {
+        "edit": "Editar foto",
+        "done": "Listo",
+        "cancel": "Cancelar",
+        "crop": "Recortar",
+        "pen": "Lápiz",
+        "highlight": "Resaltar",
+        "free": "Libre",
+        "square": "Cuadrado",
+        "rotate": "Girar",
+        "apply": "Aplicar",
+        "undo": "Deshacer",
+        "fit": "Ajustar",
+        "thin": "Fino",
+        "thick": "Grueso",
+        "zoom_hint": "Pellizca con dos dedos para hacer zoom",
+        "discard_title": "¿Descartar los cambios?",
+        "discard": "Descartar",
+        "keep_editing": "Seguir editando",
+        "error_title": "Ups",
+        "save_failed": "No se pudo guardar la edición. Se conserva tu foto original."
     }
 }

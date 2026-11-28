@@ -4757,5 +4757,27 @@
     },
     "egg_dash_app": {
         "sign_in": "Connecte-toi pour jouer à Egg Dash et garder tes animaux et tes étoiles ! 🥚"
+    },
+    "photo_editor": {
+        "edit": "Modifier la photo",
+        "done": "OK",
+        "cancel": "Annuler",
+        "crop": "Recadrer",
+        "pen": "Stylo",
+        "highlight": "Surligner",
+        "free": "Libre",
+        "square": "Carré",
+        "rotate": "Pivoter",
+        "apply": "Appliquer",
+        "undo": "Annuler l’action",
+        "fit": "Ajuster",
+        "thin": "Fin",
+        "thick": "Épais",
+        "zoom_hint": "Pincez avec deux doigts pour zoomer",
+        "discard_title": "Abandonner les modifications ?",
+        "discard": "Abandonner",
+        "keep_editing": "Continuer",
+        "error_title": "Oups",
+        "save_failed": "Impossible d’enregistrer la modification. Ta photo d’origine est conservée."
     }
 }
