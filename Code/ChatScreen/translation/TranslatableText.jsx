@@ -16,20 +16,32 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import {
   getEntry, subscribe, subscribeGlobal, isAutoOn, isTranslatable, request, getSettings, openPaywall,
+  openLimitSheet, getQuota,
 } from './translationStore';
 import { hideTranslateTip } from '../TranslateTip';
 
 const HIT = { top: 8, bottom: 8, left: 8, right: 8 };
 
-export function showTranslationLimit(t) {
+// Free players get the limit sheet (watch an ad for 25 more / Go Pro,
+// TranslateLimitSheet); Pro keeps the plain "resets tomorrow" alert.
+export function showTranslationLimit(t, text, src) {
   if (getSettings().isPro) {
     Alert.alert(t('chat.tr.limit_title'), t('chat.tr.limit_body_pro'));
     return;
   }
+  if (text) { openLimitSheet(text, src); return; }
   Alert.alert(t('chat.tr.limit_title'), t('chat.tr.limit_body'), [
     { text: t('chat.tr.not_now'), style: 'cancel' },
     { text: t('chat.tr.go_pro'), onPress: openPaywall },
   ]);
+}
+
+// Long-press on the 🌐 (free players): how many are left and how to get more.
+export function showTranslateInfo(t) {
+  const q = getQuota();
+  const lines = [t('chat.tr.unlock_info', { free: q?.free || 25, count: q?.unlockAmount || 25 })];
+  if (q) lines.unshift(t('chat.tr.left_today', { count: q.remaining }));
+  Alert.alert(t('chat.tr.translate'), lines.join('\n\n'));
 }
 
 // `source`: the screen name sent with the request for the usage stats.
@@ -57,7 +69,7 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
 
   const tap = () => {
     hideTranslateTip(); // they found the 🌐: the one-time tip is done
-    if (!request(text, { manual: true, src: source }) && getEntry(text)?.status === 'limit') showTranslationLimit(t);
+    if (!request(text, { manual: true, src: source }) && getEntry(text)?.status === 'limit') showTranslationLimit(t, text, source);
     setShowOriginal(false);
   };
 
@@ -105,6 +117,7 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
     footer = (
       <TouchableOpacity
         onPress={tap}
+        onLongPress={getSettings().isPro ? undefined : () => showTranslateInfo(t)}
         hitSlop={HIT}
         style={[styles.row, { alignSelf: 'flex-start' }]}
         accessibilityRole="button"
@@ -115,7 +128,8 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
     );
   } else if (status === 'limit') {
     footer = (
-      <TouchableOpacity onPress={() => showTranslationLimit(t)} hitSlop={HIT} style={styles.row}>
+      // After an unlock the same tap translates; still at the limit → the sheet.
+      <TouchableOpacity onPress={tap} hitSlop={HIT} style={styles.row}>
         <Icon name="language-outline" size={13} color={muted} />
         <Text style={[small, { color: muted }]}>{t('chat.tr.translate')}</Text>
       </TouchableOpacity>

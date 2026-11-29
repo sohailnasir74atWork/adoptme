@@ -6,9 +6,10 @@ jest.mock('../Code/Helper/chatTranslate', () => ({
   MAX_TEXT_CHARS: 2000,
   MAX_BATCH_CHARS: 8000,
   translateBatch: jest.fn(),
+  unlockTranslations: jest.fn(),
 }));
 
-const { translateBatch } = require('../Code/Helper/chatTranslate');
+const { translateBatch, unlockTranslations } = require('../Code/Helper/chatTranslate');
 const store = require('../Code/ChatScreen/translation/translationStore');
 
 const ok = (texts) => ({
@@ -21,6 +22,7 @@ const ok = (texts) => ({
 beforeEach(() => {
   store._internal.reset();
   translateBatch.mockReset();
+  unlockTranslations.mockReset();
   translateBatch.mockImplementation(async (texts) => ok(texts));
 });
 
@@ -157,3 +159,78 @@ test('cost guard: an English reader does not auto-send plain English, but a tap 
   expect(store.request('anyone trading this for my dragon?')).toBe(true); // a Spanish reader gets it translated
 });
 
+
+// ── Rewarded unlocks (2026-11-29) ──────────────────────────────────────
+
+const Q = (over = {}) => ({ free: 25, remaining: 0, limit: 25, canUnlock: true, unlockAmount: 25, unlocksLeft: 20, ...over });
+const limitReply = (texts, quota = Q()) => ({ status: 'limit', items: texts.map(() => null), remaining: 0, unlimited: false, quota });
+
+test('the free allowance from the server is kept for the sheet and the 🌐 info', async () => {
+  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  translateBatch.mockImplementationOnce(async (texts) => ({ ...ok(texts), quota: Q({ remaining: 24 }) }));
+  store.request('hola', { manual: true });
+  await store._internal.flush();
+  expect(store.getQuota()).toEqual(Q({ remaining: 24 }));
+});
+
+test('limit → sheet → unlock → the tapped message translates again', async () => {
+  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  translateBatch.mockImplementationOnce(async (texts) => limitReply(texts));
+  store.request('hola', { manual: true, src: 'community_chat' });
+  await store._internal.flush();
+  expect(store.getEntry('hola').status).toBe('limit');
+  expect(store.limitReachedToday()).toBe(true);
+  expect(store.request('hola', { manual: true })).toBe(false); // still limited
+
+  store.openLimitSheet('hola', 'community_chat');
+  expect(store.getSheet()).toEqual({ text: 'hola', src: 'community_chat' });
+
+  unlockTranslations.mockResolvedValueOnce({ status: 'ok', quota: Q({ remaining: 25, limit: 50, unlocksLeft: 19 }) });
+  await expect(store.unlockMore()).resolves.toBe('ok');
+  expect(store.limitReachedToday()).toBe(false);
+  expect(store.getQuota().limit).toBe(50);
+  store.closeLimitSheet();
+  expect(store.getSheet()).toBeNull();
+
+  expect(store.request('hola', { manual: true, src: 'community_chat' })).toBe(true);
+  await store._internal.flush();
+  expect(store.getEntry('hola').status).toBe('done');
+  expect(translateBatch).toHaveBeenLastCalledWith(['hola'], 'en', ['community_chat']);
+});
+
+test('unlock refused: cap keeps the limit, not_needed lifts it, a network failure keeps it', async () => {
+  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  translateBatch.mockImplementation(async (texts) => limitReply(texts));
+  store.request('hola', { manual: true });
+  await store._internal.flush();
+
+  unlockTranslations.mockResolvedValueOnce({ status: 'refused', why: 'unlock_cap', quota: Q({ canUnlock: false, unlocksLeft: 0 }) });
+  await expect(store.unlockMore()).resolves.toBe('unlock_cap');
+  expect(store.limitReachedToday()).toBe(true);
+  expect(store.getQuota().canUnlock).toBe(false);
+
+  unlockTranslations.mockResolvedValueOnce({ status: 'failed' });
+  await expect(store.unlockMore()).resolves.toBe('failed');
+  expect(store.limitReachedToday()).toBe(true);
+
+  unlockTranslations.mockResolvedValueOnce({ status: 'refused', why: 'not_needed', quota: Q({ remaining: 30 }) });
+  await expect(store.unlockMore()).resolves.toBe('ok');
+  expect(store.limitReachedToday()).toBe(false);
+});
+
+test('old server (no unlock fields) → no quota, so the sheet offers only Go Pro', async () => {
+  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  translateBatch.mockImplementationOnce(async (texts) => limitReply(texts, null));
+  store.request('hola', { manual: true });
+  await store._internal.flush();
+  expect(store.getQuota()).toBeNull();
+});
+
+test('watch-ad outcome: only an earned ad that the server accepted retries', () => {
+  expect(store.unlockOutcome('earned', 'ok')).toEqual({ retry: true });
+  expect(store.unlockOutcome('unavailable', null)).toEqual({ msg: 'chat.tr.unlock_no_ad' });
+  expect(store.unlockOutcome('closed', null)).toEqual({ msg: 'chat.tr.unlock_not_finished' });
+  expect(store.unlockOutcome('earned', 'unlock_cap')).toEqual({ msg: null });
+  expect(store.unlockOutcome('earned', 'too_soon')).toEqual({ msg: 'chat.tr.unlock_failed' });
+  expect(store.unlockOutcome('earned', 'failed')).toEqual({ msg: 'chat.tr.unlock_failed' });
+});

@@ -1542,7 +1542,18 @@
             "auto_off": "Désactivée : touche 🌐 sous un message pour le traduire.",
             "auto_pro_title": "La traduction automatique est réservée aux Pro",
             "auto_pro_body": "Pro traduit automatiquement chaque message dans ta langue. Tu peux toujours toucher 🌐 sous un message pour le traduire.",
-            "tip": "Astuce : touche 🌐 sous un message pour le traduire."
+            "tip": "Astuce : touche 🌐 sous un message pour le traduire.",
+            "unlock_title": "Traductions gratuites épuisées",
+            "unlock_body": "Tu as utilisé tes traductions gratuites. Regarde une courte pub pour en débloquer {{count}} de plus.",
+            "unlock_cap_body": "Tu as débloqué toutes les traductions en plus pour aujourd'hui. Passe Pro pour en avoir plus, ou reviens demain.",
+            "unlock_info": "{{free}} traductions gratuites par jour, +{{count}} pour chaque courte pub.",
+            "unlock_watch": "Regarder la pub",
+            "unlock_loading": "Chargement de la pub…",
+            "unlock_no_ad": "Aucune pub n'est disponible pour le moment. Réessaie dans une minute.",
+            "unlock_not_finished": "La pub a été fermée avant la fin, donc rien n'a été débloqué.",
+            "unlock_failed": "Impossible de débloquer pour le moment. Réessaie.",
+            "left_today": "Traductions restantes aujourd'hui : {{count}}",
+            "tip_free": "Astuce : touche 🌐 sous un message pour le traduire. {{free}} gratuites par jour, et une courte pub en débloque {{count}} de plus."
         }
     },
     "first": {

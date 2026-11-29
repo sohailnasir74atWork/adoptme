@@ -9,6 +9,7 @@
  * only — until the X or the first 🌐 tap hides it.
  * 2026-11-27: translation moved from the message menu to a 🌐 under each
  * bubble (ChatScreen/translation); new flag so everyone sees the new tip once.
+ * 2026-11-29: free players' tip also says 25 a day + a short ad for 25 more.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -17,6 +18,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { useGlobalState } from '../GlobelStats';
 import { useLocalState } from '../LocalGlobelStats';
+import { getQuota } from './translation/translationStore';
 
 // 'unknown' until the first chat mounts this session, then 'show' or 'hidden'.
 let sessionState = 'unknown';
@@ -56,7 +58,9 @@ const TranslateTip = () => {
     <View style={[styles.tip, dark ? styles.tipDark : styles.tipLight]}>
       <Icon name="language-outline" size={16} color={fg} />
       <Text style={[styles.text, { color: fg }]}>
-        {t('chat.tr.tip')}
+        {localState?.isPro
+          ? t('chat.tr.tip')
+          : t('chat.tr.tip_free', { free: getQuota()?.free || 25, count: getQuota()?.unlockAmount || 25 })}
       </Text>
       <TouchableOpacity onPress={hideTranslateTip} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('feed.close')}>
         <Icon name="close" size={16} color={fg} />
