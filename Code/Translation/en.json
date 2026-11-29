@@ -1538,6 +1538,10 @@
             "auto_pro_title": "Auto-translate is a Pro feature",
             "auto_pro_body": "Pro translates every message into your language automatically. You can still tap 🌐 on any message to translate it.",
             "tip": "Tip: tap 🌐 under a message to translate it."
+        },
+        "stickers": {
+            "title": "Stickers",
+            "pack_classic": "Classic"
         }
     },
     "first": {
@@ -4805,5 +4809,27 @@
         "err_reason_other": "Tell the admin why (at least {{count}} characters).",
         "err_generic": "Something went wrong. Try again.",
         "err_network": "Check your connection and try again."
+    },
+    "photo_editor": {
+        "edit": "Edit photo",
+        "done": "Done",
+        "cancel": "Cancel",
+        "crop": "Crop",
+        "pen": "Pen",
+        "highlight": "Highlight",
+        "free": "Free",
+        "square": "Square",
+        "rotate": "Rotate",
+        "apply": "Apply",
+        "undo": "Undo",
+        "fit": "Fit",
+        "thin": "Thin",
+        "thick": "Thick",
+        "zoom_hint": "Pinch with two fingers to zoom",
+        "discard_title": "Discard your edits?",
+        "discard": "Discard",
+        "keep_editing": "Keep editing",
+        "error_title": "Oops",
+        "save_failed": "Could not save the edit. Your original photo is kept."
     }
 }

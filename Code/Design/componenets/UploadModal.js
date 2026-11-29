@@ -28,6 +28,7 @@ import { validateContent } from '../../Helper/ContentModeration';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { trackGrowthEvent } from '../../Helper/growthAnalytics';
+import { usePhotoEditor, EditPhotoButton } from '../../Helper/PhotoEditor';
 
 // Stored tag value (English, saved to Firestore) → translated label key
 const POST_TAGS = [
@@ -57,6 +58,7 @@ const UploadModal = ({ visible, onClose, onUpload, user }) => {
   const insets = useSafeAreaInsets();
   const [desc, setDesc] = useState('');
   const [imageUris, setImageUris] = useState([]);
+  const { openEditor, editorElement } = usePhotoEditor();
   const [loading, setLoading] = useState(false);
   const [selectedTags, setSelectedTags] = useState(['Discussion']);
   const { currentUserEmail, appdatabase, isUserBlocked, strikeInfo, deviceBanInfo } = useGlobalState();
@@ -422,6 +424,9 @@ const UploadModal = ({ visible, onClose, onUpload, user }) => {
                       <View style={themedStyles.imageCountBadge}>
                         <Text style={themedStyles.imageCountText}>{idx + 1}</Text>
                       </View>
+                      <EditPhotoButton
+                        onPress={() => openEditor(uri, (edited) => setImageUris((prev) => prev.map((u, i) => (i === idx && u === uri ? edited : u))))}
+                      />
                     </View>
                   ))}
                   {imageUris.length < MAX_IMAGES && (
@@ -459,6 +464,7 @@ const UploadModal = ({ visible, onClose, onUpload, user }) => {
           </View>
         </ConditionalKeyboardWrapper>
       </View>
+      {editorElement}
     </Modal>
   );
 };

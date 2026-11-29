@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, TextInput, TouchableOpacity, Text, Modal, StyleSheet, Image, ScrollView } from 'react-native';
+import { View, TextInput, TouchableOpacity, Text } from 'react-native';
+import StickerPicker from '../Stickers/StickerPicker';
 import { getStyles } from './../Style';
 import Icon from 'react-native-vector-icons/Ionicons';
 import config from '../../Helper/Environment';
 import { useHaptic } from '../../Helper/HepticFeedBack';
-import { useModalWindowInsets } from '../../Helper/useNavBarInset';
 import { useTranslation } from 'react-i18next';
 import { useLocalState } from '../../LocalGlobelStats';
 import InterstitialAdManager from '../../Ads/IntAd';
@@ -14,40 +14,6 @@ import { validateContent } from '../../Helper/ContentModeration';
 import { MAX_MESSAGE_LENGTH, capMessageText } from '../ChatHelper';
 import { showMessage } from 'react-native-flash-message';
 
-// ✅ Move Emojies array outside component to prevent recreation
-const Emojies = [
-  'pic_1.png',
-  'pic_2.png',
-  'pic_3.png',
-  'pic_4.png',
-  'pic_5.png',
-  'pic_6.png',
-  'pic_7.png',
-  'pic_8.png',
-  'pic_9.png',
-  'pic_10.png',
-  'pic_11.png',
-  'pic_12.png',
-  'pic_13.png',
-  'pic_14.png',
-  'pic_15.png',
-  'pic_16.png',
-  'pic_17.png',
-  'pic_18.png',
-  'pic_19.png',
-  'pic_20.png',
-  'pic_21.png',
-  'pic_22.png',
-  'pic_23.png',
-  'pic_24.png',
-  'pic_25.png',
-  'pic_26.png',
-  'pic_27.png',
-  'pic_28.png',
-  'pic_29.png',
-  'pic_30.png',
-  'pic_31.png',
-];
 
 const MessageInput = ({
   handleSendMessage,
@@ -80,8 +46,6 @@ const MessageInput = ({
   const canBypassModeration = !!isAdmin || (!!user?.isModerator && !user?.isBabyMod);
   const isDark = theme === 'dark';
   const [showEmojiPopup, setShowEmojiPopup] = useState(false);
-  // The emoji sheet sits under Android's nav bar / the iOS home indicator.
-  const insets = useModalWindowInsets();
 
   // ✅ Memoize computed values
   const hasFruits = useMemo(() => Array.isArray(selectedFruits) && selectedFruits.length > 0, [selectedFruits]);
@@ -246,74 +210,13 @@ const MessageInput = ({
           </TouchableOpacity>
         </View>
       )}
-      <Modal visible={showEmojiPopup} transparent animationType="slide">
-        <TouchableOpacity
-          style={modalStyles.backdrop}
-          onPress={() => setShowEmojiPopup(false)}
-          activeOpacity={1}
-        >
-          <View style={[modalStyles.sheet, { backgroundColor: isDark ? '#1e293b' : '#fff', paddingBottom: 20 + insets.bottom }]} onStartShouldSetResponder={() => true}>
-            <ScrollView
-              style={modalStyles.emojiScrollContainer}
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={modalStyles.emojiListContainer}>
-                {Emojies.map((item) => {
-                  if (!item || typeof item !== 'string') return null;
-                  const emojiUrl = `https://bloxfruitscalc.com/wp-content/uploads/2025/Emojies/${item}`;
-                  return (
-                    <TouchableOpacity
-                      key={item}
-                      onPress={() => selectEmoji(emojiUrl)}
-                      style={modalStyles.emojiContainer}
-                    >
-                      <Image resizeMethod="resize"
-                        source={{ uri: emojiUrl }}
-                        style={modalStyles.emojiImage}
-                      />
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <StickerPicker
+        visible={showEmojiPopup}
+        onClose={() => setShowEmojiPopup(false)}
+        onSelect={selectEmoji}
+        isDark={isDark}
+      />
     </View>
   );
 };
-const modalStyles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.35)',
-  },
-  sheet: {
-    padding: 20,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '50%',
-  },
-  emojiScrollContainer: {
-    maxHeight: 200,
-  },
-  emojiListContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginTop: 10,
-  },
-  emojiContainer: {
-    margin: 10,
-    width: 25,
-    height: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emojiImage: {
-    width: 25,
-    height: 25,
-    borderRadius: 8,
-  },
-});
 export default React.memo(MessageInput);

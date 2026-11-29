@@ -1557,6 +1557,10 @@
             "auto_pro_title": "La traduction automatique est réservée aux Pro",
             "auto_pro_body": "Pro traduit automatiquement chaque message dans ta langue. Tu peux toujours toucher 🌐 sous un message pour le traduire.",
             "tip": "Astuce : touche 🌐 sous un message pour le traduire."
+        },
+        "stickers": {
+            "title": "Stickers",
+            "pack_classic": "Classiques"
         }
     },
     "first": {
@@ -4890,5 +4894,27 @@
         "err_reason_other": "Explique pourquoi à l'admin (au moins {{count}} caractères).",
         "err_generic": "Un problème est survenu. Réessaie.",
         "err_network": "Vérifie ta connexion et réessaie."
+    },
+    "photo_editor": {
+        "edit": "Modifier la photo",
+        "done": "OK",
+        "cancel": "Annuler",
+        "crop": "Recadrer",
+        "pen": "Stylo",
+        "highlight": "Surligner",
+        "free": "Libre",
+        "square": "Carré",
+        "rotate": "Pivoter",
+        "apply": "Appliquer",
+        "undo": "Annuler l’action",
+        "fit": "Ajuster",
+        "thin": "Fin",
+        "thick": "Épais",
+        "zoom_hint": "Pincez avec deux doigts pour zoomer",
+        "discard_title": "Abandonner les modifications ?",
+        "discard": "Abandonner",
+        "keep_editing": "Continuer",
+        "error_title": "Oups",
+        "save_failed": "Impossible d’enregistrer la modification. Ta photo d’origine est conservée."
     }
 }
