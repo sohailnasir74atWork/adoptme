@@ -29,6 +29,25 @@
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
 const { getSupabaseAdmin } = require('./_supabaseAdmin');
+const { langOf } = require('./_pushLang');
+
+// Members' push languages, kept 10 minutes per warm instance (2026-11-29):
+// a busy group re-sends to the same members every few seconds, and reading
+// every member's users/{uid}/lang on every message doubled this function's
+// time (0.55 s → 1.1 s). A language change reaches group pushes within
+// 10 minutes. Capped so a long-lived instance can't grow without bound.
+const LANG_CACHE_MS = 10 * 60 * 1000;
+const LANG_CACHE_MAX = 5000;
+const _langCache = new Map(); // uid → { lang, at }
+const cachedLangOf = async (uid, now = Date.now()) => {
+  const hit = _langCache.get(uid);
+  if (hit && now - hit.at < LANG_CACHE_MS) return hit.lang;
+  const lang = await langOf(uid);
+  if (_langCache.size >= LANG_CACHE_MAX) _langCache.delete(_langCache.keys().next().value);
+  _langCache.set(uid, { lang, at: now });
+  return lang;
+};
+const { chatT, chatPreview } = require('./_pushTexts');
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -55,14 +74,8 @@ function validateWebhookOrSend(req, res) {
   return record;
 }
 
-function previewFor(r) {
-  if (r.text && String(r.text).trim()) return r.text;
-  if (r.image_url || (Array.isArray(r.image_urls) && r.image_urls.length > 0)) return '📷 Photo';
-  if (Array.isArray(r.fruits) && r.fruits.length > 0) {
-    return r.fruits.length === 1 ? '🐾 Sent a pet' : `🐾 Sent ${r.fruits.length} pets`;
-  }
-  return 'New message';
-}
+// Preview text in the recipient's language (functions/_pushTexts.js).
+const previewFor = (r, lang) => chatPreview(r, lang);
 
 exports.notifyGroupMessage = functions
   .runWith({
@@ -116,7 +129,8 @@ exports.notifyGroupMessage = functions
       ]);
 
       const mutedSet = new Set();
-      let groupName = groupData.name || 'Group Chat';
+      // No name anywhere → 'Group Chat' in each recipient's language below.
+      let groupName = groupData.name || '';
       for (const r of metaResult?.data || []) {
         if (r.muted) mutedSet.add(r.user_id);
         if (r.group_name) groupName = r.group_name;
@@ -135,77 +149,83 @@ exports.notifyGroupMessage = functions
         return;
       }
 
-      // Parallel fcmToken + per-user notificationSettings reads. One bad
-      // record shouldn't kill the rest.
+      // Parallel fcmToken + per-user notificationSettings + app language
+      // reads. One bad record shouldn't kill the rest (langOf never throws).
       const userReads = await Promise.all(
         wantTokenFor.map((uid) =>
           Promise.all([
             admin.database().ref(`/users/${uid}/fcmToken`).once('value').catch(() => null),
             admin.database().ref(`/users/${uid}/notificationSettings`).once('value').catch(() => null),
-          ]).then(([tokenSnap, prefsSnap]) => ({
+            cachedLangOf(uid),
+          ]).then(([tokenSnap, prefsSnap, lang]) => ({
             uid,
             token: tokenSnap?.val(),
             prefs: prefsSnap?.val() || {},
+            lang,
           })),
         ),
       );
 
-      const tokens = [];
+      // One multicast per language.
+      const tokensByLang = new Map();
       const tokensToUid = new Map();
       for (const u of userReads) {
         if (u.prefs && u.prefs.groupChatNotifications === false) continue;
         if (!u.token || typeof u.token !== 'string') continue;
-        tokens.push(u.token);
+        if (!tokensByLang.has(u.lang)) tokensByLang.set(u.lang, []);
+        tokensByLang.get(u.lang).push(u.token);
         tokensToUid.set(u.token, u.uid);
       }
-      if (tokens.length === 0) {
+      if (tokensByLang.size === 0) {
         res.status(200).send('Skipped: no fcm tokens');
         return;
       }
 
-      const senderName = record.sender_name || 'Someone';
-      const messageBody = previewFor(record);
-
       // sendEachForMulticast handles per-token errors so one bad token
       // doesn't tank the rest of the fan-out.
-      const result = await admin.messaging().sendEachForMulticast({
-        tokens,
-        notification: {
-          title: groupName,
-          body: `${senderName}: ${messageBody}`,
-        },
-        data: {
-          type: 'groupChat',
-          groupId: String(groupId),
-          senderId: String(senderId),
-          messageId: String(record.id || ''),
-          timestamp: record.created_at
-            ? String(Date.parse(record.created_at))
-            : String(Date.now()),
-        },
-        android: {
-          priority: 'high',
-          notification: { channelId: 'default', sound: 'default' },
-        },
-        apns: {
-          payload: { aps: { sound: 'default', badge: 1 } },
-        },
-      });
-
-      // Prune dead tokens — same behaviour the old function had per-token.
-      if (result?.responses) {
-        const cleanup = [];
-        result.responses.forEach((resp, i) => {
-          if (resp.success) return;
-          const code = resp.error?.code;
-          if (code === 'messaging/invalid-registration-token'
-           || code === 'messaging/registration-token-not-registered') {
-            const uid = tokensToUid.get(tokens[i]);
-            if (uid) cleanup.push(admin.database().ref(`/users/${uid}/fcmToken`).remove().catch(() => {}));
-          }
+      const sendForLang = async (lang, tokens) => {
+        const senderName = record.sender_name || chatT(lang, 'someone');
+        const messageBody = previewFor(record, lang);
+        const result = await admin.messaging().sendEachForMulticast({
+          tokens,
+          notification: {
+            title: groupName || chatT(lang, 'groupChat'),
+            body: `${senderName}: ${messageBody}`,
+          },
+          data: {
+            type: 'groupChat',
+            groupId: String(groupId),
+            senderId: String(senderId),
+            messageId: String(record.id || ''),
+            timestamp: record.created_at
+              ? String(Date.parse(record.created_at))
+              : String(Date.now()),
+          },
+          android: {
+            priority: 'high',
+            notification: { channelId: 'default', sound: 'default' },
+          },
+          apns: {
+            payload: { aps: { sound: 'default', badge: 1 } },
+          },
         });
-        if (cleanup.length > 0) await Promise.all(cleanup);
-      }
+
+        // Prune dead tokens — same behaviour the old function had per-token.
+        if (result?.responses) {
+          const cleanup = [];
+          result.responses.forEach((resp, i) => {
+            if (resp.success) return;
+            const code = resp.error?.code;
+            if (code === 'messaging/invalid-registration-token'
+             || code === 'messaging/registration-token-not-registered') {
+              const uid = tokensToUid.get(tokens[i]);
+              if (uid) cleanup.push(admin.database().ref(`/users/${uid}/fcmToken`).remove().catch(() => {}));
+            }
+          });
+          if (cleanup.length > 0) await Promise.all(cleanup);
+        }
+      };
+      await Promise.all([...tokensByLang].map(([lang, tokens]) => sendForLang(lang, tokens)));
 
       res.status(200).send('OK');
     } catch (err) {
@@ -213,3 +233,6 @@ exports.notifyGroupMessage = functions
       res.status(500).send('Error');
     }
   });
+
+// Tests only (not a deployed function).
+exports._langCache = { cachedLangOf, _langCache, LANG_CACHE_MS };

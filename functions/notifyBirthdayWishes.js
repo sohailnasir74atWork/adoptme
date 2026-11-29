@@ -6,7 +6,8 @@
  *                       "🎉 You got 12 birthday wishes!"
  * Every 10 minutes it asks Supabase (birthday_wish_push_batch) which pushes
  * are due; claiming marks them, so a retried run never sends twice. Both open
- * the Birthdays screen. Language: squad_codes.lang, else English.
+ * the Birthdays screen. Language: the app's users/{uid}/lang when saved,
+ * else squad_codes.lang, else English.
  *
  * Thank-yous (supabase/056): when a birthday player taps "Thank everyone",
  * each wisher gets ONE push per day however many players thank them:
@@ -19,6 +20,7 @@
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
 const { getSupabaseAdmin } = require('./_supabaseAdmin');
+const { savedLangOf } = require('./_pushTexts');
 
 const BATCH = 500;
 
@@ -61,9 +63,13 @@ async function langsFor(supabase, uids) {
 }
 
 async function sendOne(db, row, lang) {
-  const token = (await db.ref(`users/${row.uid}/fcmToken`).once('value')).val();
+  const [tokenSnap, savedLang] = await Promise.all([
+    db.ref(`users/${row.uid}/fcmToken`).once('value'),
+    savedLangOf(row.uid, db), // null when none saved; never throws
+  ]);
+  const token = tokenSnap.val();
   if (!token || typeof token !== 'string') return false;
-  const copy = COPY[lang] || COPY.en;
+  const copy = COPY[savedLang || lang] || COPY.en;
   const notification = row.kind === 'first' ? copy.first(cleanName(row.from_name))
     : row.kind === 'thanks' ? copy.thanks(cleanName(row.from_name), row.others || 0)
       : copy.summary(row.wishes);

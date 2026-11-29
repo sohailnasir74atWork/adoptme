@@ -13,6 +13,8 @@
 
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
+const { langOf } = require('./_pushLang');
+const { commentT, commentMessage, postSnippet } = require('./_pushTexts');
 
 // Initialize admin if not already initialized
 if (!admin.apps.length) {
@@ -44,10 +46,7 @@ exports.notifyPostComment = functions.firestore
 
       const postData = postDoc.data();
       const postCreatorId = postData.userId;
-      const postDescription = postData.desc || postData.description || 'a post';
-      const shortDescription = postDescription.length > 50
-        ? postDescription.substring(0, 50) + '...'
-        : postDescription;
+      // Post text ("a post" when empty) is filled per recipient language below.
 
       console.log(`✅ Post found. Creator: ${postCreatorId}, New commenter: ${newCommenterId}`);
 
@@ -129,10 +128,12 @@ exports.notifyPostComment = functions.firestore
         Promise.all([
           admin.database().ref(`/users/${userId}/fcmToken`).once('value'),
           admin.database().ref(`/users/${userId}/notificationSettings`).once('value'),
-        ]).then(([fcmTokenSnap, prefsSnap]) => ({
+          langOf(userId), // app language, 'en' when none saved; never throws
+        ]).then(([fcmTokenSnap, prefsSnap, lang]) => ({
           userId,
           fcmToken: fcmTokenSnap.val(),
           prefs: prefsSnap.val() || {},
+          lang,
         }))
       );
 
@@ -142,7 +143,7 @@ exports.notifyPostComment = functions.firestore
       const notificationPromises = [];
 
       for (const userData of userDataArray) {
-        const { userId, fcmToken, prefs } = userData;
+        const { userId, fcmToken, prefs, lang } = userData;
 
         if (userId === newCommenterId) continue;
 
@@ -162,25 +163,23 @@ exports.notifyPostComment = functions.firestore
         const isCommenter = commenterIds.has(userId);
         const isLiker = likerIds.has(userId);
 
-        let notificationTitle;
-        let notificationBody;
         let role;
 
         if (isCreator) {
           role = 'creator';
-          notificationTitle = 'New Comment on Your Post';
-          notificationBody = `${newCommenterName} commented on your post: "${shortDescription}"`;
         } else if (isCommenter) {
           role = 'commenter';
-          notificationTitle = 'New Comment on Post';
-          notificationBody = `${newCommenterName} also commented on "${shortDescription}"`;
         } else if (isLiker) {
           role = 'liker';
-          notificationTitle = 'New Comment on Post You Liked';
-          notificationBody = `${newCommenterName} commented on a post you liked: "${shortDescription}"`;
         } else {
           continue;
         }
+
+        // Text in the recipient's language (functions/_pushTexts.js COMMENT).
+        const { title: notificationTitle, body: notificationBody } = commentMessage(lang, role, {
+          name: commentData.displayName || commentT(lang, 'someone'),
+          desc: postSnippet(postData, lang),
+        });
 
         console.log(`📡 Preparing notification for user ${userId} (${role})`);
 

@@ -20,9 +20,13 @@ import {
 } from '@react-native-firebase/database';
 
 import { generateOnePieceUsername } from './Helper/RendomNamegen';
+import { syncPushLanguage } from './Helper/pushLanguage';
 
 // ✅ Modular Database usage
 export const saveTokenToDatabase = async (token, currentUserId) => {
+  // Push language next to the token (Helper/pushLanguage.js): written only
+  // when it changed, so the server can send this player's pushes in their language.
+  if (currentUserId) syncPushLanguage(currentUserId);
   if (!currentUserId || !token) {
     // console.warn('⚠️ Invalid inputs: Cannot save FCM token.');
     return;

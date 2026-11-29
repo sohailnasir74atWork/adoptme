@@ -27,6 +27,7 @@
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
 const { getSupabaseAdmin } = require('./_supabaseAdmin');
+const { savedLangOf } = require('./_pushTexts');
 
 if (!admin.apps.length) admin.initializeApp();
 
@@ -60,6 +61,10 @@ const COPY = {
   ar: {
     mod: { title: '🛡️ أصبحت مشرفًا!', body: 'اختارك اللاعبون بأصواتهم وأكدت الإدارة مقعدك. تستمر ولايتك حتى {date}. اضغط لترى فريقك وقواعد المشرفين.' },
     jmd: { title: '🛡️ أصبحت مشرفًا مبتدئًا!', body: 'اختارك اللاعبون بأصواتهم وأكدت الإدارة مقعدك. تستمر ولايتك حتى {date}. اضغط لترى فريقك وقواعد المشرفين المبتدئين.' },
+  },
+  ko: {
+    mod: { title: '🛡️ 이제 관리자예요!', body: '플레이어 투표로 뽑혔고 운영진이 자리를 확정했어요. 임기는 {date}까지예요. 눌러서 팀과 관리자 규칙을 확인해 보세요.' },
+    jmd: { title: '🛡️ 이제 주니어 관리자예요!', body: '플레이어 투표로 뽑혔고 운영진이 자리를 확정했어요. 임기는 {date}까지예요. 눌러서 팀과 주니어 관리자 규칙을 확인해 보세요.' },
   },
 };
 
@@ -129,10 +134,19 @@ async function sendPush(db, uid, token, notification, tag) {
 
 async function pushWinner(db, supabase, uid, role, until) {
   try {
-    const token = (await db.ref(`users/${uid}/fcmToken`).once('value')).val();
+    // Language: the app's users/{uid}/lang when saved (read with the token),
+    // else squad_codes.lang, else English.
+    const [tokenSnap, savedLang] = await Promise.all([
+      db.ref(`users/${uid}/fcmToken`).once('value'),
+      savedLangOf(uid, db), // null when none saved; never throws
+    ]);
+    const token = tokenSnap.val();
     if (!token || typeof token !== 'string') return;
-    const { data } = await supabase.from('squad_codes').select('lang').eq('uid', uid).maybeSingle();
-    const lang = COPY[data?.lang] ? data.lang : 'en';
+    let lang = savedLang && COPY[savedLang] ? savedLang : null;
+    if (!lang) {
+      const { data } = await supabase.from('squad_codes').select('lang').eq('uid', uid).maybeSingle();
+      lang = COPY[data?.lang] ? data.lang : 'en';
+    }
     const c = COPY[lang][role];
     await sendPush(db, uid, token, { title: c.title, body: c.body.replace('{date}', fmtDate(until, lang)) }, 'elections');
   } catch (e) {

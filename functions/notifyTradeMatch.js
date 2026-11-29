@@ -20,6 +20,7 @@
 
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
+const { savedLangOf } = require('./_pushTexts');
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -57,6 +58,11 @@ const COPY = {
     title: '🎯 حيوانك الحلم متاح للتبادل!',
     body: '{name} يعرض {pet} للتبادل. اضغط لترى التطابق.',
     someone: 'أحد التجار',
+  },
+  ko: {
+    title: '🎯 꿈의 펫이 거래에 올라왔어요!',
+    body: '{name}의 {pet} 거래가 올라왔어요! 눌러서 매치를 확인해 보세요.',
+    someone: '다른 트레이더',
   },
 };
 
@@ -99,14 +105,19 @@ exports.notifyTradeMatch = functions
 
     const toUid = String(record.recipient_uid);
     try {
-      const tokenSnap = await admin.database().ref(`users/${toUid}/fcmToken`).once('value');
+      // Language: the app's users/{uid}/lang when saved, else the row's lang
+      // (trade_inventory), else English. Read with the token; never throws.
+      const [tokenSnap, savedLang] = await Promise.all([
+        admin.database().ref(`users/${toUid}/fcmToken`).once('value'),
+        savedLangOf(toUid),
+      ]);
       const token = tokenSnap.val();
       if (!token || typeof token !== 'string') {
         res.status(200).send('No token');
         return;
       }
 
-      const { title, body } = buildMessage(record);
+      const { title, body } = buildMessage(savedLang ? { ...record, lang: savedLang } : record);
       try {
         await admin.messaging().send({
           token,

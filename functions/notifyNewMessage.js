@@ -34,6 +34,8 @@
 const admin = require("firebase-admin");
 const functions = require("firebase-functions/v1");
 const { getSupabaseAdmin } = require("./_supabaseAdmin");
+const { langOf } = require('./_pushLang');
+const { chatT, chatPreview } = require('./_pushTexts');
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -58,14 +60,8 @@ function validateWebhookOrSend(req, res) {
   return record;
 }
 
-function previewFor(r) {
-  if (r.text && String(r.text).trim()) return r.text;
-  if (r.image_url || (Array.isArray(r.image_urls) && r.image_urls.length > 0)) return '📷 Photo';
-  if (Array.isArray(r.fruits) && r.fruits.length > 0) {
-    return r.fruits.length === 1 ? '🐾 Sent a pet' : `🐾 Sent ${r.fruits.length} pets`;
-  }
-  return 'New message';
-}
+// Preview text in the recipient's language (functions/_pushTexts.js).
+const previewFor = (r, lang) => chatPreview(r, lang);
 
 exports.notifyNewMessage = functions
   .runWith({
@@ -99,7 +95,7 @@ exports.notifyNewMessage = functions
       // Parallel: RTDB reads (presence + fcmToken) and Supabase lookup
       // (muted + receiver_name in one query).
       const supabase = getSupabaseAdmin();
-      const [activeChatSnap, fcmTokenSnap, chatOffSnap, chatMetaResult] = await Promise.all([
+      const [activeChatSnap, fcmTokenSnap, chatOffSnap, chatMetaResult, lang] = await Promise.all([
         admin.database().ref(`/activeChats/${recipientId}`).once('value'),
         admin.database().ref(`/users/${recipientId}/fcmToken`).once('value'),
         // Chat-availability switches. Which one applies depends on the door the
@@ -118,6 +114,8 @@ exports.notifyNewMessage = functions
           .eq('owner_uid', recipientId)
           .eq('partner_uid', senderId)
           .maybeSingle(),
+        // Recipient's app language; 'en' when none saved. Never throws.
+        langOf(recipientId),
       ]);
 
       // Active-chat suppression: recipient is viewing this exact chat,
@@ -148,13 +146,13 @@ exports.notifyNewMessage = functions
         return;
       }
 
-      const senderName = chatMetaResult?.data?.receiver_name || 'New Message';
+      const senderName = chatMetaResult?.data?.receiver_name || chatT(lang, 'newMessageTitle');
 
       await admin.messaging().send({
         token: fcmToken,
         notification: {
           title: senderName,
-          body: previewFor(record),
+          body: previewFor(record, lang),
         },
         data: {
           type: 'private_message',

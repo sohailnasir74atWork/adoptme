@@ -20,6 +20,7 @@
 
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
+const { savedLangOf } = require('./_pushTexts');
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -70,6 +71,12 @@ const COPY = {
     member_joined: { title: '👥 {name} انضم إلى فريقك!', body: 'سيُحتسب عندما يعود غدًا. واصل دعوة أصدقائك!' },
     member_qualified: { title: '🎉 فريقك أصبح {count}!', body: '{name} أصبح محسوبًا الآن. ادعُ المزيد من أصدقائك واربح تذاكر Pro.' },
     reward: { title: '🎁 ربحت تذكرة Pro لمدة {days} {dayword}!', body: 'فريقك وصل إلى {count}. فعّلها وقتما تشاء، فهي بانتظارك في قسم الفريق.' },
+  },
+  ko: {
+    someone: '새 플레이어',
+    member_joined: { title: '👥 {name}님이 내 스쿼드에 들어왔어요!', body: '내일 다시 접속하면 인원으로 세져요. 계속 초대해 보세요!' },
+    member_qualified: { title: '🎉 스쿼드가 {count}명이 됐어요!', body: '이제 {name}님도 인원에 들어가요. 친구를 더 초대하고 Pro 패스를 받아 보세요.' },
+    reward: { title: '🎁 {days}일 Pro 패스를 받았어요!', body: '스쿼드가 {count}명이 됐어요. 원할 때 쓰세요. 스쿼드에서 기다리고 있어요.' },
   },
 };
 
@@ -127,19 +134,25 @@ exports.notifySquadEvent = functions
         console.error('[notifySquadEvent] squad_size write failed:', e.message);
       }
     }
-    const msg = buildMessage(record);
-    if (!msg) {
+    if (!buildMessage(record)) {
       res.status(200).send('Unknown kind');
       return;
     }
 
     const toUid = String(record.recipient_uid);
     try {
-      const token = (await admin.database().ref(`users/${toUid}/fcmToken`).once('value')).val();
+      // Language: the app's users/{uid}/lang when saved, else the row's lang
+      // (squad_codes), else English. Read with the token; never throws.
+      const [tokenSnap, savedLang] = await Promise.all([
+        admin.database().ref(`users/${toUid}/fcmToken`).once('value'),
+        savedLangOf(toUid),
+      ]);
+      const token = tokenSnap.val();
       if (!token || typeof token !== 'string') {
         res.status(200).send('No token');
         return;
       }
+      const msg = buildMessage(savedLang ? { ...record, lang: savedLang } : record);
       try {
         await admin.messaging().send({
           token,

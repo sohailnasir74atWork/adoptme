@@ -14,6 +14,8 @@
 
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
+const { langOf } = require('./_pushLang');
+const { reactionT, reactionMessage, postSnippet } = require('./_pushTexts');
 
 // Initialize admin if not already initialized
 if (!admin.apps.length) {
@@ -52,17 +54,17 @@ exports.notifyPostReaction = functions.firestore
 
     const postData = after;
     const postCreatorId = postData.userId;
-    const postDescription = postData.desc || postData.description || 'a post';
-    const shortDescription = postDescription.length > 50
-      ? postDescription.substring(0, 50) + '...'
-      : postDescription;
+    // Post text ("a post" when empty) is filled per recipient language below.
 
-    // Get reactor display name from RTDB
+    // Get reactor display name from RTDB. `reactorName` (English fallback)
+    // goes in `data`; the push text uses the recipient's language.
     let reactorName = 'Someone';
+    let reactorRealName = null;
     try {
       const nameSnap = await admin.database().ref(`/users/${reactorId}/displayName`).once('value');
       if (nameSnap.val()) {
         reactorName = nameSnap.val();
+        reactorRealName = reactorName;
       }
     } catch (e) {
       console.warn('Could not fetch reactor name:', e);
@@ -126,10 +128,12 @@ exports.notifyPostReaction = functions.firestore
         Promise.all([
           admin.database().ref(`/users/${userId}/fcmToken`).once('value'),
           admin.database().ref(`/users/${userId}/notificationSettings`).once('value'),
-        ]).then(([fcmTokenSnap, prefsSnap]) => ({
+          langOf(userId), // app language, 'en' when none saved; never throws
+        ]).then(([fcmTokenSnap, prefsSnap, lang]) => ({
           userId,
           fcmToken: fcmTokenSnap.val(),
           prefs: prefsSnap.val() || {},
+          lang,
         }))
       );
 
@@ -139,7 +143,7 @@ exports.notifyPostReaction = functions.firestore
       const notificationPromises = [];
 
       for (const userData of userDataArray) {
-        const { userId, fcmToken, prefs } = userData;
+        const { userId, fcmToken, prefs, lang } = userData;
 
         if (!fcmToken) {
           console.log(`⚠️ Missing FCM token for user: ${userId}`);
@@ -156,24 +160,23 @@ exports.notifyPostReaction = functions.firestore
         const isCreator = userId === postCreatorId;
         const isCommenter = commenterIds.has(userId);
 
-        let notificationTitle;
-        let notificationBody;
         let role;
 
         if (isCreator) {
           role = 'creator';
-          notificationTitle = 'New Reaction on Your Post';
-          notificationBody = `${reactorName} reacted ${reactorEmoji} to your post: "${shortDescription}"`;
         } else if (isCommenter) {
           role = 'commenter';
-          notificationTitle = 'New Reaction on Post';
-          notificationBody = `${reactorName} reacted ${reactorEmoji} on a post you commented on: "${shortDescription}"`;
         } else {
           // Liker or previous reactor
           role = 'liker';
-          notificationTitle = 'New Reaction on Post You Liked';
-          notificationBody = `${reactorName} reacted ${reactorEmoji} on a post you liked: "${shortDescription}"`;
         }
+
+        // Text in the recipient's language (functions/_pushTexts.js REACTION).
+        const { title: notificationTitle, body: notificationBody } = reactionMessage(lang, role, {
+          name: reactorRealName || reactionT(lang, 'someone'),
+          emoji: reactorEmoji,
+          desc: postSnippet(postData, lang),
+        });
 
         console.log(`📡 Preparing notification for user ${userId} (${role})`);
 

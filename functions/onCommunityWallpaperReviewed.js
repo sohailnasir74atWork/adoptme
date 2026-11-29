@@ -10,20 +10,23 @@
  */
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
+const { langOf } = require('./_pushLang');
+const { wallpaperMessage } = require('./_pushTexts');
 
 if (!admin.apps.length) admin.initializeApp();
 
 const STAR_REWARD = 10;
-const REASON_TEXT = {
-  not_adopt_me: 'it is not about Adopt Me',
-  low_quality: 'the picture quality is too low',
-  not_yours: 'it looks like someone else\'s picture',
-  inappropriate: 'it is not allowed in the app',
-};
+// Rejection reasons and all wording: functions/_pushTexts.js (WALLPAPER).
 
-const sendPush = async (uid, title, body, data) => {
-  const token = (await admin.database().ref(`/users/${uid}/fcmToken`).once('value')).val();
+// `after` = the reviewed doc; the text is built in the owner's language.
+const sendPush = async (uid, after, data) => {
+  const [tokenSnap, lang] = await Promise.all([
+    admin.database().ref(`/users/${uid}/fcmToken`).once('value'),
+    langOf(uid), // 'en' when none saved; never throws
+  ]);
+  const token = tokenSnap.val();
   if (!token) return;
+  const { title, body } = wallpaperMessage(lang, after, STAR_REWARD);
   try {
     await admin.messaging().send({
       token,
@@ -48,7 +51,6 @@ exports.onCommunityWallpaperReviewed = functions.firestore
     const after = change.after.data() || {};
     if (before.status !== 'pending' || after.status === 'pending' || !after.userId) return null;
     const { id } = context.params;
-    const title = after.title || 'Your wallpaper';
 
     if (after.status === 'approved') {
       if (!after.rewardedAt) {
@@ -57,12 +59,9 @@ exports.onCommunityWallpaperReviewed = functions.firestore
         await stars.child('totalStarsEarned').transaction((n) => (Number(n) || 0) + STAR_REWARD);
         await change.after.ref.update({ rewardedAt: admin.firestore.FieldValue.serverTimestamp() });
       }
-      await sendPush(after.userId, 'Your wallpaper is live! 🎉',
-        `"${title}" is now in Community wallpapers. You got ${STAR_REWARD} stars ⭐`, { wallpaperId: id, status: 'approved' });
+      await sendPush(after.userId, after, { wallpaperId: id, status: 'approved' });
     } else if (after.status === 'rejected') {
-      await sendPush(after.userId, 'Wallpaper not approved',
-        `"${title}" was not approved because ${REASON_TEXT[after.reason] || 'it does not fit the rules'}. You can send another one tomorrow.`,
-        { wallpaperId: id, status: 'rejected' });
+      await sendPush(after.userId, after, { wallpaperId: id, status: 'rejected' });
     }
     return null;
   });

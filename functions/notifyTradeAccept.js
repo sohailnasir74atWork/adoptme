@@ -26,6 +26,8 @@
 
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
+const { langOf } = require('./_pushLang');
+const { tradeTitle, tradeBody } = require('./_pushTexts');
 
 // Initialize admin if not already initialized
 if (!admin.apps.length) {
@@ -52,13 +54,16 @@ exports.notifyTradeAccept = functions
     // ✅ 2 targeted reads in parallel — no excess data pulled
     let fcmToken = null;
     let isMuted = false;
+    let lang = 'en';
     try {
-      const [tokenSnap, muteSnap] = await Promise.all([
+      const [tokenSnap, muteSnap, userLang] = await Promise.all([
         admin.database().ref(`users/${toUid}/fcmToken`).once('value'),
         admin.database().ref(`users/${toUid}/muteTradeNotifs`).once('value'),
+        langOf(toUid), // 'en' when none saved; never throws
       ]);
       fcmToken = tokenSnap.val() || null;
       isMuted = muteSnap.val() === true;
+      lang = userLang;
     } catch (e) {
       console.error('Error fetching user data:', e);
       return null;
@@ -74,18 +79,12 @@ exports.notifyTradeAccept = functions
       return null;
     }
 
-    // Build notification content
-    const title = type === 'trade_accepted'
-      ? '🤝 Trade Accepted!'
-      : type === 'trade_ping'
-        ? '📢 Trade Ping!'
-        : '📴 Trade No Longer Available';
-
-    const body = message || (type === 'trade_accepted'
-      ? `${fromName || 'Someone'} accepted your trade!`
-      : type === 'trade_ping'
-        ? `${fromName || 'Someone'} wants to trade with you!`
-        : 'A trade you accepted is no longer available.');
+    // Build notification content in the recipient's language
+    // (functions/_pushTexts.js). The app writes `message` in English; it is
+    // kept for English, and rebuilt for other languages only when it is the
+    // app's exact ping wording.
+    const title = tradeTitle(lang, type);
+    const body = tradeBody(lang, { type, message, fromName });
 
     const payload = {
       notification: { title, body },

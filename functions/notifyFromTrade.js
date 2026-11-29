@@ -1,6 +1,8 @@
 // functions/notifyFromTrade.js
 const functions = require('firebase-functions/v1');
 const admin = require('firebase-admin');
+const { langOf } = require('./_pushLang');
+const { tradeAlertT } = require('./_pushTexts');
 
 if (!admin.apps.length) admin.initializeApp(); // guarded: shared index.js loads many modules
 
@@ -45,15 +47,19 @@ exports.notifyFromTrade = functions.firestore
       console.log(`📡 ${messageType}: ${matched.size} user(s) to notify`);
 
       await Promise.all([...matched.entries()].map(async ([userId, itemSet]) => {
-        const fcmSnap = await db.ref(`/users/${userId}/fcmToken`).once('value');
+        // Token + app language in parallel ('en' when none saved; never throws).
+        const [fcmSnap, lang] = await Promise.all([
+          db.ref(`/users/${userId}/fcmToken`).once('value'),
+          langOf(userId, db),
+        ]);
         const fcmToken = fcmSnap.val();
         if (!fcmToken) return;
 
         const namesString = [...itemSet].join(', ');
         const notification = {
           notification: {
-            title: messageType === 'buy' ? 'Items Available to Buy!' : 'Someone Needs Your Items!',
-            body: `🔥 Wow! ${namesString} matched and available for ${messageType === 'buy' ? 'buy' : 'sell'} now! Check trades.`,
+            title: tradeAlertT(lang, messageType === 'buy' ? 'buyTitle' : 'saleTitle'),
+            body: tradeAlertT(lang, messageType === 'buy' ? 'buyBody' : 'saleBody', { names: namesString }),
           },
           data: { tradeId, type: messageType },
           token: fcmToken,

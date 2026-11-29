@@ -1,5 +1,7 @@
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
+const { langOf } = require('./_pushLang');
+const { groupT } = require('./_pushTexts');
 
 // Initialize admin if not already initialized
 if (!admin.apps.length) {
@@ -29,7 +31,6 @@ exports.notifyGroupInvitation = functions.firestore
     const invitedUserId = inviteData.invitedUserId;
     const groupId = inviteData.groupId;
     const groupName = inviteData.groupName || 'Group';
-    const inviterName = inviteData.invitedByDisplayName || 'Someone';
 
     if (!invitedUserId) {
       console.log('⚠️ Missing invitedUserId. Skipping...');
@@ -38,10 +39,11 @@ exports.notifyGroupInvitation = functions.firestore
 
     console.log(`✅ Processing invitation for user: ${invitedUserId}, group: ${groupId}`);
 
-    // Fetch FCM token and notification preferences in parallel
-    const [fcmTokenSnap, prefsSnap] = await Promise.all([
+    // Fetch FCM token, notification preferences and app language in parallel
+    const [fcmTokenSnap, prefsSnap, lang] = await Promise.all([
       admin.database().ref(`/users/${invitedUserId}/fcmToken`).once('value'),
       admin.database().ref(`/users/${invitedUserId}/notificationSettings`).once('value'),
+      langOf(invitedUserId), // 'en' when none saved; never throws
     ]);
 
     const fcmToken = fcmTokenSnap.val();
@@ -57,9 +59,13 @@ exports.notifyGroupInvitation = functions.firestore
       return null;
     }
 
-    // Build notification message
-    const notificationTitle = 'Group Invitation';
-    const notificationBody = `${inviterName} invited you to join "${groupName}"`;
+    // Build notification message in the invitee's language. The English
+    // fallbacks above stay in `data`.
+    const notificationTitle = groupT(lang, 'inviteTitle');
+    const notificationBody = groupT(lang, 'inviteBody', {
+      name: inviteData.invitedByDisplayName || groupT(lang, 'someone'),
+      group: inviteData.groupName || groupT(lang, 'group'),
+    });
 
     console.log(`📡 Sending push notification to: ${fcmToken}`);
 

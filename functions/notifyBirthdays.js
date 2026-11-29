@@ -8,7 +8,8 @@
  * waiting", opening the Birthdays screen. Every player gets it, whether or not
  * they show their birthday to others: it is a private message to them.
  *
- * Language: squad_codes.lang when we know it, else English. Tokens come from
+ * Language: the app's users/{uid}/lang when saved, else squad_codes.lang
+ * when we know it, else English. Tokens come from
  * RTDB users/{uid}/fcmToken; dead tokens are removed.
  *
  * 14:00 UTC: morning in the Americas, afternoon in Europe, evening in Asia.
@@ -17,6 +18,7 @@
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
 const { getSupabaseAdmin } = require('./_supabaseAdmin');
+const { savedLangOf } = require('./_pushTexts');
 
 const BATCH = 500;
 const MAX_BATCHES = 20;   // 10,000 a day is far above the real count (~1 in 365 accounts)
@@ -44,9 +46,13 @@ async function langsFor(supabase, uids) {
 }
 
 async function sendOne(db, uid, lang) {
-  const token = (await db.ref(`users/${uid}/fcmToken`).once('value')).val();
+  const [tokenSnap, savedLang] = await Promise.all([
+    db.ref(`users/${uid}/fcmToken`).once('value'),
+    savedLangOf(uid, db), // null when none saved; never throws
+  ]);
+  const token = tokenSnap.val();
   if (!token || typeof token !== 'string') return false;
-  const copy = COPY[lang] || COPY.en;
+  const copy = COPY[savedLang || lang] || COPY.en;
   const tag = 'birthday';
   try {
     await admin.messaging().send({

@@ -2,6 +2,8 @@
 
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
+const { langOf } = require('./_pushLang');
+const { groupT } = require('./_pushTexts');
 
 // Initialize admin if not already initialized
 if (!admin.apps.length) {
@@ -25,7 +27,6 @@ exports.notifyGroupJoinRequest = functions.firestore
     const creatorId = requestData.creatorId;
     const groupId = requestData.groupId;
     const groupName = requestData.groupName || 'Group';
-    const requesterName = requestData.requesterDisplayName || 'Someone';
 
     if (!creatorId) {
       console.log('⚠️ Missing creatorId. Skipping...');
@@ -34,10 +35,11 @@ exports.notifyGroupJoinRequest = functions.firestore
 
     console.log(`✅ Processing join request for creator: ${creatorId}, group: ${groupId}`);
 
-    // Fetch FCM token and notification preferences in parallel
-    const [fcmTokenSnap, prefsSnap] = await Promise.all([
+    // Fetch FCM token, notification preferences and app language in parallel
+    const [fcmTokenSnap, prefsSnap, lang] = await Promise.all([
       admin.database().ref(`/users/${creatorId}/fcmToken`).once('value'),
       admin.database().ref(`/users/${creatorId}/notificationSettings`).once('value'),
+      langOf(creatorId), // 'en' when none saved; never throws
     ]);
 
     const fcmToken = fcmTokenSnap.val();
@@ -53,9 +55,13 @@ exports.notifyGroupJoinRequest = functions.firestore
       return null;
     }
 
-    // Build notification message
-    const notificationTitle = 'Join Request';
-    const notificationBody = `${requesterName} wants to join "${groupName}"`;
+    // Build notification message in the creator's language. The English
+    // fallbacks above stay in `data`.
+    const notificationTitle = groupT(lang, 'joinTitle');
+    const notificationBody = groupT(lang, 'joinBody', {
+      name: requestData.requesterDisplayName || groupT(lang, 'someone'),
+      group: requestData.groupName || groupT(lang, 'group'),
+    });
 
     console.log(`📡 Sending push notification to: ${fcmToken}`);
 
