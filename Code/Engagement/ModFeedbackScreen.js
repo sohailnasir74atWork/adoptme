@@ -14,6 +14,9 @@
  * (the server refuses them too): a hint sends them to Mod Tools ▸ Raise a
  * concern. The one-tap Thank stays.
  *
+ * A 💬 button next to Thank opens a private chat with the mod (hidden on
+ * your own page).
+ *
  * The mod reading their own page sees their month summary (>= 5 fair
  * ratings) and can dispute a note. Never a score, never private feedback.
  *
@@ -276,6 +279,26 @@ const ModFeedbackScreen = () => {
     return true;
   }, [user?.id, t]);
 
+  // Same route + params as the Mods list's chat (ModsScreen
+  // handleStartChatFromDrawer). Signed out: the list's sign-in prompt.
+  const onChat = useCallback(() => {
+    if (!user?.id) {
+      Alert.alert(t('signin.title_signin'), t('mods.sign_in_to_view'));
+      return;
+    }
+    try {
+      navigation.navigate('PrivateChatRoot', {
+        selectedUser: {
+          senderId: mod.uid,
+          sender: mod.displayName,
+          avatar: mod.avatar,
+        },
+      });
+    } catch (e) {
+      console.warn('[ModFeedbackScreen] Chat navigation failed:', e?.message);
+    }
+  }, [user?.id, t, navigation, mod.uid, mod.displayName, mod.avatar]);
+
   const onThank = useCallback(async () => {
     if (needSignIn() || thanked || thanking) return;
     setThanking(true);
@@ -371,6 +394,18 @@ const ModFeedbackScreen = () => {
             </Text>
           </View>
         </View>
+        {!isSelf && !(user?.id && user.id === mod.uid) && (
+          <TouchableOpacity
+            onPress={onChat}
+            style={styles.chatBtn}
+            activeOpacity={0.6}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={t('chat.start_chat')}
+          >
+            <FontAwesome name="comment" size={14} color={roleMeta.color} solid />
+          </TouchableOpacity>
+        )}
         {!isSelf && (
           <TouchableOpacity
             onPress={onThank}
@@ -555,6 +590,8 @@ const styles = StyleSheet.create({
   heroNotes: { fontSize: 12, fontWeight: '600' },
   thankBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: 19 },
   thankText: { fontSize: 13, fontWeight: '800' },
+  // Same as ModsScreen chatBtn.
+  chatBtn: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(59,130,246,0.08)', marginRight: -6 },
   monthText: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
   rolePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 7 },
   roleText: { fontSize: 11, fontWeight: '700' },
