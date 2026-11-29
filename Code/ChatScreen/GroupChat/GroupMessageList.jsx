@@ -33,6 +33,8 @@ import { BirthdayCake } from '../../Birthdays/BirthdayBits';
 
 // Above this many pets a message switches to the compact two-column grid.
 const COMPACT_FRUITS_THRESHOLD = 9;
+// Stable object (a new one each render would reset the native setting).
+const GROUP_LIST_KEEP_POSITION = { minIndexForVisible: 0, autoscrollToTopThreshold: 100 };
 
 const GroupMessageList = ({
   messages,
@@ -658,6 +660,11 @@ const GroupMessageList = ({
         renderItem={renderMessage}
         keyExtractor={keyExtractor}
         inverted={true} // ✅ Latest messages at bottom
+        // Keep the reader's place: without this a new message (index 0 of the
+        // inverted list) or a row that grows when its sender's frame/name
+        // loads pushed the whole list, so the chat jumped while reading.
+        // Within ~100px of the newest message it still follows new messages.
+        maintainVisibleContentPosition={GROUP_LIST_KEEP_POSITION}
         style={messageListStyles}
         contentContainerStyle={messageListContentStyles}
         extraData={`${highlightedMessageId}-${profileCacheVersion}`} // re-render on highlight or cache warm
