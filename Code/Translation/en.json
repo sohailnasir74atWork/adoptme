@@ -1607,6 +1607,8 @@
         "failed_submit_report": "Could not submit report. Please try again.",
         "report_post": "Report Post",
         "report_placeholder": "Why are you reporting this post?",
+        "report_comment": "Report Comment",
+        "report_comment_placeholder": "Why are you reporting this comment?",
         "submitting": "Submitting...",
         "submit": "Submit",
         "cancel": "Cancel",

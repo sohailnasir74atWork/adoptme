@@ -57,6 +57,10 @@ const base64ToBytes = (base64) => {
   return Uint8Array.from(output);
 };
 
+// Input icons are ~26 x 32 pt with 7 pt between them; this makes each about
+// 32 x 44 pt to tap without overlapping its neighbour or changing the look.
+const ICON_HIT_SLOP = { top: 6, bottom: 6, left: 3, right: 3 };
+
 const GroupMessageInput = ({
   onSend,
   isBanned,
@@ -348,6 +352,7 @@ const GroupMessageInput = ({
         {/* Pets drawer icon */}
         <TouchableOpacity
           style={[styles.sendButton, { marginRight: 3, paddingHorizontal: 3 }]}
+          hitSlop={ICON_HIT_SLOP}
           onPress={() => {
             if (setPetModalVisible && typeof setPetModalVisible === 'function') {
               setPetModalVisible(true);
@@ -361,6 +366,7 @@ const GroupMessageInput = ({
         {/* Attach image */}
         <TouchableOpacity
           style={[styles.sendButton, { marginRight: 3, paddingHorizontal: 3 }]}
+          hitSlop={ICON_HIT_SLOP}
           onPress={handlePickImage}
           disabled={isSending || isBanned}
         >

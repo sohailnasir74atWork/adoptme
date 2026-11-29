@@ -397,7 +397,7 @@ const PrivateMessageRow = memo(({
                     one these numbers came from. Lists shared before 2026-09
                     carry no valueSource, and Elvebredd is the honest answer for
                     those: it was the only catalogue then. */}
-                <Text style={{ fontSize: 9, marginTop: 4, opacity: 0.6, color: c?.text || '#888' }}>
+                <Text style={{ fontSize: 10, marginTop: 4, opacity: 0.6, color: c?.text || '#888' }}>
                   {sourceStatement(sourceOfItems(fruits), t)}
                 </Text>
               </View>
@@ -440,7 +440,7 @@ const PrivateMessageRow = memo(({
           {/* Timestamp + Read receipts inside bubble — WhatsApp style */}
           <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', marginTop: 2, gap: 3 }}>
             <Text style={{
-              fontSize: 9,
+              fontSize: 11,
               color: isMyMessage
                 ? (isDarkMode ? '#ffffffaa' : '#00000066')
                 : (isDarkMode ? '#ffffff77' : '#00000055'),
@@ -781,7 +781,7 @@ const offerStyles = StyleSheet.create({
   theirs: { alignSelf: 'flex-start' },
   highlighted: { opacity: 0.7 },
   timeRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', marginTop: 2, gap: 3 },
-  time: { fontSize: 9 },
+  time: { fontSize: 11 },
   timeDark: { color: '#ffffff77' },
   timeLight: { color: '#00000055' },
   dateWrap: { alignItems: 'center', marginVertical: 6 },
@@ -836,7 +836,7 @@ export const fruitStyles = StyleSheet.create({
   // name is what gives way.
   fruitValueCompact: {
     flexShrink: 0,
-    fontSize: 9,
+    fontSize: 10,
   },
   // The total must span both columns rather than sitting in one.
   totalRowCompact: {
@@ -879,7 +879,7 @@ export const fruitStyles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeText: {
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: '600',
     color: '#fff',
   },

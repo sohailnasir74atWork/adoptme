@@ -37,7 +37,7 @@ export const FONT_CAP = 1.15;
 export const isCompact = (h) => h < 700;
 
 // No custom font here: weights are plain fontWeight.
-const BRAND = '#FF6666'; // onboarding's Continue button (the wall's BRAND)
+const BRAND = '#F55D5D'; // onboarding's Continue button (the wall's BRAND)
 const GOLD = '#FFC93C'; // the Pro badge (assets/pro.png)
 const PRO_BADGE = require('../../assets/pro.png');
 

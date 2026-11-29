@@ -497,7 +497,7 @@ const getStyles = (isDark) =>
       paddingHorizontal: 4, paddingVertical: 1, borderRadius: 5, gap: 2,
     },
     roleBadgeText: {
-      color: '#fff', fontSize: 7, fontWeight: '700',
+      color: '#fff', fontSize: 10, fontWeight: '700', // was 7 (Apple audit #9)
       textTransform: 'uppercase', letterSpacing: 0.3,
     },
     name: {

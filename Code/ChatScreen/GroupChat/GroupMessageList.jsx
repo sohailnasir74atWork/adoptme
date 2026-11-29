@@ -480,7 +480,7 @@ const GroupMessageList = ({
                     one these numbers came from. Lists shared before 2026-09
                     carry no valueSource, and Elvebredd is the honest answer for
                     those: it was the only catalogue then. */}
-                  <Text style={{ fontSize: 9, marginTop: 4, opacity: 0.6, color: c?.text || '#888' }}>
+                  <Text style={{ fontSize: 10, marginTop: 4, opacity: 0.6, color: c?.text || '#888' }}>
                     {sourceStatement(sourceOfItems(fruits), t)}
                   </Text>
                   </View>
@@ -509,7 +509,7 @@ const GroupMessageList = ({
 
                 {/* Timestamp inside bubble — WhatsApp style */}
                 <Text style={{
-                  fontSize: 9,
+                  fontSize: 11,
                   color: isMyMessage
                     ? (isDarkMode ? '#ffffffaa' : '#00000066')
                     : (isDarkMode ? '#ffffff77' : '#00000055'),
@@ -700,7 +700,8 @@ const GroupMessageList = ({
         onReaction={onReaction}
         onCopy={handleCopy}
         onReply={onReply || null}
-        onReport={onReport || null}
+        // Report only other people's messages.
+        onReport={onReport && selectedMessage && selectedMessage.senderId !== userId ? onReport : null}
         onDelete={onDeleteMessage || null}
         onDeleteAll={onDeleteAllMessages || null}
         onPinMessage={onPinMessage || null}

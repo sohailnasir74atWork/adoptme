@@ -70,9 +70,17 @@ const TabIcon = React.memo(({ routeName, iconName, color, size, focused }) => {
 
 
 // ✅ PERF: Extracted TabBarButton to avoid recreating inline component on every render
-const TabBarButton = React.memo(({ onPress, children, isSelected, isDarkMode, tabBarButtonStyles }) => (
+// Accessibility (Apple audit #6): React Navigation's own button carries the tab
+// role, selected state and label; this custom button has to pass them on so
+// VoiceOver / TalkBack hear "Home, tab, selected".
+const TabBarButton = React.memo(({ onPress, onLongPress, testID, accessibilityLabel, children, isSelected, isDarkMode, tabBarButtonStyles }) => (
   <TouchableOpacity
     onPress={onPress}
+    onLongPress={onLongPress}
+    testID={testID}
+    accessibilityRole="tab"
+    accessibilityState={{ selected: !!isSelected }}
+    accessibilityLabel={accessibilityLabel}
     activeOpacity={0.9}
     style={{
       ...tabBarButtonStyles.base,
@@ -84,6 +92,27 @@ const TabBarButton = React.memo(({ onPress, children, isSelected, isDarkMode, ta
     {children}
   </TouchableOpacity>
 ));
+
+// Tab labels: 10 pt (was 9). 11 pt does not fit "Calculator" (and the longer
+// es / fr / ru words) in a 60 dp tab on a 360 dp phone, so 10 is the size;
+// adjustsFontSizeToFit shrinks only a word that still would not fit, instead
+// of cutting it off with "…".
+const TAB_LABEL_SIZE = 10;
+// Label colours (contrast on the tab bar #f2f2f7 / #0f172a and on the
+// selected pill #f3d0c7 / #5c4c49): inactive 4.83:1 / 6.96:1 (were #94a3b8
+// 2.3:1, #64748b 3.6:1); selected 4.59:1 / 4.58:1 (were #FF6666 2.0:1 / 2.8:1).
+const TAB_LABEL_INACTIVE = { light: '#5f6b7f', dark: '#94a3b8' };
+const TAB_LABEL_SELECTED = { light: '#B42318', dark: '#FFADAD' };
+const renderTabLabel = ({ color, children }) => (
+  <Text
+    numberOfLines={1}
+    adjustsFontSizeToFit
+    minimumFontScale={0.8}
+    style={{ fontSize: TAB_LABEL_SIZE, fontWeight: 'bold', color, textAlign: 'center' }}
+  >
+    {children}
+  </Text>
+);
 
 const MainTabs = React.memo(({ selectedTheme, chatFocused, setChatFocused, modalVisibleChatinfo, setModalVisibleChatinfo }) => {
   const { t, i18n } = useTranslation();
@@ -179,6 +208,9 @@ const MainTabs = React.memo(({ selectedTheme, chatFocused, setChatFocused, modal
     tabBarButton: (props) => (
       <TabBarButton
         onPress={props.onPress}
+        onLongPress={props.onLongPress}
+        testID={props.testID}
+        accessibilityLabel={props['aria-label'] || props.accessibilityLargeContentTitle}
         isSelected={props?.['aria-selected']}
         isDarkMode={isDarkMode}
         tabBarButtonStyles={tabBarButtonStyles}
@@ -190,12 +222,13 @@ const MainTabs = React.memo(({ selectedTheme, chatFocused, setChatFocused, modal
       backgroundColor: selectedTheme.colors.background,
       paddingTop: 4,
     },
+    tabBarLabel: renderTabLabel,
     tabBarLabelStyle: {
-      fontSize: 9,
+      fontSize: TAB_LABEL_SIZE,
       fontWeight: 'bold',
     },
-    tabBarActiveTintColor: config.colors.primary,
-    tabBarInactiveTintColor: isDarkMode ? '#64748b' : '#94a3b8',
+    tabBarActiveTintColor: isDarkMode ? TAB_LABEL_SELECTED.dark : TAB_LABEL_SELECTED.light,
+    tabBarInactiveTintColor: isDarkMode ? TAB_LABEL_INACTIVE.dark : TAB_LABEL_INACTIVE.light,
     headerStyle: {
       backgroundColor: selectedTheme.colors.background,
     },
