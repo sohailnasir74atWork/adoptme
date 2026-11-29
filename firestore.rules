@@ -311,6 +311,7 @@ service cloud.firestore {
     match /leaderboard_cache/{id} { allow read: if true; allow write: if false; }
     match /leaderboard/{id} { allow read: if true; allow write: if false; }
     match /trade_analytics/{id} { allow read: if true; allow write: if false; }
+    match /trade_activity/{id} { allow read: if true; allow write: if false; } // functions/tradeActivity.js, 2026-11-29
     match /online_users_node/{id} { allow read: if true; allow write: if false; }
     match /online_users/{id} { allow read: if true; allow write: if false; }
     match /wc2026_meta/{id} { allow read: if true; allow write: if false; }

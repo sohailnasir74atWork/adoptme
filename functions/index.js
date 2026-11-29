@@ -82,6 +82,10 @@ exports.computeFeedRanking = require('./computeFeedRanking').computeFeedRanking;
 exports.onCommunityWallpaperReviewed = require('./onCommunityWallpaperReviewed').onCommunityWallpaperReviewed;
 exports.notifyNewPoll = require('./notifyNewPoll').notifyNewPoll;
 exports.aggregateTradeAnalytics = require('./aggregateTradeAnalytics').aggregateTradeAnalytics;
+
+// Trade activity per item (2026-11-29): every 12 h, players offering / wanting
+// each item in trades_new this week and last → Firestore trade_activity/current.
+exports.tradeActivityRefresh = require('./tradeActivity').tradeActivityRefresh;
 exports.updateLeaderboardCache = require('./updateLeaderboardCache').updateLeaderboardCache;
 exports.updateTrustedTraders = require('./updateTrustedTraders').updateTrustedTraders; // v2
 

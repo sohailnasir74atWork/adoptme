@@ -709,6 +709,14 @@
         "my_stuff_total": "Всего: {{value}}"
     },
     "value": {
+        "activity_title": "На этой неделе в объявлениях обмена",
+        "activity_want": "игроков хотят",
+        "activity_offer": "игроков предлагают",
+        "activity_lean_wanted": "Трудно найти: хотят больше игроков, чем предлагают",
+        "activity_lean_offered": "Легко найти: предлагают больше игроков, чем хотят",
+        "activity_trend_up": "↑ {{pct}}% к прошлой неделе",
+        "activity_trend_down": "↓ {{pct}}% к прошлой неделе",
+        "activity_a11y": "На этой неделе в объявлениях обмена: {{want}} игроков хотят, {{offer}} предлагают",
         "source_from": "Цены от",
         "label": "Цена:",
         "title": "Экран Значений",

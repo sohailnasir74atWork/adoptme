@@ -40,10 +40,11 @@ const ActionButton = ({ icon, label, onPress, color, bg, disabled }) => (
  * @param {Function} [props.onAddAnother] omit to hide; disabled when the side is full
  * @param {boolean} [props.canAddAnother]
  * @param {Function} [props.onDetails]   omit to hide
+ * @param {React.ReactNode} [props.extra] game-specific block under the item (Blox: trade activity)
  */
 const SlotActionSheet = ({
   visible, item, imageUrl, valueText, badges = [], sideLabel, isDarkMode,
-  onClose, onRemove, onMove, onAddAnother, canAddAnother = true, onDetails,
+  onClose, onRemove, onMove, onAddAnother, canAddAnother = true, onDetails, extra = null,
 }) => {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
@@ -83,6 +84,8 @@ const SlotActionSheet = ({
             </View>
           )}
         </View>
+
+        {extra}
 
         <View style={styles.actions}>
           {onDetails && (

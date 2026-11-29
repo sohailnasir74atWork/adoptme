@@ -713,6 +713,14 @@
         "my_stuff_total": "Total: {{value}}"
     },
     "value": {
+        "activity_title": "This week in trade ads",
+        "activity_want": "players want it",
+        "activity_offer": "players offer it",
+        "activity_lean_wanted": "Hard to find: more players want it than offer it",
+        "activity_lean_offered": "Easy to find: more players offer it than want it",
+        "activity_trend_up": "↑ {{pct}}% vs last week",
+        "activity_trend_down": "↓ {{pct}}% vs last week",
+        "activity_a11y": "This week in trade ads: {{want}} players want it, {{offer}} offer it",
         "source_from": "Values from",
         "label": "Value:",
         "title": "Value Screen",

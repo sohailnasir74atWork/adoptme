@@ -770,6 +770,14 @@
         "my_stuff_total": "الإجمالي: {{value}}"
     },
     "value": {
+        "activity_title": "هذا الأسبوع في إعلانات التبادل",
+        "activity_want": "لاعب يريدونه",
+        "activity_offer": "لاعب يعرضونه",
+        "activity_lean_wanted": "صعب الإيجاد: من يريده أكثر ممن يعرضه",
+        "activity_lean_offered": "سهل الإيجاد: من يعرضه أكثر ممن يريده",
+        "activity_trend_up": "↑ {{pct}}% مقارنة بالأسبوع الماضي",
+        "activity_trend_down": "↓ {{pct}}% مقارنة بالأسبوع الماضي",
+        "activity_a11y": "هذا الأسبوع في إعلانات التبادل: {{want}} لاعب يريدونه، {{offer}} يعرضونه",
         "source_from": "القيم من",
         "label": "القيمة:",
         "title": "شاشة القيم",

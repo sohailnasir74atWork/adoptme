@@ -27,6 +27,8 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { getThemeColors } from '../Helper/themeColors';
 import ValueHistoryChart from './ValueHistoryChart';
+import TradeActivityBlock from './TradeActivityBlock';
+import config from '../Helper/Environment';
 import { useModalWindowInsets } from '../Helper/useNavBarInset';
 import {
   SERIES,
@@ -302,6 +304,10 @@ const ValueHistoryModal = ({ visible, item, imageUrl, isDarkMode, onClose, liveV
                 </Text>
               </>
             )}
+
+            {/* Players wanting / offering it in this week's trade ads (2026-11-29).
+                Renders nothing for quiet items or when the data is not there. */}
+            <TradeActivityBlock item={item} isDarkMode={isDarkMode} accent={config.colors.primary} />
           </ScrollView>
         </View>
       </View>

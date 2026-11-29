@@ -727,6 +727,14 @@
         "my_stuff_total": "Total : {{value}}"
     },
     "value": {
+        "activity_title": "Cette semaine dans les annonces d'échange",
+        "activity_want": "joueurs le veulent",
+        "activity_offer": "joueurs le proposent",
+        "activity_lean_wanted": "Difficile à trouver : plus de joueurs le veulent qu'ils ne le proposent",
+        "activity_lean_offered": "Facile à trouver : plus de joueurs le proposent qu'ils ne le veulent",
+        "activity_trend_up": "↑ {{pct}} % vs semaine dernière",
+        "activity_trend_down": "↓ {{pct}} % vs semaine dernière",
+        "activity_a11y": "Cette semaine dans les annonces d'échange : {{want}} joueurs le veulent, {{offer}} le proposent",
         "source_from": "Valeurs de",
         "label": "Valeur :",
         "title": "Écran des valeurs",

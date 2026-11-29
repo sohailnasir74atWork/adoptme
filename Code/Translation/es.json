@@ -727,6 +727,14 @@
         "my_stuff_total": "Total: {{value}}"
     },
     "value": {
+        "activity_title": "Esta semana en anuncios de intercambio",
+        "activity_want": "jugadores lo quieren",
+        "activity_offer": "jugadores lo ofrecen",
+        "activity_lean_wanted": "Difícil de conseguir: más jugadores lo quieren que lo ofrecen",
+        "activity_lean_offered": "Fácil de conseguir: más jugadores lo ofrecen que lo quieren",
+        "activity_trend_up": "↑ {{pct}} % vs. la semana pasada",
+        "activity_trend_down": "↓ {{pct}} % vs. la semana pasada",
+        "activity_a11y": "Esta semana en anuncios de intercambio: {{want}} jugadores lo quieren, {{offer}} lo ofrecen",
         "source_from": "Valores de",
         "label": "Valor:",
         "title": "Pantalla de valores",

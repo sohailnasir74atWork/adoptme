@@ -712,6 +712,14 @@
     "my_stuff_total": "합계: {{value}}"
   },
   "value": {
+    "activity_title": "이번 주 거래 광고",
+    "activity_want": "명이 원해요",
+    "activity_offer": "명이 내놓았어요",
+    "activity_lean_wanted": "구하기 어려움: 내놓는 사람보다 원하는 사람이 많아요",
+    "activity_lean_offered": "구하기 쉬움: 원하는 사람보다 내놓는 사람이 많아요",
+    "activity_trend_up": "지난주 대비 ↑ {{pct}}%",
+    "activity_trend_down": "지난주 대비 ↓ {{pct}}%",
+    "activity_a11y": "이번 주 거래 광고: {{want}}명이 원하고 {{offer}}명이 내놓았어요",
     "source_from": "가치 출처",
     "label": "가치:",
     "title": "가치 화면",

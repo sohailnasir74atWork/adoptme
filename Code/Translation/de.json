@@ -712,6 +712,14 @@
         "my_stuff_total": "Gesamt: {{value}}"
     },
     "value": {
+        "activity_title": "Diese Woche in Tauschanzeigen",
+        "activity_want": "Spieler wollen es",
+        "activity_offer": "Spieler bieten es an",
+        "activity_lean_wanted": "Schwer zu finden: mehr Spieler wollen es, als es anbieten",
+        "activity_lean_offered": "Leicht zu finden: mehr Spieler bieten es an, als es wollen",
+        "activity_trend_up": "↑ {{pct}} % ggü. letzter Woche",
+        "activity_trend_down": "↓ {{pct}} % ggü. letzter Woche",
+        "activity_a11y": "Diese Woche in Tauschanzeigen: {{want}} Spieler wollen es, {{offer}} bieten es an",
         "source_from": "Werte von",
         "label": "Wert:",
         "title": "Wert-Bildschirm",
