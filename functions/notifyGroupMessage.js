@@ -29,24 +29,12 @@
 const admin = require('firebase-admin');
 const functions = require('firebase-functions/v1');
 const { getSupabaseAdmin } = require('./_supabaseAdmin');
-const { langOf } = require('./_pushLang');
-
-// Members' push languages, kept 10 minutes per warm instance (2026-11-29):
-// a busy group re-sends to the same members every few seconds, and reading
-// every member's users/{uid}/lang on every message doubled this function's
-// time (0.55 s → 1.1 s). A language change reaches group pushes within
-// 10 minutes. Capped so a long-lived instance can't grow without bound.
-const LANG_CACHE_MS = 10 * 60 * 1000;
-const LANG_CACHE_MAX = 5000;
-const _langCache = new Map(); // uid → { lang, at }
-const cachedLangOf = async (uid, now = Date.now()) => {
-  const hit = _langCache.get(uid);
-  if (hit && now - hit.at < LANG_CACHE_MS) return hit.lang;
-  const lang = await langOf(uid);
-  if (_langCache.size >= LANG_CACHE_MAX) _langCache.delete(_langCache.keys().next().value);
-  _langCache.set(uid, { lang, at: now });
-  return lang;
-};
+// Group pushes stay English for everyone (owner 2026-11-29): reading every
+// member's users/{uid}/lang doubled this function's time (0.55 s → 1.1 s) and
+// a 10-minute cache didn't bring it back. Group pushes are mostly the
+// sender's own words, so only fallbacks like "📷 Photo" would be translated.
+// Private chats, trades and other pushes keep each player's language.
+const GROUP_PUSH_LANG = 'en';
 const { chatT, chatPreview } = require('./_pushTexts');
 
 if (!admin.apps.length) {
@@ -149,19 +137,18 @@ exports.notifyGroupMessage = functions
         return;
       }
 
-      // Parallel fcmToken + per-user notificationSettings + app language
-      // reads. One bad record shouldn't kill the rest (langOf never throws).
+      // Parallel fcmToken + per-user notificationSettings reads. One bad
+      // record shouldn't kill the rest.
       const userReads = await Promise.all(
         wantTokenFor.map((uid) =>
           Promise.all([
             admin.database().ref(`/users/${uid}/fcmToken`).once('value').catch(() => null),
             admin.database().ref(`/users/${uid}/notificationSettings`).once('value').catch(() => null),
-            cachedLangOf(uid),
-          ]).then(([tokenSnap, prefsSnap, lang]) => ({
+          ]).then(([tokenSnap, prefsSnap]) => ({
             uid,
             token: tokenSnap?.val(),
             prefs: prefsSnap?.val() || {},
-            lang,
+            lang: GROUP_PUSH_LANG,
           })),
         ),
       );
@@ -233,6 +220,3 @@ exports.notifyGroupMessage = functions
       res.status(500).send('Error');
     }
   });
-
-// Tests only (not a deployed function).
-exports._langCache = { cachedLangOf, _langCache, LANG_CACHE_MS };
