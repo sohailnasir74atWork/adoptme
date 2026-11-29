@@ -63,6 +63,9 @@ import { uploadEvidence } from '../../Helper/modEvidenceUpload';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import CompactPortfolio from './CompactPortfolio';
 import ProfileAdminActions from './ProfileAdminActions';
+import ModRulesSheet from '../../Engagement/ModRulesSheet';
+import ModConcernSheet from '../../Engagement/ModConcernSheet';
+import { isModOrJmd, checkRules } from '../../Helper/modRules';
 import StaffEligibilityCard from '../../Elections/StaffEligibilityCard';
 import ProfileReviewsSection from './ProfileReviewsSection';
 import { openReportForm, reviewForReport } from '../../Reports/openReportForm';
@@ -352,6 +355,19 @@ const ProfileBottomDrawer = ({
   const [followLoading, setFollowLoading] = useState(false);
   const [xpData, setXpData] = useState({ total: 0, level: 1 });
   const [showModTools, setShowModTools] = useState(false);
+  // Mod Rules (065): a MOD / JMD accepts the rules once before Mod Tools
+  // opens; "Raise a concern" writes privately to the admins.
+  const [showRulesSheet, setShowRulesSheet] = useState(false);
+  const [showConcern, setShowConcern] = useState(false);
+  const viewerIsModOrJmd = isModOrJmd(user);
+  const toggleModTools = useCallback(async () => {
+    if (showModTools) { setShowModTools(false); return; }
+    if (viewerIsModOrJmd && user?.id) {
+      const st = await checkRules(user.id); // local flag, else one read per session
+      if (!st.accepted) { setShowRulesSheet(true); return; }
+    }
+    setShowModTools(true);
+  }, [showModTools, viewerIsModOrJmd, user?.id]);
   const [activeCosmetics, setActiveCosmetics] = useState({ profileFrame: null, chatTextColor: null });
 
   // ✅ Admin Reason Modal States
@@ -3383,7 +3399,7 @@ const ProfileBottomDrawer = ({
                       <StaffEligibilityCard uid={selectedUserId} isDarkMode={isDarkMode} />
                     )}
                     <TouchableOpacity
-                      onPress={() => setShowModTools(prev => !prev)}
+                      onPress={toggleModTools}
                       style={{
                         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
                         paddingVertical: 8, marginTop: 8, gap: 6,
@@ -3439,6 +3455,41 @@ const ProfileBottomDrawer = ({
                         deletingUser={deletingUser}
                         canDeleteUser={canDeleteUser}
                       />
+                    )}
+                    {showModTools && viewerIsModOrJmd && (
+                      <TouchableOpacity
+                        onPress={() => setShowConcern(true)}
+                        style={{
+                          flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+                          paddingVertical: 9, marginTop: 10, gap: 6, borderRadius: 10,
+                          backgroundColor: isDarkMode ? 'rgba(124,58,237,0.18)' : 'rgba(124,58,237,0.08)',
+                        }}
+                      >
+                        <Icon name="chatbox-ellipses-outline" size={16} color="#7C3AED" />
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#7C3AED' }}>
+                          {t('mod_rules.concern_btn')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                    {viewerIsModOrJmd && (
+                      <>
+                        <ModRulesSheet
+                          visible={showRulesSheet}
+                          uid={user?.id}
+                          isDarkMode={isDarkMode}
+                          onClose={() => setShowRulesSheet(false)}
+                          onAccepted={() => { setShowRulesSheet(false); setShowModTools(true); }}
+                        />
+                        <ModConcernSheet
+                          visible={showConcern}
+                          viewerUid={user?.id}
+                          defaultAbout={selectedUserId}
+                          appdatabase={appdatabase}
+                          isDarkMode={isDarkMode}
+                          onClose={() => setShowConcern(false)}
+                          onSent={() => setShowConcern(false)}
+                        />
+                      </>
                     )}
                   </View>
                 )}

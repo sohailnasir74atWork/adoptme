@@ -133,4 +133,52 @@ describe('ModFeedbackScreen', () => {
     const r = await render({ ...PAGE, isSelf: true, month: { enough: false } });
     expect(texts(r)).toContain('mod_feedback.month_not_enough');
   });
+
+  it('report this mod: rule reasons, no stars, sent privately', async () => {
+    const r = await render({ ...PAGE, appeal: true }, async () => ({ data: { ok: true, appeal: true }, error: null }));
+    await press(r, 'mod_feedback.report_mod_btn');
+    let t = texts(r);
+    expect(t).toContain('mod_feedback.report_mod_title');
+    expect(t).toContain('mod_feedback.report_mod_privacy');
+    expect(t).toContain('mod_feedback.appeal_hint');
+    expect(t).not.toContain('mod_feedback.stars_label');
+    expect(t.some((x) => x.includes('report_tag_abuse'))).toBe(true);
+    expect(t.some((x) => x.includes('tag_fair') || x.includes('tag_too_strict'))).toBe(false); // no positive or rating-only tags
+    await press(r, 'mod_feedback.send_report'); // no reason picked: disabled
+    expect(supabase.rpc.mock.calls.filter(([fn]) => fn === 'mod_feedback_report')).toHaveLength(0);
+    await press(r, 'mod_feedback.report_tag_argued_public');
+    await press(r, 'mod_feedback.send_report');
+    expect(supabase.rpc).toHaveBeenCalledWith('mod_feedback_report', {
+      p_mod: 'M1', p_tags: ['argued_public'], p_body: '', p_device: 'dev-test-123',
+    });
+    expect(Alert.alert).toHaveBeenCalledWith('mod_feedback.sent_report_title', 'mod_feedback.sent_report');
+    t = texts(r);
+    expect(t).not.toContain('mod_feedback.report_mod_title');
+  });
+
+  it('1-2 stars need a tag before sending', async () => {
+    const r = await render(PAGE);
+    await press(r, 'mod_feedback.private_btn');
+    const stars = r.root.findAll((x) => x.props && x.props.accessibilityLabel && x.props.onPress);
+    await act(async () => { stars[0].props.onPress(); });
+    expect(texts(r)).toContain('mod_feedback.pick_rating_tags_needed');
+    await press(r, 'mod_feedback.send_private');
+    expect(supabase.rpc.mock.calls.filter(([fn]) => fn === 'mod_feedback_rate')).toHaveLength(0);
+  });
+
+  it('a mod looking at another mod gets the Raise a concern hint, no forms', async () => {
+    mockUser = { id: 'M2', isModerator: true };
+    const r = await render(PAGE);
+    const t = texts(r);
+    expect(t).toContain('mod_feedback.staff_hint');
+    expect(t).not.toContain('mod_feedback.write_btn');
+    expect(t).not.toContain('mod_feedback.private_btn');
+    expect(t).not.toContain('mod_feedback.report_mod_btn');
+    expect(t).toContain('mod_feedback.thank');
+  });
+
+  it('a JMD too', async () => {
+    mockUser = { id: 'J1', isBabyMod: true };
+    expect(texts(await render(PAGE))).toContain('mod_feedback.staff_hint');
+  });
 });

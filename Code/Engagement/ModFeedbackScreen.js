@@ -7,6 +7,12 @@
  * approves it), report a note, or send private feedback (stars, tags,
  * comment) that only admins read. If this mod acted on the player in the
  * last 30 days the private form says so and the server marks it an appeal.
+ * "Report this mod" opens the same composer with reasons that match the Mod
+ * Rules (Helper/modRules.js); reports go to the admins only.
+ *
+ * MODs / JMDs looking at another mod get no note / feedback / report buttons
+ * (the server refuses them too): a hint sends them to Mod Tools ▸ Raise a
+ * concern. The one-tap Thank stays.
  *
  * The mod reading their own page sees their month summary (>= 5 fair
  * ratings) and can dispute a note. Never a score, never private feedback.
@@ -33,6 +39,7 @@ import {
   PUBLIC_TAGS, FLAG_REASONS, LIMITS, listNotes, flagNote, reasonText, tagLabel, flagLabel, tagMeta,
   thankMod, syncThanked, monthText,
 } from '../Helper/modFeedback';
+import { isModOrJmd } from '../Helper/modRules';
 
 const ROLE_META = {
   mod:  { labelKey: 'mods.role_mod',  color: '#3B82F6', icon: 'shield-halved' },
@@ -221,7 +228,8 @@ const ModFeedbackScreen = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [composer, setComposer] = useState(null); // 'public' | 'private'
+  const [composer, setComposer] = useState(null); // 'public' | 'private' | 'report'
+  const viewerIsStaff = isModOrJmd(user);
   const [flagging, setFlagging] = useState(null);
 
   const colors = useMemo(() => ({
@@ -300,10 +308,14 @@ const ModFeedbackScreen = () => {
   const onSent = useCallback((res) => {
     const kind = composer;
     setComposer(null);
-    Alert.alert(
-      kind === 'private' ? t('mod_feedback.sent_private_title') : t('mod_feedback.sent_title'),
-      kind === 'private' ? t('mod_feedback.sent_private') : t('mod_feedback.sent_held'),
-    );
+    if (kind === 'report') {
+      Alert.alert(t('mod_feedback.sent_report_title'), t('mod_feedback.sent_report'));
+    } else {
+      Alert.alert(
+        kind === 'private' ? t('mod_feedback.sent_private_title') : t('mod_feedback.sent_title'),
+        kind === 'private' ? t('mod_feedback.sent_private') : t('mod_feedback.sent_held'),
+      );
+    }
     load();
   }, [composer, load, t]);
 
@@ -416,7 +428,15 @@ const ModFeedbackScreen = () => {
             </Text>
           </View>
         </>
+      ) : viewerIsStaff ? (
+        <View style={[styles.selfBanner, { backgroundColor: 'rgba(124,58,237,0.10)' }]}>
+          <Icon name="information-circle-outline" size={18} color="#7C3AED" />
+          <Text style={[styles.selfText, { color: colors.sub }]}>
+            {t('mod_feedback.staff_hint')}
+          </Text>
+        </View>
       ) : (
+        <>
         <View style={styles.actions}>
           <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: '#0EA5E9' }]} onPress={() => openComposer('public')} activeOpacity={0.85}>
             <Icon name={mine ? 'create-outline' : 'chatbubble-ellipses-outline'} size={17} color="#fff" />
@@ -433,6 +453,11 @@ const ModFeedbackScreen = () => {
             </Text>
           </TouchableOpacity>
         </View>
+        <TouchableOpacity style={[styles.reportBtn, { borderColor: colors.border }]} onPress={() => openComposer('report')} activeOpacity={0.85}>
+          <Icon name="flag-outline" size={15} color="#EF4444" />
+          <Text style={[styles.reportText, { color: '#EF4444' }]}>{t('mod_feedback.report_mod_btn')}</Text>
+        </TouchableOpacity>
+        </>
       )}
 
       {/* The player's own note when it isn't in the public list */}
@@ -496,8 +521,10 @@ const ModFeedbackScreen = () => {
         mod={mod}
         initial={composer === 'public'
           ? (mine ? { tags: mine.tags, body: mine.body } : null)
-          : (myRating ? { stars: myRating.stars, tags: myRating.tags, body: myRating.body } : null)}
-        appeal={composer === 'private' && appeal}
+          : composer === 'private' && myRating
+            ? { stars: myRating.stars, tags: myRating.tags, body: myRating.body }
+            : null}
+        appeal={(composer === 'private' || composer === 'report') && appeal}
         isDarkMode={isDarkMode}
         onClose={() => setComposer(null)}
         onSent={onSent}
@@ -543,6 +570,8 @@ const styles = StyleSheet.create({
   primaryText: { color: '#fff', fontSize: 14, fontWeight: '800' },
   secondaryBtn: { flex: 1, flexDirection: 'row', gap: 6, height: 46, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { fontSize: 13, fontWeight: '800' },
+  reportBtn: { flexDirection: 'row', gap: 6, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  reportText: { fontSize: 13, fontWeight: '700' },
   selfBanner: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', padding: 12, borderRadius: 14, marginBottom: 10 },
   selfText: { flex: 1, fontSize: 12, lineHeight: 17 },
   mineHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },

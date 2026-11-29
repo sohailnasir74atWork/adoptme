@@ -8,6 +8,10 @@
  *                    Only admins see it. `initial` is the player's rating
  *                    in the current 30-day window (sending replaces it);
  *                    `appeal` says this mod acted on the player recently.
+ *                    1-2 stars need at least one tag (065).
+ *   kind 'report'  — "Report this mod": 1+ reasons matching the Mod Rules
+ *                    + optional comment (<= 500). Only admins see it; same
+ *                    appeal notice. One per player per mod per 30 days.
  *
  * The server (supabase/064_mod_feedback_v2.sql) has the final word on every
  * rule; the checks here only save a round trip.
@@ -23,11 +27,12 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import FontAwesome from 'react-native-vector-icons/FontAwesome6';
 import { useTranslation } from 'react-i18next';
 import {
-  PUBLIC_TAGS, RATING_TAGS, LIMITS, submitNote, rateMod, reasonText, tagLabel, composerProblem,
+  PUBLIC_TAGS, RATING_TAGS, REPORT_TAGS, LIMITS, submitNote, rateMod, reportMod, reasonText, tagLabel,
+  reportTagLabel, composerProblem,
 } from '../Helper/modFeedback';
 import { validateContent } from '../Helper/ContentModeration';
 
-const ACCENT = { public: '#0EA5E9', private: '#7C3AED' };
+const ACCENT = { public: '#0EA5E9', private: '#7C3AED', report: '#EF4444' };
 const STARS = [1, 2, 3, 4, 5];
 
 const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, onClose, onSent }) => {
@@ -47,8 +52,11 @@ const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, 
   }, [visible, initial]);
 
   const isPublic = kind === 'public';
+  const isReport = kind === 'report';
   const accent = ACCENT[kind] || ACCENT.public;
-  const options = isPublic ? PUBLIC_TAGS : RATING_TAGS;
+  const options = isPublic ? PUBLIC_TAGS : isReport ? REPORT_TAGS : RATING_TAGS;
+  const labelOf = isReport ? reportTagLabel : tagLabel;
+  const tagsNeeded = !isPublic && !isReport && stars >= 1 && stars <= LIMITS.tagStarsMax;
   const max = isPublic ? LIMITS.publicMax : LIMITS.privateMax;
   const trimmed = body.trim();
   const problem = composerProblem(kind, { stars, tags, body });
@@ -82,7 +90,9 @@ const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, 
     try {
       const res = isPublic
         ? await submitNote(mod.uid, tags, trimmed)
-        : await rateMod(mod.uid, stars, tags, trimmed);
+        : isReport
+          ? await reportMod(mod.uid, tags, trimmed)
+          : await rateMod(mod.uid, stars, tags, trimmed);
       if (!res?.ok) {
         Alert.alert(t('mod_feedback.not_sent'), reasonText(t, res));
         return;
@@ -97,8 +107,10 @@ const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, 
 
   const title = isPublic
     ? (initial ? t('mod_feedback.edit_title') : t('mod_feedback.write_title'))
-    : t('mod_feedback.private_title');
-  const privacy = isPublic ? t('mod_feedback.public_privacy') : t('mod_feedback.private_privacy');
+    : isReport ? t('mod_feedback.report_mod_title') : t('mod_feedback.private_title');
+  const privacy = isPublic
+    ? t('mod_feedback.public_privacy')
+    : isReport ? t('mod_feedback.report_mod_privacy') : t('mod_feedback.private_privacy');
   const showMinHint = isPublic && trimmed.length > 0 && trimmed.length < LIMITS.publicMin;
 
   return (
@@ -125,7 +137,7 @@ const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, 
               </View>
             )}
 
-            {!isPublic && (
+            {!isPublic && !isReport && (
               <>
                 <Text style={[styles.label, { color: textColor }]}>{t('mod_feedback.stars_label')}</Text>
                 <View style={styles.starsRow}>
@@ -146,7 +158,9 @@ const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, 
             <Text style={[styles.label, { color: textColor }]}>
               {isPublic
                 ? t('mod_feedback.pick_tags', { count: LIMITS.maxTags })
-                : t('mod_feedback.pick_rating_tags')}
+                : isReport
+                  ? t('mod_feedback.pick_report_tags')
+                  : tagsNeeded ? t('mod_feedback.pick_rating_tags_needed') : t('mod_feedback.pick_rating_tags')}
             </Text>
             <View style={styles.chips}>
               {options.map((o) => {
@@ -159,7 +173,7 @@ const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, 
                     activeOpacity={0.7}
                     style={[styles.chip, { borderColor: on ? tone : border, backgroundColor: on ? tone + '1A' : fieldBg }]}
                   >
-                    <Text style={[styles.chipText, { color: on ? tone : textColor }]}>{o.emoji} {tagLabel(t, o.key)}</Text>
+                    <Text style={[styles.chipText, { color: on ? tone : textColor }]}>{o.emoji} {labelOf(t, o.key)}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -171,7 +185,9 @@ const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, 
             <TextInput
               value={body}
               onChangeText={setBody}
-              placeholder={isPublic ? t('mod_feedback.body_hint') : t('mod_feedback.private_hint')}
+              placeholder={isPublic
+                ? t('mod_feedback.body_hint')
+                : isReport ? t('mod_feedback.report_mod_hint') : t('mod_feedback.private_hint')}
               placeholderTextColor={subColor}
               maxLength={max}
               multiline
@@ -202,7 +218,7 @@ const ModFeedbackComposer = ({ visible, kind, mod, initial, appeal, isDarkMode, 
               <Text style={styles.sendText}>
                 {isPublic
                   ? (initial ? t('mod_feedback.save') : t('mod_feedback.post'))
-                  : t('mod_feedback.send_private')}
+                  : isReport ? t('mod_feedback.send_report') : t('mod_feedback.send_private')}
               </Text>
             )}
           </TouchableOpacity>

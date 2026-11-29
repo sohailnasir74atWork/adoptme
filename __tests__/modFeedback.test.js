@@ -25,19 +25,26 @@ const ROOT = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const SQL063 = read('supabase/063b_mod_feedback.sql');
 const SQL064 = read('supabase/064_mod_feedback_v2.sql');
-const RULES = JSON.parse(SQL064.match(/_mfb_rules\(\)[\s\S]*?select '(\{[\s\S]*?\})'::jsonb/)[1]);
+const SQL065 = read('supabase/065_mod_rules.sql');
+// The newest _mfb_rules() wins (065 replaces 064's).
+const RULES = JSON.parse(SQL065.match(/_mfb_rules\(\)[\s\S]*?select '(\{[\s\S]*?\})'::jsonb/)[1]);
 const t = (key, opts) => `${key}${opts ? JSON.stringify(opts) : ''}`;
 
 beforeEach(() => {
   supabase.rpc.mockReset();
 });
 
-describe('kept in step with 064_mod_feedback_v2.sql', () => {
+describe('kept in step with 065_mod_rules.sql', () => {
   test('tags', () => {
     expect(mf.PUBLIC_TAGS.map((x) => x.key)).toEqual(RULES.publicTags);
     expect(mf.PUBLIC_TAGS.every((x) => x.positive)).toBe(true);
     expect(mf.RATING_TAGS.map((x) => x.key)).toEqual(RULES.privateTags);
     expect(mf.RATING_TAGS.filter((x) => !x.positive).map((x) => x.key)).toEqual(RULES.negativeTags);
+    expect(mf.REPORT_TAGS.map((x) => x.key)).toEqual(RULES.reportTags);
+    // every report reason is also an allowed private tag (admin tab, old tags keep working)
+    expect(RULES.reportTags.every((k) => RULES.privateTags.includes(k))).toBe(true);
+    const old = JSON.parse(SQL064.match(/_mfb_rules\(\)[\s\S]*?select '(\{[\s\S]*?\})'::jsonb/)[1]);
+    expect(old.privateTags.every((k) => RULES.privateTags.includes(k))).toBe(true);
   });
 
   test('flag reasons (063b)', () => {
@@ -46,14 +53,16 @@ describe('kept in step with 064_mod_feedback_v2.sql', () => {
   });
 
   test('limits', () => {
-    for (const k of ['publicMin', 'publicMax', 'privateMax', 'maxTags', 'thankDays', 'rateDays', 'summaryMin']) {
+    for (const k of ['publicMin', 'publicMax', 'privateMax', 'maxTags', 'thankDays', 'rateDays', 'summaryMin', 'tagStarsMax']) {
       expect([k, mf.LIMITS[k]]).toEqual([k, RULES[k]]);
     }
     expect(SQL063).toContain(`length(v_reason) not between ${mf.LIMITS.disputeMin} and ${mf.LIMITS.disputeMax}`);
   });
 
   test('every reason the server can return has its own message', () => {
-    const reasons = new Set([...`${SQL063}\n${SQL064}`.matchAll(/'reason', '(\w+)'/g)].map((m) => m[1]));
+    // 065's concern / rules reasons are covered by modRules.rulesReasonText (modRules.test.js).
+    const feedback065 = SQL065.slice(0, SQL065.indexOf('-- Mods: accept the rules once'));
+    const reasons = new Set([...`${SQL063}\n${SQL064}\n${feedback065}`.matchAll(/'reason', '(\w+)'/g)].map((m) => m[1]));
     reasons.delete('bad_kind'); // the app only sends 'public'
     reasons.delete('bad_action'); // admin-only, shown raw
     reasons.delete('retry'); // a double tap; the generic message fits
@@ -74,6 +83,7 @@ describe('translations', () => {
     for (const m of read(f).matchAll(/t\('mod_feedback\.([a-z_]+)'/g)) used.add(m[1]);
   }
   for (const x of [...mf.PUBLIC_TAGS, ...mf.RATING_TAGS]) used.add(`tag_${x.key}`);
+  for (const x of mf.REPORT_TAGS) used.add(`report_tag_${x.key}`);
   for (const x of mf.FLAG_REASONS) used.add(`flag_${x.key}`);
   const langs = fs.readdirSync(path.join(ROOT, 'Code/Translation')).filter((f) => f.endsWith('.json'));
 
@@ -173,6 +183,16 @@ describe('notes and ratings', () => {
     });
   });
 
+  test('reportMod passes reasons and the comment', async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: { ok: true, appeal: false, blanket: false }, error: null });
+    expect((await mf.reportMod('M1', ['argued_public', 'rude'], '  In trade chat. ')).ok).toBe(true);
+    expect(supabase.rpc).toHaveBeenLastCalledWith('mod_feedback_report', {
+      p_mod: 'M1', p_tags: ['argued_public', 'rude'], p_body: 'In trade chat.', p_device: 'dev-test-123',
+    });
+    getDeviceFingerprint.mockResolvedValueOnce(null);
+    expect(await mf.reportMod('M1', ['rude'], '')).toEqual({ ok: false, reason: 'device' });
+  });
+
   test('no device id: nothing sent', async () => {
     getDeviceFingerprint.mockResolvedValueOnce(null);
     expect(await mf.rateMod('M1', 5, [], '')).toEqual({ ok: false, reason: 'device' });
@@ -202,6 +222,12 @@ describe('notes and ratings', () => {
     expect(mf.composerProblem('private', { stars: 0, tags: [], body: '' })).toBe('bad_stars');
     expect(mf.composerProblem('private', { stars: 3, tags: [], body: '' })).toBeNull(); // tags and comment optional
     expect(mf.composerProblem('private', { stars: 3, tags: [], body: 'x'.repeat(501) })).toBe('too_long');
+    expect(mf.composerProblem('private', { stars: 2, tags: [], body: '' })).toBe('need_tag'); // 065
+    expect(mf.composerProblem('private', { stars: 1, tags: [], body: 'Long comment here.' })).toBe('need_tag');
+    expect(mf.composerProblem('private', { stars: 1, tags: ['rude'], body: '' })).toBeNull();
+    expect(mf.composerProblem('report', { tags: [], body: 'x' })).toBe('need_tag');
+    expect(mf.composerProblem('report', { tags: ['rude'], body: '' })).toBeNull();
+    expect(mf.composerProblem('report', { tags: ['rude'], body: 'x'.repeat(501) })).toBe('too_long');
   });
 });
 
