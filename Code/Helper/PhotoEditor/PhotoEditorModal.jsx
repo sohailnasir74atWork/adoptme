@@ -197,12 +197,13 @@ export default function PhotoEditorModal({
       // Give the SVG layer a frame to draw before the snapshot.
       await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
       const { captureRef } = require('react-native-view-shot');
+      // No width/height here: the view is laid out at outW x outH pixels
+      // already. (iOS reads those options as points and multiplies them by
+      // the screen scale, which made a 3x larger picture.)
       const out = await captureRef(renderRef, {
         format: 'jpg',
         quality: 0.9,
         result: 'tmpfile',
-        width: jobLayout.outW,
-        height: jobLayout.outH,
       });
       const fileUri = out.startsWith('file://') ? out : `file://${out}`;
       current.resolve({ uri: fileUri, w: jobLayout.outW, h: jobLayout.outH });
