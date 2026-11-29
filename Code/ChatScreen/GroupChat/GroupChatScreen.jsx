@@ -51,6 +51,7 @@ import { serverNowMs } from '../../Helper/serverTime';
 import InterstitialAdManager from '../../Ads/IntAd';
 import BannerAdComponent from '../../Ads/bannerAds';
 import TranslateTip from '../TranslateTip';
+import ReportPopup from '../ReportPopUp';
 import { seedCurrentUser, getCachedProfile } from '../../Helper/profileCache';
 import { trackGrowthEvent } from '../../Helper/growthAnalytics';
 
@@ -132,6 +133,8 @@ const GroupChatScreen = () => {
   const [petModalVisible, setPetModalVisible] = useState(false);
   const [selectedFruits, setSelectedFruits] = useState([]);
   const [replyTo, setReplyTo] = useState(null); // Reply to message state
+  // Report a group message (long-press drawer → Report), App Store 1.2.
+  const [reportTarget, setReportTarget] = useState(null);
   const [highlightedMessageId, setHighlightedMessageId] = useState(null); // Highlighted message ID
   // strikeInfo comes from GlobelStats context (app-wide ban listener) —
   // the per-screen duplicate banned_users_by_email listener was removed.
@@ -792,6 +795,12 @@ const GroupChatScreen = () => {
     const timer = setTimeout(() => scrollToMessage(id), 250);
     return () => clearTimeout(timer);
   }, [messages, scrollToMessage]);
+
+  // Report someone else's message (opens ReportPopup → reportGroupMessage)
+  const handleReport = useCallback((message) => {
+    if (!message?.id || message.senderId === user?.id) return;
+    setReportTarget(message);
+  }, [user?.id]);
 
   // Handle reply to message
   const handleReply = useCallback((message) => {
@@ -1492,6 +1501,7 @@ const GroupChatScreen = () => {
               onDeleteMessage={handleDeleteMessage}
               onDeleteAllMessages={handleDeleteAllMessages}
               onReaction={handleReaction}
+              onReport={handleReport}
               onPinMessage={canManagePins ? handleTogglePin : null}
               canPin={canManagePins}
               pinnedIds={pinnedIds}
@@ -1512,6 +1522,13 @@ const GroupChatScreen = () => {
           />
         </View>
       </ConditionalKeyboardWrapper>
+
+      <ReportPopup
+        visible={!!reportTarget}
+        message={reportTarget}
+        groupMessage
+        onClose={() => setReportTarget(null)}
+      />
 
       {/* Members Modal */}
       <Modal

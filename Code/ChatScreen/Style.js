@@ -531,7 +531,7 @@ export const getStyles = (isDarkMode) => {
     },
     roleBadgeText: {
       color: '#fff',
-      fontSize: 7,
+      fontSize: 10, // was 7 (Apple audit #9)
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.3,

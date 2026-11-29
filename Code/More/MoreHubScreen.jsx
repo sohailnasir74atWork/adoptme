@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   tileIcon: { width: 50, height: 50 },
   tileLabel: { fontSize: 12.5, fontWeight: '700', textAlign: 'center', lineHeight: 16 },
   newBadge: { position: 'absolute', top: 7, right: 7, backgroundColor: '#EF4444', borderRadius: 7, paddingHorizontal: 5, paddingVertical: 1 },
-  newText: { color: '#fff', fontSize: 8, fontWeight: '900' },
+  newText: { color: '#fff', fontSize: 10, fontWeight: '900' },
   guidesLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 16 },
   guidesText: { fontSize: 13, fontWeight: '500' },
 });

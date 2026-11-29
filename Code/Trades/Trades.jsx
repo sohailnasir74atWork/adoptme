@@ -238,6 +238,9 @@ const TradeList = ({ route }) => {
           borderWidth: 1.5,
           borderColor: active ? color : (isDarkMode ? '#334155' : '#e2e8f0'),
         });
+        // 34 pt circles, 5 pt apart: the slop makes each 44 pt tall without
+        // overlapping its neighbour (left/right 2 < half the gap).
+        const FILTER_HIT_SLOP = { top: 5, bottom: 5, left: 2, right: 2 };
         const iconColor = (active) => active ? '#fff' : (isDarkMode ? '#94a3b8' : '#64748b');
         // Only one of the three filters can be active at a time
         const FILTER_KEYS = ['myTrades', 'following', 'saved'];
@@ -259,6 +262,10 @@ const TradeList = ({ route }) => {
             <TouchableOpacity
               onPress={() => toggleFilter('myTrades')}
               activeOpacity={0.75}
+              hitSlop={FILTER_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isMyTradesActive }}
+              accessibilityLabel={t('trade.my_trades_title', { defaultValue: 'My Trades' })}
               style={iconBtnStyle(isMyTradesActive, config.colors.primary)}
             >
               <Icon name={isMyTradesActive ? 'person' : 'person-outline'} size={16} color={iconColor(isMyTradesActive)} />
@@ -267,6 +274,10 @@ const TradeList = ({ route }) => {
             <TouchableOpacity
               onPress={() => toggleFilter('following')}
               activeOpacity={0.75}
+              hitSlop={FILTER_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isFollowingActive }}
+              accessibilityLabel={t('trade.following_trades_title', { defaultValue: 'Following Trades' })}
               style={iconBtnStyle(isFollowingActive, '#8B5CF6')}
             >
               <Icon name={isFollowingActive ? 'people' : 'people-outline'} size={16} color={iconColor(isFollowingActive)} />
@@ -275,6 +286,10 @@ const TradeList = ({ route }) => {
             <TouchableOpacity
               onPress={() => toggleFilter('saved')}
               activeOpacity={0.75}
+              hitSlop={FILTER_HIT_SLOP}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSavedActive }}
+              accessibilityLabel={t('trade.saved_trades_title', { defaultValue: 'Saved Trades' })}
               style={iconBtnStyle(isSavedActive, '#F59E0B')}
             >
               <Icon name={isSavedActive ? 'bookmark' : 'bookmark-outline'} size={16} color={iconColor(isSavedActive)} />
@@ -1671,7 +1686,7 @@ const TradeList = ({ route }) => {
                     the time and price source. An unrated poster shows nothing. */}
                 {item.rating ? (
                   <View style={badgeStyles.ratingBadge}>
-                    <Icon name="star" size={7} color="white" />
+                    <Icon name="star" size={9} color="white" />
                     <Text style={badgeStyles.ratingText}>{parseFloat(item.rating).toFixed(1)}({item.ratingCount})</Text>
                   </View>
                 ) : null}
@@ -2610,7 +2625,7 @@ const getStyles = (isDarkMode, c) => {
 
     },
     priceText: {
-      fontSize: 8,
+      fontSize: 10, // was 8 (Apple audit #9)
       fontWeight: 'bold',
       color: '#007BFF',
       // width: '40%',
@@ -2697,7 +2712,7 @@ const getStyles = (isDarkMode, c) => {
     dealText: {
       color: 'white',
       fontWeight: 'bold',
-      fontSize: 8,
+      fontSize: 10, // was 8
       textAlign: 'center',
       // alignItems: 'center',
       // justifyContent: 'center'
@@ -2777,7 +2792,7 @@ const getStyles = (isDarkMode, c) => {
     sourceBadgeText: {
       color: 'white',
       fontWeight: 'bold',
-      fontSize: 7,
+      fontSize: 10, // was 7
     },
     statusBadgeText: {
       color: 'white',
@@ -2786,7 +2801,7 @@ const getStyles = (isDarkMode, c) => {
     },
     tagTextFeatured: {
       color: '#fff',
-      fontSize: 7,
+      fontSize: 10, // was 7
       fontWeight: 'bold',
     },
     ownerActions: {
@@ -2804,7 +2819,7 @@ const getStyles = (isDarkMode, c) => {
     },
     ownerBtnText: {
       color: 'white',
-      fontSize: 9,
+      fontSize: 10, // was 9
       fontWeight: '600',
     },
     socialActionsRow: {
@@ -2847,7 +2862,7 @@ const getStyles = (isDarkMode, c) => {
     chatBtnText: {
       color: '#ffffff',
       fontWeight: '700',
-      fontSize: 9,
+      fontSize: 11, // was 9
     },
     // Counter sits beside Chat at the same size; neutral, since Chat already
     // carries the card's colour.
@@ -2863,7 +2878,7 @@ const getStyles = (isDarkMode, c) => {
     counterBtnText: {
       color: isDarkMode ? '#e2e8f0' : '#334155',
       fontWeight: '700',
-      fontSize: 9,
+      fontSize: 11, // was 9
     },
     tag: {
       backgroundColor: config.colors.hasBlockGreen,
@@ -2942,7 +2957,7 @@ const badgeStyles = StyleSheet.create({
     gap: 2,
   },
   ratingText: {
-    fontSize: 7,
+    fontSize: 10, // was 7
     color: 'white',
     fontWeight: '600',
   },

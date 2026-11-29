@@ -1640,6 +1640,8 @@
         "failed_submit_report": "No se pudo enviar el reporte. Inténtalo de nuevo.",
         "report_post": "Reportar publicación",
         "report_placeholder": "¿Por qué reportas esta publicación?",
+        "report_comment": "Reportar comentario",
+        "report_comment_placeholder": "¿Por qué reportas este comentario?",
         "submitting": "Enviando...",
         "submit": "Confirmar",
         "cancel": "Cancelar",

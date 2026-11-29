@@ -81,7 +81,7 @@ const BadgeButton = React.memo(({ badge, isActive, onPress, styles }) => {
   } else if (badge === 'N') {
     activeColor = '#2ecc71'; // Green for Neon
   } else if (badge === 'D') {
-    activeColor = '#FF6666'; // Default red
+    activeColor = '#D93A3A'; // Default red
   } else if (badge === 'F') {
     activeColor = '#3498db'; // Blue for Fly
   } else if (badge === 'R') {
@@ -1558,7 +1558,7 @@ export const getStyles = (isDarkMode) => {
     marginRight: 3,
   },
   rarityText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -1747,7 +1747,7 @@ export const getStyles = (isDarkMode) => {
     marginTop: 10,
   },
   headertext: {
-    backgroundColor: 'rgb(255, 102, 102)',
+    backgroundColor: '#D93A3A', // small white text: 4.55:1 (was #FF6666, 2.86:1)
     paddingVertical: 1,
     paddingHorizontal: 5,
     borderRadius: 5,
@@ -1848,7 +1848,7 @@ export const getStyles = (isDarkMode) => {
     backgroundColor: c.bgAlt,
   },
   badgeButtonActive: {
-    backgroundColor: '#FF6666',
+    backgroundColor: '#D93A3A', // small white text: 4.55:1 (was #FF6666)
   },
   badgeButtonText: {
     fontSize: 10,
@@ -1880,7 +1880,7 @@ export const getStyles = (isDarkMode) => {
   },
   itemBadge: {
     color: 'white',
-    backgroundColor: '#FF6666',
+    backgroundColor: '#D93A3A', // small white text: 4.55:1 (was #FF6666)
     padding: 2,
     borderRadius: 6,
     fontSize: 7,
@@ -1937,7 +1937,7 @@ export const getStyles = (isDarkMode) => {
   },
   newBadgeText: {
     color: '#fff',
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.5,
   },

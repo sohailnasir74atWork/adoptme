@@ -1640,6 +1640,8 @@
         "failed_submit_report": "Impossible d'envoyer le signalement. Réessaie.",
         "report_post": "Signaler le post",
         "report_placeholder": "Pourquoi tu signales ce post ?",
+        "report_comment": "Signaler le commentaire",
+        "report_comment_placeholder": "Pourquoi signales-tu ce commentaire ?",
         "submitting": "Envoi...",
         "submit": "Valider",
         "cancel": "Annuler",

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Modal, View, Text, TextInput, TouchableOpacity, StyleSheet,
   Keyboard, TouchableWithoutFeedback,
@@ -7,12 +7,33 @@ import { showMessage } from 'react-native-flash-message';
 import { getFirestore, collection, doc, runTransaction } from '@react-native-firebase/firestore';
 import { useLocalState } from '../../LocalGlobelStats';
 import { useTranslation } from 'react-i18next';
+import { useGlobalState } from '../../GlobelStats';
+import { useThemeColors } from '../../Helper/themeColors';
+import { sendReport, REPORT_TEXT_MAX } from '../../Reports/reportsApi';
 
+// Builds the report text for a comment: the reporter's reason, then the
+// comment itself and where it lives, so staff can find and remove it from
+// More ▸ Admin ▸ reports.
+const commentReportText = (reason, item) => {
+  const quote = String(item.text || '').slice(0, 300);
+  const where = `${item.collectionName || 'designPosts'}/${item.postId || '?'}/comments/${item.id}`;
+  const tag = `\n\n[Feed comment ${where} · by ${item.displayName || '?'} (${item.userId || '?'})]\n"${quote}"`;
+  return `${reason.slice(0, REPORT_TEXT_MAX - tag.length)}${tag}`;
+};
+
+// `item.type === 'comment'` reports a Feed / story comment instead of a post:
+// it goes to RTDB user_reports (the More ▸ Complaints inbox staff read) via
+// sendReport, which the existing database rules already accept. The item must
+// carry postId and collectionName so staff can find the comment.
 const ReportModal = ({ visible, onClose, item }) => {
   const [reportText, setReportText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { updateLocalState, localState } = useLocalState()
+  const { appdatabase, user } = useGlobalState();
   const { t } = useTranslation();
+  const c = useThemeColors();
+  const styles = useMemo(() => getStyles(c), [c]);
+  const isComment = item?.type === 'comment';
   // console.log(localState.bannedUsers)
 
   // const handleBanToggle = async () => {
@@ -66,6 +87,29 @@ const ReportModal = ({ visible, onClose, item }) => {
     }
     if (!reportText.trim()) {
       showMessage({ message: t('feed.reason_required'), type: 'warning' });
+      return;
+    }
+
+    if (isComment) {
+      setSubmitting(true);
+      try {
+        await sendReport(appdatabase, user, {
+          type: 'complaint',
+          category: 'other',
+          text: commentReportText(reportText.trim(), item),
+        });
+        setReportText('');
+        showMessage({ message: t('chat.report_submitted'), type: 'success' });
+        onClose();
+      } catch (e) {
+        console.error('Comment report error:', e);
+        showMessage({
+          message: e?.code === 'too_soon' ? t('reports.err_too_soon') : t('feed.failed_submit_report'),
+          type: 'danger',
+        });
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
 
@@ -132,11 +176,11 @@ const ReportModal = ({ visible, onClose, item }) => {
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View style={styles.overlay}>
           <View style={styles.modal}>
-            <Text style={styles.title}>{t('feed.report_post')}</Text>
+            <Text style={styles.title}>{isComment ? t('feed.report_comment') : t('feed.report_post')}</Text>
             <TextInput
               style={styles.input}
-              placeholder={t('feed.report_placeholder')}
-              placeholderTextColor="#888"
+              placeholder={isComment ? t('feed.report_comment_placeholder') : t('feed.report_placeholder')}
+              placeholderTextColor={c.placeholder}
               value={reportText}
               onChangeText={setReportText}
               editable={!submitting}
@@ -153,7 +197,7 @@ const ReportModal = ({ visible, onClose, item }) => {
                 <Text style={styles.buttonText}>{submitting ? t('feed.submitting') : t('feed.submit')}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={onClose} style={styles.cancelButton} disabled={submitting}>
-                <Text style={styles.buttonText}>{t('feed.cancel')}</Text>
+                <Text style={styles.cancelText}>{t('feed.cancel')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -163,16 +207,20 @@ const ReportModal = ({ visible, onClose, item }) => {
   );
 };
 
-const styles = StyleSheet.create({
+// Follows the app theme (light / dark). Submit keeps its red (bold white on
+// #FF3B30 is 3.55:1); Cancel was white on #aaa (2.32:1) and is now the theme's
+// tag grey with primary text (>= 7:1 in both modes).
+const getStyles = (c) => StyleSheet.create({
   overlay: { flex: 1, backgroundColor: '#000000aa', justifyContent: 'center', alignItems: 'center' },
-  modal: { backgroundColor: '#fff', width: '85%', padding: 20, borderRadius: 12, elevation: 6 },
-  title: { fontSize: 18, fontWeight: '700', marginBottom: 10, color: '#333' },
-  input: { borderWidth: 1, borderColor: '#ccc', padding: 12, borderRadius: 8, height: 100, textAlignVertical: 'top', fontSize: 14, color: '#000' },
-  charCount: { alignSelf: 'flex-end', fontSize: 12, color: '#999', marginTop: 4 },
+  modal: { backgroundColor: c.bgElevated, width: '85%', padding: 20, borderRadius: 12, elevation: 6 },
+  title: { fontSize: 18, fontWeight: '700', marginBottom: 10, color: c.text },
+  input: { borderWidth: 1, borderColor: c.inputBorder, backgroundColor: c.bgAlt, padding: 12, borderRadius: 8, height: 100, textAlignVertical: 'top', fontSize: 14, color: c.inputText },
+  charCount: { alignSelf: 'flex-end', fontSize: 12, color: c.textSecondary, marginTop: 4 },
   buttonsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 15 },
   submitButton: { backgroundColor: '#FF3B30', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 8, flex: 1, marginRight: 5 },
-  cancelButton: { backgroundColor: '#aaa', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 8, flex: 1, marginLeft: 5 },
+  cancelButton: { backgroundColor: c.tagBg, paddingVertical: 10, paddingHorizontal: 20, borderRadius: 8, flex: 1, marginLeft: 5 },
   buttonText: { color: '#fff', textAlign: 'center', fontWeight: '600' },
+  cancelText: { color: c.text, textAlign: 'center', fontWeight: '600' },
 });
 
 export default ReportModal;

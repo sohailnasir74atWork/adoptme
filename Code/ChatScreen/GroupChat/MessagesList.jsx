@@ -828,7 +828,7 @@ const MessagesList = ({
 };
 const rowStyles = StyleSheet.create({
   // Same 9 pt as the old under-text timestamp; pushed to the end of the name row.
-  inlineTime: { fontSize: 9, marginLeft: 'auto', paddingLeft: 8 },
+  inlineTime: { fontSize: 11, marginLeft: 'auto', paddingLeft: 8 },
 });
 
 const messageLayoutStyles = StyleSheet.create({
@@ -901,7 +901,7 @@ export const fruitStyles = StyleSheet.create({
   // The value is the whole point of the list, so it keeps its width and the
   // name is what gives way.
   fruitValueCompact: {
-    fontSize: 9,
+    fontSize: 10,
   },
   // Total and source line span both columns rather than sitting in one.
   totalRowCompact: {
@@ -909,7 +909,7 @@ export const fruitStyles = StyleSheet.create({
   },
   sourceStatement: {
     width: '100%',
-    fontSize: 9,
+    fontSize: 10,
     marginTop: 4,
     opacity: 0.6,
   },
@@ -964,7 +964,7 @@ export const fruitStyles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeText: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '600',
     color: '#fff',
   },

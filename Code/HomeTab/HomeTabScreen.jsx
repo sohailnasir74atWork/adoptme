@@ -711,7 +711,7 @@ const HomeTabScreen = ({ selectedTheme }) => {
                   activeOpacity={0.8}
                 >
                   <Image resizeMethod="resize" source={tile.image} style={styles.playTileIcon} resizeMode="contain" />
-                  <Text style={styles.miniGamesTileText} numberOfLines={1}>{tile.label}</Text>
+                  <Text style={styles.miniGamesTileText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.82}>{tile.label}</Text>
                   {tile.dot && <View style={styles.playTileDot} />}
                   {tile.isNew && (
                     <View style={styles.playTileNew}>
@@ -1028,7 +1028,7 @@ const styles = StyleSheet.create({
   },
   newTileBadgeText: {
     color: '#fff',
-    fontSize: 8,
+    fontSize: 10, // was 8 (Apple audit #9)
     fontWeight: '900',
     letterSpacing: 0.3,
   },
@@ -1112,7 +1112,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.16)',
   },
   miniGamesTileIcon: { width: 30, height: 30 },
-  miniGamesTileText: { color: '#fff', fontSize: 9, fontWeight: '700', paddingHorizontal: 2 },
+  // 11 pt (was 9); the Text shrinks a long label to no less than 9 instead of cutting it.
+  miniGamesTileText: { color: '#fff', fontSize: 11, fontWeight: '700', paddingHorizontal: 2 },
   playTile: {
     flex: 1,
     alignItems: 'center',

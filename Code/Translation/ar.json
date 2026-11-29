@@ -1719,6 +1719,8 @@
         "failed_submit_report": "تعذّر إرسال البلاغ. حاول مرة أخرى.",
         "report_post": "الإبلاغ عن المنشور",
         "report_placeholder": "لماذا تبلّغ عن هذا المنشور؟",
+        "report_comment": "الإبلاغ عن التعليق",
+        "report_comment_placeholder": "لماذا تبلغ عن هذا التعليق؟",
         "submitting": "جارٍ الإرسال...",
         "submit": "تأكيد",
         "cancel": "إلغاء",
