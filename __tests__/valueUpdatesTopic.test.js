@@ -1,7 +1,8 @@
 /**
  * The "Value Update Notifications" setting (Helper/valueUpdatesTopic.js):
- * keeps this device's membership of the FCM topic 'value-updates' in line
- * with the switch, without a network call on every launch.
+ * keeps this device's membership of the FCM topic 'value-updates-<app language>'
+ * in line with the switch, without a network call on every launch. Since
+ * 2026-11-29 the device leaves the plain 'value-updates' (valueUpdatesLang.js).
  */
 const mockStore = new Map();
 jest.mock('react-native-mmkv', () => ({
@@ -56,11 +57,12 @@ test('on by default: the first launch subscribes, the next one skips', async () 
   expect(topic.isValueUpdatesEnabled()).toBe(true);
   await expect(topic.syncValueUpdatesTopic()).resolves.toBe(true);
   expect(mockMessaging.subscribeToTopic).toHaveBeenCalledTimes(1);
-  expect(mockMessaging.subscribeToTopic.mock.calls[0][1]).toBe('value-updates');
+  expect(mockMessaging.subscribeToTopic.mock.calls[0][1]).toBe('value-updates-en');
+  expect(mockMessaging.unsubscribeFromTopic.mock.calls.map((c) => c[1])).toEqual(['value-updates']);
 
   await expect(topic.syncValueUpdatesTopic()).resolves.toBe(true);
   expect(mockMessaging.subscribeToTopic).toHaveBeenCalledTimes(1);
-  expect(mockMessaging.unsubscribeFromTopic).not.toHaveBeenCalled();
+  expect(mockMessaging.unsubscribeFromTopic).toHaveBeenCalledTimes(1);
 });
 
 test('the stored switch decides; off unsubscribes once', async () => {
@@ -68,8 +70,8 @@ test('the stored switch decides; off unsubscribes once', async () => {
   expect(topic.isValueUpdatesEnabled()).toBe(false);
   await topic.syncValueUpdatesTopic();
   await topic.syncValueUpdatesTopic();
-  expect(mockMessaging.unsubscribeFromTopic).toHaveBeenCalledTimes(1);
-  expect(mockMessaging.unsubscribeFromTopic.mock.calls[0][1]).toBe('value-updates');
+  // Leaves every value-update topic (the plain one and its language's), once.
+  expect(mockMessaging.unsubscribeFromTopic.mock.calls.map((c) => c[1]).sort()).toEqual(['value-updates', 'value-updates-en']);
   expect(mockMessaging.subscribeToTopic).not.toHaveBeenCalled();
 });
 
@@ -94,9 +96,10 @@ test('flipping the switch always calls, in order', async () => {
   const off = topic.syncValueUpdatesTopic(false, { force: true });
   const on = topic.syncValueUpdatesTopic(true, { force: true });
   await expect(Promise.all([off, on])).resolves.toEqual([true, true]);
-  expect(mockMessaging.unsubscribeFromTopic).toHaveBeenCalledTimes(1);
+  // on: +en −plain · off: −plain −en · on: +en −plain
+  expect(mockMessaging.unsubscribeFromTopic).toHaveBeenCalledTimes(4);
   expect(mockMessaging.subscribeToTopic).toHaveBeenCalledTimes(2);
-  expect(mockMessaging.unsubscribeFromTopic.mock.invocationCallOrder[0])
+  expect(mockMessaging.unsubscribeFromTopic.mock.invocationCallOrder[2])
     .toBeLessThan(mockMessaging.subscribeToTopic.mock.invocationCallOrder[1]);
 
   // Same state again without force: already in sync, no call.
@@ -226,4 +229,14 @@ describe('scheduleValueUpdatesPermissionAsk', () => {
     expect(mockNotifee.getNotificationSettings).not.toHaveBeenCalled();
     expect(mockStore.get(topic.PERMISSION_ASKED_KEY)).toBeUndefined();
   });
+});
+
+test('a language change moves the device to that language\'s topic', async () => {
+  const i18n = require('i18next');
+  await topic.syncValueUpdatesTopic(true);
+  i18n.language = 'de';
+  await topic.syncValueUpdatesTopic(true); // the record names value-updates-en: re-syncs
+  expect(mockMessaging.subscribeToTopic.mock.calls.map((c) => c[1])).toEqual(['value-updates-en', 'value-updates-de']);
+  expect(mockMessaging.unsubscribeFromTopic.mock.calls.map((c) => c[1])).toEqual(['value-updates', 'value-updates', 'value-updates-en']);
+  i18n.language = undefined;
 });

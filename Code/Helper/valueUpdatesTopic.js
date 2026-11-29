@@ -36,6 +36,8 @@ import {
 import notifee, { AuthorizationStatus } from '@notifee/react-native';
 import { whenAdsReady } from '../Ads/adsGate';
 import { isFullScreenAdVisible } from '../Ads/adVisibility';
+import i18n from 'i18next';
+import { topicPlan, applyTopicPlan, langTopic, LANG_TOPIC_KEY } from './valueUpdatesLang';
 
 export const VALUE_UPDATES_TOPIC = 'value-updates';
 // The localState / MMKV key Settings writes through updateLocalState.
@@ -115,27 +117,34 @@ const doSync = async (on, force) => {
     const token = await withTimeout(getToken(messaging), CALL_TIMEOUT_MS);
     if (!token) return false;
 
+    // Pushes arrive in the app language (valueUpdatesLang.js): the device is
+    // on `value-updates-<lang>` only. The record keeps the topic too, so a
+    // language change (or an older build's plain-topic record) re-syncs.
+    const topic = on ? langTopic(i18n.language) : null;
     const last = readSync();
     if (
       !force &&
       last &&
       last.on === on &&
       last.token === token &&
+      (last.topic || null) === topic &&
       Date.now() - (Number(last.at) || 0) < RESYNC_MS
     ) {
       return true;
     }
 
-    // Unknown state until the call succeeds: a timed-out call may still land
+    // Unknown state until the calls succeed: a timed-out call may still land
     // later, so never leave a record that could skip the next attempt.
     writeSync(null);
-    await withTimeout(
-      on
-        ? subscribeToTopic(messaging, VALUE_UPDATES_TOPIC)
-        : unsubscribeFromTopic(messaging, VALUE_UPDATES_TOPIC),
-      CALL_TIMEOUT_MS,
-    );
-    writeSync({ on, token, at: Date.now() });
+    const plan = topicPlan({ on, lng: i18n.language, prev: storage?.getString(LANG_TOPIC_KEY) });
+    const ok = await applyTopicPlan(plan, {
+      subscribe: (t) => subscribeToTopic(messaging, t),
+      unsubscribe: (t) => unsubscribeFromTopic(messaging, t),
+      storage,
+      call: (p) => withTimeout(p, CALL_TIMEOUT_MS),
+    });
+    if (!ok) return false;
+    writeSync({ on, token, topic, at: Date.now() });
     return true;
   } catch (_) {
     return false;
@@ -155,6 +164,13 @@ export const syncValueUpdatesTopic = (enabled = isValueUpdatesEnabled(), { force
   queue = queue.then(() => doSync(enabled !== false, force)).catch(() => false);
   return queue;
 };
+
+// A language change moves the device to that language's topic.
+try {
+  i18n.on('languageChanged', () => {
+    if (isValueUpdatesEnabled()) syncValueUpdatesTopic(true);
+  });
+} catch (_) {}
 
 /**
  * Ask for OS notification permission at most once per install. Skipped while
