@@ -2,6 +2,7 @@ import React from 'react';
 import { getThemeColors } from '../../Helper/themeColors';
 import { View, Text, TouchableOpacity } from 'react-native';
 import BadgeManager from '../../Helper/BadgeManager';
+import { nextStep, strikeAllowed, muteProblem, STEP_LABEL, MOD_MUTE_CHIPS, JMD_MUTE_CHIPS } from '../../Helper/modSteps';
 
 const ProfileAdminActions = ({
   isAdmin, isDarkMode, isBanned, mergedUser,
@@ -20,6 +21,9 @@ const ProfileAdminActions = ({
   handleDeleteUserData, deletingUser = false,
   canDeleteUser = false,
   canSanction = true, targetIsStaff = false,
+  // "Rules for mods" (066): what was already done to this player (null while
+  // loading), and the Warn / Ask-admin actions. See Helper/modSteps.js.
+  steps = null, handleWarnUser, handleAskBan,
 }) => {
   const c = getThemeColors(isDarkMode);
   const isBabyModOnly = isBabyMod && !isAdmin && !isModerator;
@@ -36,13 +40,19 @@ const ProfileAdminActions = ({
   const border = c.border;
   const dim = c.textMuted;
 
-  const Chip = ({ label, color = '#6366f1', onPress }) => (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.7}
-      style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 6,
-        backgroundColor: color + '18', borderWidth: 1, borderColor: color + '40' }}>
-      <Text style={{ fontSize: 11, fontWeight: '600', color }}>{label}</Text>
+  const Chip = ({ label, color = '#6366f1', onPress, disabled = false, highlight = false }) => (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.7} disabled={disabled}
+      style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 6, opacity: disabled ? 0.35 : 1,
+        backgroundColor: color + (highlight ? '30' : '18'), borderWidth: highlight ? 2 : 1, borderColor: highlight ? color : color + '40' }}>
+      <Text style={{ fontSize: 11, fontWeight: highlight ? '800' : '600', color }}>{highlight ? `→ ${label}` : label}</Text>
     </TouchableOpacity>
   );
+
+  // Step by step (Rules for mods): warn → strike 1 → strike 2 → ask an admin.
+  // Admins may do anything; MOD / JMD can't skip a step or mute before a warning.
+  const strikeNow = steps?.strikeCount || 0;
+  const step = steps ? nextStep(steps) : null;
+  const warnFirst = !isAdmin && steps && muteProblem(5, { isAdmin, warn24h: steps.warn24h }) === 'warn_first';
 
   return (
     <View style={{ marginTop: 6, backgroundColor: bg, borderRadius: 12,
@@ -59,28 +69,70 @@ const ProfileAdminActions = ({
         </Text>
       )}
 
+      {!noSanctions && (
+        <View style={{ marginBottom: 10 }}>
+          <Text style={{ fontSize: 11, color: dim, lineHeight: 16 }}>
+            {steps
+              ? `Warnings (30 days): ${steps.warn30} · Current strike: ${strikeNow || 'none'}`
+              : 'Loading this player’s history…'}
+          </Text>
+          {steps?.lastWarnReason ? (
+            <Text style={{ fontSize: 11, color: dim, lineHeight: 16 }} numberOfLines={2}>
+              Last warning: “{steps.lastWarnReason}”{steps.lastWarnBy ? ` by ${steps.lastWarnBy}` : ''}
+            </Text>
+          ) : null}
+          {step && (
+            <Text style={{ fontSize: 11, color: '#3b82f6', fontWeight: '700', marginTop: 2 }}>
+              Next step: {STEP_LABEL[step]}
+            </Text>
+          )}
+          {steps?.pendingBanRequest && (
+            <Text style={{ fontSize: 11, color: '#f59e0b', fontWeight: '700', marginTop: 2 }}>
+              A ban request is waiting for an admin.
+            </Text>
+          )}
+        </View>
+      )}
+
+      {!noSanctions && handleWarnUser && (
+        <View style={{ marginBottom: 10 }}>
+          <Text style={{ fontSize: 10, color: dim, fontWeight: '600', marginBottom: 6 }}>Warn (the player sees it once)</Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Chip label="Warn" color="#0ea5e9" onPress={handleWarnUser} highlight={step === 'warn'} />
+          </View>
+        </View>
+      )}
+
       {!isBabyModOnly && !noSanctions && (
         <View style={{ marginBottom: 10 }}>
           <Text style={{ fontSize: 10, color: dim, fontWeight: '600', marginBottom: 6 }}>Strikes</Text>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            <Chip label="Strike 1" color="#f97316" onPress={() => handleApplyStrike(1)} />
-            <Chip label="Strike 2" color="#ef4444" onPress={() => handleApplyStrike(2)} />
-            <Chip label="Strike 3" color="#dc2626" onPress={() => handleApplyStrike(3)} />
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+            <Chip label="Strike 1" color="#f97316" onPress={() => handleApplyStrike(1)}
+              disabled={!strikeAllowed(1, { isAdmin, strikeCount: strikeNow })} highlight={step === 'strike1'} />
+            <Chip label="Strike 2" color="#ef4444" onPress={() => handleApplyStrike(2)}
+              disabled={!strikeAllowed(2, { isAdmin, strikeCount: strikeNow })} highlight={step === 'strike2'} />
+            {isAdmin && <Chip label="Strike 3" color="#dc2626" onPress={() => handleApplyStrike(3)} />}
           </View>
+        </View>
+      )}
+
+      {/* Permanent ban = admin only. MOD / JMD ask an admin, with proof. */}
+      {!isAdmin && !noSanctions && handleAskBan && (
+        <View style={{ marginBottom: 10 }}>
+          <Chip label="Ask admin for permanent ban" color="#dc2626" onPress={handleAskBan}
+            disabled={!!steps?.pendingBanRequest} highlight={step === 'ban_request'} />
         </View>
       )}
 
       {!noSanctions && (
       <View style={{ marginBottom: 10 }}>
         <Text style={{ fontSize: 10, color: dim, fontWeight: '600', marginBottom: 6 }}>
-          Mute{isBabyModOnly ? ' (max 2h)' : ''}
+          Mute (max 2h){warnFirst ? ' — warn first: no warning in the last 24 h' : ''}
         </Text>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-          {(isBabyModOnly
-            ? [5, 15, 30, 45, 60, 120]
-            : [5, 10, 30, 45, 60, 120]
-          ).map(m => (
-            <Chip key={m} label={m >= 60 ? `${m/60}h` : `${m}m`} color="#7c3aed" onPress={() => handleMuteUser(m)} />
+          {(isBabyModOnly ? JMD_MUTE_CHIPS : MOD_MUTE_CHIPS).map(m => (
+            <Chip key={m} label={m >= 60 ? `${m/60}h` : `${m}m`} color="#7c3aed" onPress={() => handleMuteUser(m)}
+              disabled={!!warnFirst} />
           ))}
         </View>
       </View>

@@ -13,10 +13,16 @@
  *     rating       1-5 stars + optional tags + optional comment (<= 500),
  *                  one per player per mod per 30 days (sending again inside
  *                  the window replaces it)
+ *     report       "Report this mod": 1+ rule-matching reasons + optional
+ *                  comment (<= 500), always read by an admin (065)
  *   The mod:       their own month summary (>= 5 fair ratings), never the
  *                  ratings themselves
  *
- * Server: supabase/063b_mod_feedback.sql + 064_mod_feedback_v2.sql decide
+ * MODs / JMDs can't use the player form about other mods (the server says
+ * 'staff_author'); they use Raise a concern in Mod Tools (Helper/modRules.js).
+ *
+ * Server: supabase/063b_mod_feedback.sql + 064_mod_feedback_v2.sql +
+ * 065_mod_rules.sql decide
  * every rule. This file only calls the RPCs and caches what the Moderators
  * screen needs (one summary call per 10 min; no realtime, no listeners).
  */
@@ -36,7 +42,7 @@ try {
   };
 }
 
-// Kept in step with _mfb_rules() in 064_mod_feedback_v2.sql
+// Kept in step with _mfb_rules() in 065_mod_rules.sql
 // (__tests__/modFeedback.test.js checks).
 export const PUBLIC_TAGS = [
   { key: 'kind', emoji: '💛', positive: true },
@@ -53,6 +59,17 @@ export const RATING_TAGS = [
   { key: 'rude', emoji: '😠', positive: false },
   { key: 'abuse', emoji: '🚫', positive: false },
   { key: 'unfair', emoji: '⚖️', positive: false },
+  { key: 'argued_public', emoji: '🗣️', positive: false },
+  { key: 'private_info', emoji: '🔐', positive: false },
+];
+// "Report this mod" reasons, one per Mod Rule (Helper/modRules.js). Shown
+// with the report wording (reportTagLabel); stored as ordinary private tags.
+export const REPORT_TAGS = [
+  { key: 'unfair', emoji: '⚖️', positive: false },
+  { key: 'rude', emoji: '😠', positive: false },
+  { key: 'argued_public', emoji: '🗣️', positive: false },
+  { key: 'abuse', emoji: '🚫', positive: false },
+  { key: 'private_info', emoji: '🔐', positive: false },
 ];
 export const FLAG_REASONS = [
   { key: 'untrue' },
@@ -63,6 +80,7 @@ export const FLAG_REASONS = [
 export const LIMITS = {
   publicMin: 10, publicMax: 200, privateMax: 500, maxTags: 3,
   disputeMin: 5, disputeMax: 300, thankDays: 30, rateDays: 30, summaryMin: 5,
+  tagStarsMax: 2,
 };
 
 const SUMMARY_TTL_MS = 10 * 60 * 1000;
@@ -77,6 +95,8 @@ export const tagMeta = (key) => TAG_BY_KEY[key] || { key, emoji: OLD_TAGS[key] |
 
 /** i18n label for a tag or flag reason. */
 export const tagLabel = (t, key) => t(`mod_feedback.tag_${key}`, { defaultValue: key });
+/** Report wording for a report reason ("Misused powers" for abuse, ...). */
+export const reportTagLabel = (t, key) => t(`mod_feedback.report_tag_${key}`, { defaultValue: key });
 export const flagLabel = (t, key) => t(`mod_feedback.flag_${key}`, { defaultValue: key });
 
 /** The `n` most-picked positive tags in a mod's tag counts, biggest first. */
@@ -232,6 +252,20 @@ export const rateMod = async (modUid, stars, tags, body) => {
   return data || { ok: false, reason: 'unknown' };
 };
 
+/** Report this mod (private, admins only). */
+export const reportMod = async (modUid, tags, body) => {
+  const device = await deviceId();
+  if (!device) return { ok: false, reason: 'device' };
+  const { data, error } = await supabase.rpc('mod_feedback_report', {
+    p_mod: modUid,
+    p_tags: tags || [],
+    p_body: String(body || '').trim().slice(0, LIMITS.privateMax),
+    p_device: device,
+  });
+  if (error) throw error;
+  return data || { ok: false, reason: 'unknown' };
+};
+
 /** A player reports a note; the mod it is about disputes it (free-text reason). */
 export const flagNote = async (id, reason) => {
   const { data, error } = await supabase.rpc('mod_feedback_flag', { p_id: id, p_reason: reason });
@@ -281,7 +315,13 @@ export const composerProblem = (kind, { stars, tags, body }) => {
     if (text.length > LIMITS.publicMax) return 'too_long';
     return null;
   }
+  if (kind === 'report') {
+    if (!tags?.length) return 'need_tag';
+    if (text.length > LIMITS.privateMax) return 'too_long';
+    return null;
+  }
   if (!(stars >= 1 && stars <= 5)) return 'bad_stars';
+  if (stars <= LIMITS.tagStarsMax && !tags?.length) return 'need_tag';
   if (text.length > LIMITS.privateMax) return 'too_long';
   return null;
 };
@@ -293,6 +333,8 @@ export const reasonText = (t, res) => {
     case 'too_long': return t('mod_feedback.err_too_long', { count: res.max ?? LIMITS.publicMax });
     case 'bad_tags': return t('mod_feedback.err_tags');
     case 'bad_stars': return t('mod_feedback.err_stars');
+    case 'need_tag': return t('mod_feedback.err_need_tag');
+    case 'staff_author': return t('mod_feedback.err_staff_author');
     case 'device': return t('mod_feedback.err_device');
     case 'self': return t('mod_feedback.err_self');
     case 'not_staff': return t('mod_feedback.err_not_staff');

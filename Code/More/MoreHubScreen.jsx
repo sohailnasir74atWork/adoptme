@@ -3,12 +3,14 @@
  * The More tab's home. Each tile pushes its screen onto the More stack
  * (./MoreNavigator) or the root stack, so the tab bar stays visible.
  *
- * One even icon grid, 3 per row (owner picked "Option A", 2026-11-27, More
- * demo in Ops/features/adoptme-more-demo-2026-11-27). Two groups, most-used
- * first (GA4 monthly users Oct 30–Nov 26): Community — Birthdays 3,625,
- * Leaderboard 1,103, Mods 966, Friends 671, Invite; Tools — Scammer DB 1,326,
- * Neon Planner (ex Pet Tracker 1,283), Private Servers 908, Complaints 576,
- * HD Wallpapers 503 (was the big banner), News 437. Icons:
+ * Compact one-screen grid (owner 2026-11-29): 9 tiles, 3 per row, no group
+ * titles, so the whole tab fits without scrolling. Order follows GA4 monthly
+ * users (Oct 30–Nov 26) — Birthdays 3,625, Leaderboard 1,103, Mods 966,
+ * Friends 671, Complaints 576, HD Wallpapers 503, News 437 — with the items
+ * the owner rates as minor last: Scammer DB (1,326), Private Servers (908).
+ * Neon Planner left (it is a Home quick action). Invite is a small link at the
+ * bottom next to "How it works". Mods says "Rules · Report" so players know
+ * they can read the mod rules and report a mod there. Icons:
  * scripts/more-hub/make-icons.mjs and scripts/home-actions/make-icons.mjs.
  */
 
@@ -68,24 +70,19 @@ const MoreHubScreen = ({ navigation, background }) => {
     try { await Share.share({ message: t('home_tab.share_message', { link }) }); } catch (_) { /* dismissed */ }
   };
 
-  const community = [
+  const tiles = [
     { key: 'birthdays', label: t('birthdays.title'), onPress: () => open('Birthdays') },
     { key: 'leaderboard', label: t('home_tab.action_leaderboard'), onPress: () => open('LeaderboardScreen') },
-    { key: 'mods', label: t('home_tab.action_mods'), onPress: () => open('ModsScreen') },
+    { key: 'mods', label: t('home_tab.action_mods'), sub: t('more_hub.mods_sub'), onPress: () => open('ModsScreen') },
     {
       key: 'friends', label: t('home_tab.action_friends'),
       onPress: () => (user?.id ? open('SocialDashboardScreen') : setSigninMessage(t('home_tab.signin_friends'))),
     },
-    { key: 'invite', label: t('more_hub.invite'), onPress: invite },
-  ];
-
-  const tools = [
-    { key: 'scammer', label: t('tabs.scammer_db'), onPress: () => open('MoreScammers') },
-    { key: 'planner', label: t('more_hub.planner_title'), isNew: true, onPress: () => open('NeonPlanner') },
-    { key: 'servers', label: t('more_hub.servers_title'), onPress: () => open('MoreServers') },
     { key: 'reports', label: t('reports.title'), onPress: () => open('MoreReport') },
     { key: 'wallpaper', label: t('tabs.hd_wallpaper'), onPress: () => open('MoreWallpapers') },
     { key: 'news', label: t('tabs.news'), onPress: () => open('MoreNews') },
+    { key: 'scammer', label: t('tabs.scammer_db'), onPress: () => open('MoreScammers') },
+    { key: 'servers', label: t('more_hub.servers_title'), onPress: () => open('MoreServers') },
   ];
   // Staff group, shown only to staff and left in English like the rest of the
   // staff tools. The dashboard used to be the shield icon in the community
@@ -113,7 +110,10 @@ const MoreHubScreen = ({ navigation, background }) => {
             <View style={styles.newBadge}><Text style={styles.newText}>{t('home_tab.new')}</Text></View>
           )}
           <Image resizeMethod="resize" source={MORE_ICONS[item.key]} style={styles.tileIcon} resizeMode="contain" />
-          <Text style={[styles.tileLabel, { color: c.text }]} numberOfLines={2}>{item.label}</Text>
+          <Text style={[styles.tileLabel, { color: c.text }]} numberOfLines={item.sub ? 1 : 2}>{item.label}</Text>
+          {!!item.sub && (
+            <Text style={[styles.tileSub, { color: c.textSecondary }]} numberOfLines={1}>{item.sub}</Text>
+          )}
         </TouchableOpacity>
       ))}
       {Array.from({ length: COLUMNS - row.length }, (_, i) => <View key={`pad${i}`} style={styles.tileSpacer} />)}
@@ -132,11 +132,7 @@ const MoreHubScreen = ({ navigation, background }) => {
           <Image resizeMethod="resize" source={MORE_ICONS.more} style={styles.headerIcon} resizeMode="contain" />
         </View>
 
-        <Text style={[styles.groupTitle, { color: c.textSecondary }]}>{t('more_hub.community')}</Text>
-        {grid(community)}
-
-        <Text style={[styles.groupTitle, { color: c.textSecondary }]}>{t('more_hub.tools')}</Text>
-        {grid(tools)}
+        {grid(tiles)}
 
         {staff.length > 0 && (
           <>
@@ -145,12 +141,26 @@ const MoreHubScreen = ({ navigation, background }) => {
           </>
         )}
 
-        <TouchableOpacity style={styles.guidesLink} onPress={() => setShowGuides(true)} activeOpacity={0.7}>
-          <Icon name="help-circle-outline" size={16} color={c.textSecondary} />
-          <Text style={[styles.guidesText, { color: c.textSecondary }]}>
-            {t('guides.link_text', { defaultValue: 'How It Works — Learn about all features' })}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.linksRow}>
+          <TouchableOpacity
+            style={[styles.linkPill, { backgroundColor: tileBg }]}
+            onPress={invite}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <Icon name="share-social-outline" size={16} color={c.text} />
+            <Text style={[styles.linkText, { color: c.text }]} numberOfLines={1}>{t('more_hub.invite')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.linkPill, { backgroundColor: tileBg }]}
+            onPress={() => setShowGuides(true)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+          >
+            <Icon name="help-circle-outline" size={16} color={c.text} />
+            <Text style={[styles.linkText, { color: c.text }]} numberOfLines={1}>{t('more_hub.how_it_works')}</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
 
       <GuidesScreen visible={showGuides} onClose={() => setShowGuides(false)} />
@@ -167,24 +177,29 @@ const MoreHubScreen = ({ navigation, background }) => {
 
 const styles = StyleSheet.create({
   flex1: { flex: 1 },
-  scrollContent: { paddingHorizontal: 14, paddingBottom: 32 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6, paddingHorizontal: 2 },
-  headerTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.3 },
-  headerIcon: { width: 40, height: 40 },
-  groupTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 14, marginBottom: 8, marginLeft: 4 },
-  row: { flexDirection: 'row', gap: 10, marginBottom: 10 },
+  scrollContent: { paddingHorizontal: 14, paddingBottom: 20 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12, paddingHorizontal: 2 },
+  headerTitle: { fontSize: 26, fontWeight: '800', letterSpacing: -0.3 },
+  headerIcon: { width: 34, height: 34 },
+  groupTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 8, marginBottom: 8, marginLeft: 4 },
+  row: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   tile: {
-    flex: 1, flexBasis: 0, minWidth: 0, minHeight: 104, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
-    paddingTop: 12, paddingBottom: 10, paddingHorizontal: 6, gap: 6,
+    flex: 1, flexBasis: 0, minWidth: 0, minHeight: 88, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
+    paddingTop: 10, paddingBottom: 8, paddingHorizontal: 6, gap: 4,
   },
   // Same horizontal padding as a tile, so a short row splits evenly.
   tileSpacer: { flex: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: 6 },
-  tileIcon: { width: 50, height: 50 },
+  tileIcon: { width: 42, height: 42 },
   tileLabel: { fontSize: 12.5, fontWeight: '700', textAlign: 'center', lineHeight: 16 },
+  tileSub: { fontSize: 11, fontWeight: '600', textAlign: 'center', marginTop: -2 },
   newBadge: { position: 'absolute', top: 7, right: 7, backgroundColor: '#EF4444', borderRadius: 7, paddingHorizontal: 5, paddingVertical: 1 },
   newText: { color: '#fff', fontSize: 10, fontWeight: '900' },
-  guidesLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 16 },
-  guidesText: { fontSize: 13, fontWeight: '500' },
+  linksRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  linkPill: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    minHeight: 44, borderRadius: 14, paddingHorizontal: 10,
+  },
+  linkText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
 });
 
 export default MoreHubScreen;

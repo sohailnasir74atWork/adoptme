@@ -54,8 +54,9 @@ export const resolveActorRole = ({ isAdmin, isModerator, isBabyMod } = {}) => {
  * "the ban worked but wasn't logged" rather than "the ban failed".
  *
  * @param {object}  entry
- * @param {string}  entry.action        'mute' | 'strike' | 'ban' | 'unban'
- * @param {string}  entry.targetEmail   required — any encoding/casing
+ * @param {string}  entry.action        'mute' | 'strike' | 'ban' | 'unban' | 'warn' | 'delete' (066)
+ * @param {string}  entry.targetEmail   required — any encoding/casing (not for 'delete', which needs targetUid)
+ * @param {number} [entry.itemCount]    delete only: how many messages (066)
  * @param {string} [entry.targetUid]
  * @param {string} [entry.targetName]
  * @param {string} [entry.reason]
@@ -75,7 +76,11 @@ export const logModAction = async (entry = {}) => {
 
     // Bad input is a caller bug, not a runtime failure — swallow it the
     // same way, but say so in the console so it surfaces in development.
-    if (!targetEmail || !['mute', 'strike', 'ban', 'unban'].includes(action)) {
+    // 066 adds 'warn' and 'delete'; a chat delete knows the sender's uid,
+    // not their email, so 'delete' rows may carry the uid alone.
+    const ACTIONS = ['mute', 'strike', 'ban', 'unban', 'warn', 'delete'];
+    const keyed = targetEmail || (action === 'delete' && entry.targetUid);
+    if (!keyed || !ACTIONS.includes(action)) {
       console.warn('[modLog] skipped — invalid entry', { action, targetEmail });
       return false;
     }
@@ -111,6 +116,7 @@ export const logModAction = async (entry = {}) => {
       actor_role: entry.actorRole || null,
       source: entry.source || 'unknown',
     };
+    if (action === 'delete' && Number.isFinite(entry.itemCount)) row.item_count = Math.max(0, Math.round(entry.itemCount));
 
     // 📅 2026-09-19. Screenshots the acting mod attached (030). Written only
     // when there are some, so rows from before the migration and rows from
@@ -168,6 +174,7 @@ const mapAction = (r) => ({
   actorName: r.actor_name,
   actorRole: r.actor_role,
   source: r.source,
+  itemCount: Number.isFinite(r.item_count) ? r.item_count : null,
   // Always an array so the renderer never null-checks. Rows written before
   // 030 — and by app builds that predate the feature — have no column value
   // at all, which arrives as undefined rather than [].
@@ -273,6 +280,11 @@ export const fetchModLeaderboard = async ({ days = 30, limit = 50 } = {}) => {
       totalCount: Number(r.total_count) || 0,
       distinctTargets: Number(r.distinct_targets) || 0,
       lastActionAt: r.last_action_at ? Date.parse(r.last_action_at) : null,
+      // 066 (absent before it is applied → 0)
+      warnCount: Number(r.warn_count) || 0,
+      deleteCount: Number(r.delete_count) || 0,
+      banRequestCount: Number(r.ban_request_count) || 0,
+      noReasonCount: Number(r.no_reason_count) || 0,
     }));
   } catch (err) {
     console.warn('[modLog] fetchModLeaderboard failed:', err?.message);

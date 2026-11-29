@@ -14,6 +14,9 @@
  *   Supabase mod_feedback_my_month — only when the viewer is on the roster:
  *                                    their own month summary (cached 10 min)
  *
+ * A "📜 Mod Rules" row at the top opens ModRulesScreen (bundled text, no
+ * read) for every player.
+ *
  * Builds before this one still write RTDB mod_votes_by_user and read
  * mod_votes_tally (functions/modVoteTally.js); nothing here reads them.
  */
@@ -324,6 +327,21 @@ const ModsScreen = () => {
         <View style={{ width: 36 }} />
       </View>
 
+      {/* Mod Rules (everyone) */}
+      <TouchableOpacity
+        style={[styles.rulesRow, { backgroundColor: isDarkMode ? 'rgba(59,130,246,0.16)' : '#EFF6FF' }]}
+        onPress={() => navigation.navigate('ModRules')}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+      >
+        <Text style={styles.electionEmoji}>📜</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.rulesTitle, { color: textColor }]} numberOfLines={1}>{t('mod_rules.title')}</Text>
+          <Text style={[styles.rulesSub, { color: subColor }]} numberOfLines={1}>{t('mod_rules.row_sub')}</Text>
+        </View>
+        <Icon name="chevron-forward" size={16} color="#3B82F6" />
+      </TouchableOpacity>
+
       {/* Stats bar */}
       <View style={[styles.statsBar, { borderBottomColor: isDarkMode ? '#1e293b' : '#e2e8f0' }]}>
         <View style={styles.statItem}>
@@ -427,6 +445,9 @@ const styles = StyleSheet.create({
   statDivider: { width: 1, height: 16 },
   electionBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12 },
   electionEmoji: { fontSize: 18 },
+  rulesRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, marginBottom: 2, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
+  rulesTitle: { fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  rulesSub: { fontSize: 11, marginTop: 1 },
   electionText: { flex: 1, fontSize: 13, fontWeight: '700', lineHeight: 18 },
 
   card: {
