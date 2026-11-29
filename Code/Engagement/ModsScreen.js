@@ -336,7 +336,7 @@ const ModsScreen = () => {
       >
         <Text style={styles.electionEmoji}>📜</Text>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.electionText, { color: textColor }]}>{t('mod_rules.title')}</Text>
+          <Text style={[styles.rulesTitle, { color: textColor }]} numberOfLines={1}>{t('mod_rules.title')}</Text>
           <Text style={[styles.rulesSub, { color: subColor }]} numberOfLines={1}>{t('mod_rules.row_sub')}</Text>
         </View>
         <Icon name="chevron-forward" size={16} color="#3B82F6" />
@@ -446,6 +446,7 @@ const styles = StyleSheet.create({
   electionBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12 },
   electionEmoji: { fontSize: 18 },
   rulesRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, marginBottom: 2, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
+  rulesTitle: { fontSize: 13, fontWeight: '700', lineHeight: 18 },
   rulesSub: { fontSize: 11, marginTop: 1 },
   electionText: { flex: 1, fontSize: 13, fontWeight: '700', lineHeight: 18 },
 
