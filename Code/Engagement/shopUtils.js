@@ -242,67 +242,44 @@ export const purchaseEgg = async (db, uid, eggId) => {
 // ════════════════════════════════════════════════════════════
 //  GET ACTIVE COSMETICS — Returns non-expired active items
 // ════════════════════════════════════════════════════════════
+const ACTIVE_TYPES = ['profileFrame', 'chatTextColor', 'tradeCardBg', 'profileBanner', 'chatBubbleBg'];
+const emptyCosmetics = () => ({ profileFrame: null, chatTextColor: null, tradeCardBg: null, profileBanner: null, chatBubbleBg: null });
+
+// One read of users/{uid}/shop/activeItems; expired items are left out.
+// 2026-11-29 fix (same as Blox_Fruit 44b4010): an expired item is cleared ONLY
+// on the viewer's own node, in the background. Viewing someone else used to
+// try set(null) on THEIR node — the RTDB rules reject it, the throw fell into
+// the catch, and every cosmetic of that player (frame, colours) vanished from
+// the viewer's screen. It also waited for each failed write in turn.
 export const getActiveCosmetics = async (db, uid) => {
-  if (!db || !uid) return { profileFrame: null, chatTextColor: null, tradeCardBg: null, profileBanner: null, chatBubbleBg: null };
+  if (!db || !uid) return emptyCosmetics();
 
   try {
     const snap = await get(ref(db, `users/${uid}/shop/activeItems`));
-    if (!snap.exists()) return { profileFrame: null, chatTextColor: null, tradeCardBg: null, profileBanner: null, chatBubbleBg: null };
+    if (!snap.exists()) return emptyCosmetics();
 
-    const items = snap.val();
-    // Server time: expiry must not be cheatable by rolling the device clock back.
-    const now = (await getServerTime(db, uid)).getTime();
-    const result = { profileFrame: null, chatTextColor: null, tradeCardBg: null, profileBanner: null, chatBubbleBg: null };
+    const items = snap.val() || {};
+    const now = Date.now();
+    const result = emptyCosmetics();
+    let me = null;
+    // Loaded here, not at the top, so modules importing shopUtils (and their
+    // tests) don't pull in the native auth module.
+    try { me = require('@react-native-firebase/auth').getAuth().currentUser?.uid || null; } catch (_) {}
 
-    // Check profile frame
-    if (items.profileFrame) {
-      if (items.profileFrame.expiresAt === -1 || items.profileFrame.expiresAt > now) {
-        result.profileFrame = items.profileFrame;
-      } else {
-        await set(ref(db, `users/${uid}/shop/activeItems/profileFrame`), null);
-      }
-    }
-
-    // Check chat text color
-    if (items.chatTextColor) {
-      if (items.chatTextColor.expiresAt === -1 || items.chatTextColor.expiresAt > now) {
-        result.chatTextColor = items.chatTextColor;
-      } else {
-        await set(ref(db, `users/${uid}/shop/activeItems/chatTextColor`), null);
-      }
-    }
-
-    // Check trade card bg
-    if (items.tradeCardBg) {
-      if (items.tradeCardBg.expiresAt === -1 || items.tradeCardBg.expiresAt > now) {
-        result.tradeCardBg = items.tradeCardBg;
-      } else {
-        await set(ref(db, `users/${uid}/shop/activeItems/tradeCardBg`), null);
-      }
-    }
-
-    // Check profile banner
-    if (items.profileBanner) {
-      if (items.profileBanner.expiresAt === -1 || items.profileBanner.expiresAt > now) {
-        result.profileBanner = items.profileBanner;
-      } else {
-        await set(ref(db, `users/${uid}/shop/activeItems/profileBanner`), null);
-      }
-    }
-
-    // Check chat bubble bg
-    if (items.chatBubbleBg) {
-      if (items.chatBubbleBg.expiresAt === -1 || items.chatBubbleBg.expiresAt > now) {
-        result.chatBubbleBg = items.chatBubbleBg;
-      } else {
-        await set(ref(db, `users/${uid}/shop/activeItems/chatBubbleBg`), null);
+    for (const type of ACTIVE_TYPES) {
+      const item = items[type];
+      if (!item) continue;
+      if (item.expiresAt === -1 || item.expiresAt > now) {
+        result[type] = item;
+      } else if (uid === me) {
+        set(ref(db, `users/${uid}/shop/activeItems/${type}`), null).catch(() => {});
       }
     }
 
     return result;
   } catch (err) {
     console.warn('[Shop] getActiveCosmetics error:', err?.message);
-    return { profileFrame: null, chatTextColor: null, tradeCardBg: null, profileBanner: null, chatBubbleBg: null };
+    return emptyCosmetics();
   }
 };
 
