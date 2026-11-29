@@ -1125,7 +1125,9 @@
         "birthdays_desc": "Celebrate players' birthdays",
         "reports_desc": "Report a problem or share an idea",
         "tracker_title": "Pet Tracker",
-        "tracker_desc": "See how long until your pet is grown"
+        "tracker_desc": "See how long until your pet is grown",
+        "mods_sub": "Rules · Report",
+        "how_it_works": "How it works"
     },
     "chat": {
         "restricted_bar": "You can't chat right now.",

@@ -1119,7 +1119,9 @@
         "birthdays_desc": "Feier die Geburtstage anderer Spieler",
         "reports_desc": "Melde ein Problem oder teile eine Idee",
         "tracker_title": "Pet-Tracker",
-        "tracker_desc": "Sieh, wie lange dein Pet noch zum Erwachsenwerden braucht"
+        "tracker_desc": "Sieh, wie lange dein Pet noch zum Erwachsenwerden braucht",
+        "mods_sub": "Regeln · Melden",
+        "how_it_works": "So funktioniert's"
     },
     "chat": {
         "restricted_bar": "Du kannst gerade nicht chatten.",

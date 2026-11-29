@@ -1137,7 +1137,9 @@
         "birthdays_desc": "Celebra los cumpleaños de otros jugadores",
         "reports_desc": "Reporta un problema o comparte una idea",
         "tracker_title": "Seguimiento de mascotas",
-        "tracker_desc": "Mira cuánto le falta a tu mascota para crecer"
+        "tracker_desc": "Mira cuánto le falta a tu mascota para crecer",
+        "mods_sub": "Reglas · Reportar",
+        "how_it_works": "Cómo funciona"
     },
     "chat": {
         "restricted_bar": "Ahora no puedes chatear.",

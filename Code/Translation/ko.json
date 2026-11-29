@@ -1124,7 +1124,9 @@
     "birthdays_desc": "다른 플레이어의 생일을 축하해요",
     "reports_desc": "문제를 신고하거나 아이디어를 공유해 보세요",
     "tracker_title": "펫 트래커",
-    "tracker_desc": "펫이 다 자랄 때까지 남은 시간을 확인해요"
+    "tracker_desc": "펫이 다 자랄 때까지 남은 시간을 확인해요",
+    "mods_sub": "규칙 · 신고",
+    "how_it_works": "이용 방법"
   },
   "chat": {
     "restricted_bar": "지금은 채팅할 수 없어요.",

@@ -1137,7 +1137,9 @@
         "birthdays_desc": "Fête les anniversaires des joueurs",
         "reports_desc": "Signale un problème ou partage une idée",
         "tracker_title": "Suivi des animaux",
-        "tracker_desc": "Vois dans combien de temps ton animal sera adulte"
+        "tracker_desc": "Vois dans combien de temps ton animal sera adulte",
+        "mods_sub": "Règles · Signaler",
+        "how_it_works": "Comment ça marche"
     },
     "chat": {
         "restricted_bar": "Tu ne peux pas discuter pour le moment.",
