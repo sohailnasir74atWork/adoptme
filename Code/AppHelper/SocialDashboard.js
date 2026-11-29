@@ -144,9 +144,8 @@ const SocialDashboard = () => {
         const results = await Promise.all(
             ids.map(async (friendId) => {
                 try {
-                    const [profileFrameSnap] = await Promise.all([
-                        get(ref(db, `users/${friendId}/profileFrame`)),
-                    ]);
+                    // (No users/{id}/profileFrame read: that path never exists —
+                    // removed 2026-11-29, one empty round trip per friend.)
                     const cached = getCachedProfile(friendId);
                     const robloxRow = robloxMap.get(friendId);
 
@@ -156,7 +155,7 @@ const SocialDashboard = () => {
                         avatar: cached?.avatar || 'https://bloxfruitscalc.com/wp-content/uploads/2025/display-pic.png',
                         robloxUsername: robloxRow?.robloxUsername ?? null,
                         robloxUsernameVerified: robloxRow?.robloxUsernameVerified ?? cached?.robloxUsernameVerified ?? false,
-                        profileFrame: profileFrameSnap.val() || null,
+                        profileFrame: null,
                     };
                 } catch (err) {
                     console.error('Error fetching friend data:', err);
@@ -302,10 +301,10 @@ const SocialDashboard = () => {
                 // only as fallback for mirror-lag / brand-new users.
                 const id = raw;
                 if (friendIdSet.has(id)) {
-                    const [idn, rbx, frameSnap] = await Promise.all([
+                    // (users/{id}/profileFrame never exists — read removed 2026-11-29.)
+                    const [idn, rbx] = await Promise.all([
                         getIdentity(id),
                         getRoblox(id),
-                        get(ref(db, `users/${id}/profileFrame`)).catch(() => null),
                     ]);
                     if (!isMounted.current) return;
                     if (idn) {
@@ -316,7 +315,7 @@ const SocialDashboard = () => {
                             avatar: idn.avatar || 'https://bloxfruitscalc.com/wp-content/uploads/2025/display-pic.png',
                             robloxUsername: rbx?.robloxUsername,
                             robloxUsernameVerified: rbx?.robloxUsernameVerified,
-                            profileFrame: frameSnap?.val?.() || null,
+                            profileFrame: null,
                         });
                     } else {
                         const userSnap = await get(ref(db, `users/${id}`));
@@ -391,10 +390,10 @@ const SocialDashboard = () => {
                 // only as fallback for mirror-lag / brand-new users.
                 const id = raw;
                 if (id !== currentUser?.id) {
-                    const [idn, rbx, frameSnap] = await Promise.all([
+                    // (users/{id}/profileFrame never exists — read removed 2026-11-29.)
+                    const [idn, rbx] = await Promise.all([
                         getIdentity(id),
                         getRoblox(id),
-                        get(ref(db, `users/${id}/profileFrame`)).catch(() => null),
                     ]);
                     if (!isMounted.current) return;
                     if (idn) {
@@ -405,7 +404,7 @@ const SocialDashboard = () => {
                             avatar: idn.avatar || 'https://bloxfruitscalc.com/wp-content/uploads/2025/display-pic.png',
                             robloxUsername: rbx?.robloxUsername,
                             robloxUsernameVerified: rbx?.robloxUsernameVerified,
-                            profileFrame: frameSnap?.val?.() || null,
+                            profileFrame: null,
                         });
                     } else {
                         const userSnap = await get(ref(db, `users/${id}`));
