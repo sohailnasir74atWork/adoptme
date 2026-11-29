@@ -45,6 +45,7 @@ import {
 import TradeScannerModal from '../TradeScanner/TradeScannerModal';
 import { showSuccessMessage } from '../Helper/MessageHelper';
 import { trackGrowthEvent } from '../Helper/growthAnalytics';
+import { isMatch } from '../Helper/searchHelper';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PET_CARD_SIZE = (SCREEN_WIDTH - 64) / 3;
@@ -886,7 +887,7 @@ const TradeJournal = ({
   const displayedPets = useMemo(() => {
     const q = petSearch.trim().toLowerCase();
     const filtered = petEntries.filter((e) =>
-      (!q || (e.pet.name || '').toLowerCase().includes(q))
+      (!q || isMatch(e.pet.name, q))
       && (activeFilterCount === 0 || matchesFilters(e, filters)));
     if (petSort === 'recent') return filtered;
     const sorted = [...filtered];

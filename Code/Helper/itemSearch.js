@@ -1,5 +1,17 @@
-// Search aliases only; canonical names/IDs and trading values never change.
-const aliases = {
+// Item search for every picker in the app. The matching itself lives in
+// searchCore.js (shared with the website and the alias pipeline); this file
+// adds the lists: a small built-in Russian list that works offline, plus the
+// remote lists from the CDN (searchRemote.js) for the phone's languages.
+// Canonical names, ids and trading values never change: aliases only decide
+// which items a search shows.
+import {useEffect, useState} from 'react';
+import * as core from './searchCore';
+import {initSearchRemote, subscribeSearchLists} from './searchRemote';
+
+// Built-in Russian aliases (2026-09-27), kept as the offline fallback.
+// Whole English names / words -> Russian. Remote lists add to these.
+const builtinRu = {
+
   'frost dragon': ['ледяной дракон', 'морозный дракон', 'фрост дракон'],
   'shadow dragon': ['теневой дракон', 'шадоу дракон'],
   'bat dragon': ['дракон летучая мышь', 'бэт дракон'],
@@ -30,22 +42,43 @@ const aliases = {
   'venom': ['яд', 'веном'], 'leopard': ['леопард'], 'kitsune': ['кицунэ', 'китсуне'],
   'yeti': ['йети'], 'gas': ['газ'], 'light': ['свет'], 'dark': ['тьма'],
   'ice': ['лёд', 'лед'], 'flame': ['пламя'], 'magma': ['магма'],
-  'portal': ['портал'], 'rumble': ['грохот'], 'spirit': ['дух'],
+  'portal': ['портал'], 'rumble': ['грохот'], 'spirit': ['дух']
 };
 
-const normalize = value => String(value || '').toLowerCase().replace(/ё/g, 'е').trim();
+// Split into whole-name aliases and single-word aliases for the core format.
+const BUILTIN = (() => {
+  const n = {};
+  const w = {};
+  for (const [english, translations] of Object.entries(builtinRu)) {
+    (english.includes(' ') ? n : w)[english] = translations;
+  }
+  return {lang: 'ru-builtin', n, w};
+})();
 
-export const matchesItemName = (name, query, acronym = false) => {
-  const needle = normalize(query);
-  if (!needle) return true;
-  const canonical = normalize(name);
-  if (!canonical) return false;
-  if (canonical.includes(needle)) return true;
-  if (acronym && canonical.split(/[\s_-]+/).map(word => word[0] || '').join('').includes(needle)) return true;
-  // Whole English words avoid matching “cat” in an unrelated item name.
-  return Object.entries(aliases).some(([english, translations]) => {
-    const words = canonical.replace(/[-_]/g, ' ');
-    if (!(` ${words} `).includes(` ${english} `)) return false;
-    return translations.some(alias => normalize(alias).includes(needle));
-  });
-};
+let remoteLists = [];
+const apply = () => core.setAliasLists([BUILTIN, ...remoteLists]);
+apply();
+subscribeSearchLists(lists => {
+  remoteLists = lists;
+  apply();
+});
+// Not under jest: tests must not reach the CDN.
+if (!(typeof process !== 'undefined' && process.env && process.env.JEST_WORKER_ID)) initSearchRemote();
+
+// Multi-word built-in names ("frost dragon") match that exact item; related
+// items ("Frost Dragon Plush") are found through the remote word lists
+// (frost -> ледяной, dragon -> дракон).
+export const matchesItemName = (name, query, acronym = false) => core.matchesItemName(name, query, acronym);
+export const matchHow = (name, query, acronym = false) => core.matchHow(name, query, {acronym});
+export const suggestNames = core.suggestNames;
+export const resolveAlias = core.resolveAlias;
+export const safeTerm = core.safeTerm;
+export const getAliasVersion = core.getAliasVersion;
+
+// Re-render a filtered list once remote alias lists arrive (or change).
+// Returns a number to put in a useMemo dependency list.
+export function useAliasVersion() {
+  const [v, setV] = useState(core.getAliasVersion());
+  useEffect(() => subscribeSearchLists(() => setV(core.getAliasVersion())), []);
+  return v;
+}

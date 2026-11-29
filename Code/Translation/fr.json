@@ -1,4 +1,10 @@
 {
+    "search": {
+        "no_match_title": "Aucun résultat pour « {{q}} »",
+        "english_hint": "Les noms des objets sont en anglais. Essaie le nom anglais ou choisis-en un ci-dessous.",
+        "did_you_mean": "Vouliez-vous dire",
+        "popular": "Populaires"
+    },
     "counter_offer": {
         "counter": "Contre-offre",
         "banner_title": "Contre-offre pour {{name}}",

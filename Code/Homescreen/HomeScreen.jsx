@@ -15,6 +15,9 @@ import { useLocalState } from '../LocalGlobelStats';
 import SignInDrawer from '../Firebase/SigninDrawer';
 import { useTranslation } from 'react-i18next';
 import { isMatch } from '../Helper/searchHelper';
+import { useAliasVersion } from '../Helper/itemSearch';
+import { reportSearchResults, reportSearchPick } from '../Helper/searchTelemetry';
+import SearchEmptyState from '../Helper/SearchEmptyState';
 import { fetchAnalyticsData, getDemandScore, getHotStatus } from '../Helper/analyticsDataHelper';
 import { tradeHighlight, TONE_STYLE } from '../Helper/tradeAdvice';
 import { tradeStatus as wflStatus } from '../Helper/tradeStatus';
@@ -366,6 +369,8 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
   }, [tradeStatus, hasTotal, wantsTotal]);
 
 
+  const debouncedSearchTextRef = useRef('');
+  debouncedSearchTextRef.current = debouncedSearchText;
   useEffect(() => {
     const timeout = setTimeout(() => {
       setDebouncedSearchText(searchText);
@@ -507,6 +512,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
   const selectItem = useCallback(
     (item) => {
       if (!item || !selectedSection) return;
+      if (debouncedSearchTextRef.current) reportSearchPick('calculator', item.name, debouncedSearchTextRef.current);
 
       triggerHapticFeedback('impactLight');
       trackGrowthEvent('calc_item_add', { side: String(selectedSection) }); // analytics 2026-11-27
@@ -1013,6 +1019,9 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
   }, [fruitRecords, selectedValueType, isFlySelected, isRideSelected, isSharkMode, factor, valueSource]); // ✅ Added missing dependencies
 
   // Step 3: Use optimized filteredData
+  // Remote alias lists (Spanish/Russian/Korean names) can arrive after the
+  // first render; re-filter when they do.
+  const aliasVersion = useAliasVersion();
   const filteredData = useMemo(() => {
     let list;
     if (selectedPetType === 'MY_STUFF') {
@@ -1081,6 +1090,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
       })
       .sort((a, b) => (b.cachedValue || 0) - (a.cachedValue || 0));
   }, [
+    aliasVersion,
     memoizedFruitRecords,
     debouncedSearchText,
     selectedPetType,
@@ -1093,6 +1103,15 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
     fruitRecords,
     recentRecords,
   ]);
+  // Missed searches feed the alias lists (searchTelemetry.js).
+  useEffect(() => {
+    if (!isDrawerVisible || selectedPetType === 'MY_STUFF') return;
+    reportSearchResults('calculator', debouncedSearchText, filteredData.length);
+  }, [isDrawerVisible, selectedPetType, debouncedSearchText, filteredData.length]);
+  const calcCatalogNames = useMemo(
+    () => (memoizedFruitRecords || []).map((it) => it?.name).filter(Boolean),
+    [memoizedFruitRecords],
+  );
   // ✅ Handler for badge presses in favorites (N, M, D, R, F)
   const handleFavoriteBadgePress = useCallback((itemId, badge) => {
     triggerHapticFeedback('impactLight');
@@ -2495,6 +2514,17 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                     removeClippedSubviews={false}
                     nestedScrollEnabled={true}
                     getItemLayout={selectedPetType === 'MY_STUFF' ? undefined : getItemLayout}
+                    ListEmptyComponent={
+                      debouncedSearchText.trim() && selectedPetType !== 'MY_STUFF' ? (
+                        <SearchEmptyState
+                          query={debouncedSearchText}
+                          names={calcCatalogNames}
+                          screen="calculator"
+                          isDarkMode={isDarkMode}
+                          onPickName={(name) => { setSelectedPetType('ALL'); setSearchText(name); }}
+                        />
+                      ) : null
+                    }
                   />
                   {selectedPetType === 'MY_STUFF' ? renderFavoritesFooter() : (
                     (selectedPetType === 'PETS' || selectedPetType === 'ALL' || selectedPetType === 'RECENT') && (

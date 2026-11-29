@@ -26,6 +26,7 @@ import {
   FREE_ROWS, FREE_VALUE_ROWS, MIN_TRADES, fairPct, mostWanted, askedInTrades, hardToFind, easyToFind,
   petMarket, valueCandidates, loadMonthChanges, changeOverDays,
 } from './marketData';
+import { isMatch } from '../Helper/searchHelper';
 
 let cache;
 try {
@@ -183,7 +184,7 @@ const AnalyticsScreen = ({ navigation }) => {
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
-    return catalog.filter((i) => i.name.toLowerCase().includes(q)).slice(0, 6);
+    return catalog.filter((i) => isMatch(i.name, q)).slice(0, 6);
   }, [query, catalog]);
   const pickPet = async (item) => {
     setQuery('');

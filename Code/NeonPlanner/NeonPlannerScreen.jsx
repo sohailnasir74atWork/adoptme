@@ -21,6 +21,7 @@ import { getGoals, subscribe, createGoal } from './plannerStorage';
 import { KIND, progressPct, nextStep } from './plannerMath';
 import { catalogPets, imageUrlFor, ownedCounts } from './plannerData';
 import { ProgressBar } from '../PetTracker/trackerShared';
+import { isMatch } from '../Helper/searchHelper';
 
 export const NEON_GREEN = '#22C55E';
 export const MEGA_PURPLE = '#A855F7';
@@ -91,7 +92,7 @@ const NewGoalModal = ({ visible, onClose, c, t, onCreate, pets, imgurl, ownedPet
 
   const list = useMemo(() => {
     const q = search.toLowerCase().trim();
-    const base = q ? pets.filter((p) => p.name.toLowerCase().includes(q)) : pets;
+    const base = q ? pets.filter((p) => isMatch(p.name, q)) : pets;
     return base.slice(0, 80);
   }, [pets, search]);
   const counts = pet ? ownedCounts(ownedPets, pet.name) : null;

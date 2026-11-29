@@ -38,6 +38,9 @@ import ScreenBottomBanner from '../Ads/ScreenBottomBanner';
 import { handleBloxFruit, handleadoptme } from '../SettingScreen/settinghelper';
 import { showSuccessMessage, showErrorMessage } from '../Helper/MessageHelper';
 import { isMatch } from '../Helper/searchHelper';
+import { useAliasVersion } from '../Helper/itemSearch';
+import { reportSearchResults, reportSearchPick } from '../Helper/searchTelemetry';
+import SearchEmptyState from '../Helper/SearchEmptyState';
 import { fetchAnalyticsData, getDemandScore, getHotStatus, getMarket } from '../Helper/analyticsDataHelper';
 import { useNavigation } from '@react-navigation/native';
 import ValueHistoryModal from './ValueHistoryModal';
@@ -311,6 +314,9 @@ const ListItem = React.memo(({ item, itemSelection, onBadgePress, getItemValue, 
 
 const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSelectedFruits, onRequestClose, fromSetting, ownedPets, setOwnedPets, wishlistPets, setWishlistPets, owned, inTab }) => {
   const [searchText, setSearchText] = useState('');
+  // What the box shows (searchText follows it after the debounce); a tapped
+  // "Did you mean" chip sets both.
+  const [searchInput, setSearchInput] = useState('');
 
   // Value range filter — "show me everything worth X to Y". Kept as strings so
   // a half-typed "1." doesn't reset the field; parsed only when filtering.
@@ -558,6 +564,9 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
     }
     return 0;
   }, [valueSource]);
+  // Remote alias lists (Spanish/Russian/Korean names) may arrive after the
+  // first render; re-filter when they do.
+  const aliasVersion = useAliasVersion();
   const filteredData = useMemo(() => {
     if (!Array.isArray(parsedValuesData) || parsedValuesData.length === 0) return [];
 
@@ -612,11 +621,27 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
     }
 
     return filtered;
-  }, [parsedValuesData, searchText, selectedFilter, sortOrder, selectedValueType, isFlySelected, isRideSelected, getItemValue, CATEGORIES, minValue, maxValue, itemSelections]); // ✅ Added getItemValue and CATEGORIES dependencies
+    // aliasVersion: re-filter when remote alias lists arrive (isMatch reads them)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aliasVersion, parsedValuesData, searchText, selectedFilter, sortOrder, selectedValueType, isFlySelected, isRideSelected, getItemValue, CATEGORIES, minValue, maxValue, itemSelections]); // ✅ Added getItemValue and CATEGORIES dependencies
 
   // Catalog lookup so "My Pets" can re-price each owned pet at the CURRENT value
   // using its saved variant (D/N/M + F/R), instead of the possibly-stale stored value.
   useValueSearchTelemetry(searchText, filteredData.length, parsedValuesData.length);
+  // Missed searches feed the alias lists (searchTelemetry.js). Only the main
+  // list counts; the chat "My Pets" view searches the player's own pets.
+  const searchScreen = fromChat ? 'values_chat' : fromSetting ? 'values_mystuff' : 'values';
+  const showingMine = fromChat && chatPetSource === 'mine';
+  useEffect(() => {
+    if (showingMine || !parsedValuesData.length) return;
+    reportSearchResults(searchScreen, searchText, filteredData.length);
+  }, [searchText, filteredData.length, parsedValuesData.length, searchScreen, showingMine]);
+  const searchTextRef = useRef(searchText);
+  searchTextRef.current = searchText;
+  const catalogNames = useMemo(
+    () => (parsedValuesData || []).map(it => it?.name).filter(Boolean),
+    [parsedValuesData],
+  );
 
   const catalogIndex = useMemo(() => {
     const byId = {}, byName = {};
@@ -644,8 +669,9 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
           : Number(p?.value || 0);
         return { ...p, valueType: vt, value, _idx: i };
       })
-      .filter(p => !q || String(p?.name || '').toLowerCase().includes(q));
-  }, [fromChat, chatPetSource, myPets, searchText, catalogIndex, getItemValue]);
+      .filter(p => !q || isMatch(p?.name, q));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- aliasVersion: re-filter when alias lists arrive
+  }, [aliasVersion, fromChat, chatPetSource, myPets, searchText, catalogIndex, getItemValue]);
 
 
   // Optimize the handleItemBadgePress function
@@ -722,6 +748,7 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
 
       const handlePress = () => {
         if (!isMountedRef.current) return;
+        if (searchTextRef.current) reportSearchPick(searchScreen, item.name, searchTextRef.current);
 
         const fruitObj = {
           Name: item.Name ?? item.name,
@@ -810,6 +837,7 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
       fromSetting,
       localState.imgurl,
       triggerHapticFeedback,
+      searchScreen,
       t
     ]
   );
@@ -1002,7 +1030,8 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
               style={styles.searchInput}
               placeholder={t('value.search')}
               placeholderTextColor="#888"
-              onChangeText={handleSearchChange}
+              value={searchInput}
+              onChangeText={text => { setSearchInput(text); handleSearchChange(text); }}
             />
             {/* Selected / owned pets strip (chat/settings only) */}
 
@@ -1256,9 +1285,13 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
               </TouchableOpacity>
             </View>
           ) : (
-            <Text style={[styles.description, { textAlign: 'center', marginTop: 20, color: 'gray' }]}>
-              {t("value.no_results")}
-            </Text>
+            <SearchEmptyState
+              query={searchText}
+              names={catalogNames}
+              screen={searchScreen}
+              isDarkMode={isDarkMode}
+              onPickName={name => { setSearchInput(name); setSearchText(name); }}
+            />
           )}
         </View>
 
