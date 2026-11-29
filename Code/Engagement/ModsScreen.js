@@ -1,15 +1,21 @@
 /**
- * ModsScreen.js — Moderator & Junior Mod roster with thumbs up/down ratings
+ * ModsScreen.js — Moderator & Junior Mod roster with fair, positive-only feedback
  *
- * One vote per mod per user (tap again to undo, or switch). The phone writes
- * only the vote; functions/modVoteTally.js decides whether it counts (not
- * banned or muted, account 7+ days old) and keeps the public tally.
+ * Each card shows "❤️ N thanks", the one or two compliments players picked
+ * most, and a Thank button (one per player per mod per 30 days, counted on
+ * the server). Tapping a mod opens ModFeedbackScreen (thank-you notes and
+ * private ratings). There is no public score and no ranking by feedback:
+ * the thumbs up/down and "% positive" were dropped (2026-11) because most
+ * votes were blanket votes. Spec: Ops/features/mod-feedback-spec-2026-11-28.md.
  *
- * RTDB:
- *   mods/{uid}                            — synced by cloud fn (~60 bytes per mod)
- *   mod_votes_by_user/{voterUid}/{modUid} — 1 or -1, readable by the voter only
- *   mod_votes_tally/{modUid}              — { ups, downs } counted by the server (read-only)
- *   mod_votes_summary/{modUid}            — old phone-computed counter; pre-April 2026 builds only
+ *   RTDB mods/{uid}                — roster, synced by cloud fn (~60 bytes per mod)
+ *   Supabase mod_feedback_summary  — thanks, notes, tag counts per mod
+ *                                    (Helper/modFeedback.js, cached 10 min)
+ *   Supabase mod_feedback_my_month — only when the viewer is on the roster:
+ *                                    their own month summary (cached 10 min)
+ *
+ * Builds before this one still write RTDB mod_votes_by_user and read
+ * mod_votes_tally (functions/modVoteTally.js); nothing here reads them.
  */
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -18,9 +24,8 @@ import {
   ActivityIndicator, RefreshControl, Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
-import { ref, get, set } from '@react-native-firebase/database';
-import { getAuth } from '@react-native-firebase/auth';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { ref, get } from '@react-native-firebase/database';
 import Icon from 'react-native-vector-icons/Ionicons';
 import FontAwesome from 'react-native-vector-icons/FontAwesome6';
 import { useGlobalState } from '../GlobelStats';
@@ -29,6 +34,9 @@ import { useTranslation } from 'react-i18next';
 import config from '../Helper/Environment';
 import ProfileBottomDrawer from '../ChatScreen/GroupChat/BottomDrawer';
 import ScreenBottomBanner from '../Ads/ScreenBottomBanner';
+import {
+  getSummary, getMyMonth, topCompliments, tagLabel, thankMod, thankedUntil, monthText, reasonText,
+} from '../Helper/modFeedback';
 
 // 30 min, like the profile cache: a MOD who renames or changes their
 // picture shows the new one within half an hour (was 6 h). The roster
@@ -40,30 +48,18 @@ const ROLE_META = {
   jmod: { labelKey: 'mods.role_jmod', color: '#8B5CF6', icon: 'shield' },
 };
 
-// Same bar as functions/modVoteTally.js MIN_ACCOUNT_AGE_MS: a vote from a
-// younger account would be saved but never counted.
-const MIN_ACCOUNT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-const accountAgeMs = (authUser) => {
-  const raw = authUser?.metadata?.creationTime;
-  const created = /^\d+$/.test(String(raw)) ? Number(raw) : Date.parse(raw || '');
-  return Number.isFinite(created) ? Date.now() - created : null;
-};
-
-const positiveColor = (ratio) => (ratio >= 0.7 ? '#10B981' : ratio >= 0.4 ? '#F59E0B' : '#EF4444');
-
 // ─── Mod Card ───
-const ModCard = React.memo(({ mod, myVote, onVote, onChat, isDarkMode }) => {
+const ModCard = React.memo(({ mod, isMe, thanked, myMonth, onOpen, onChat, onThank, isDarkMode }) => {
   const { t } = useTranslation();
   const roleMeta = ROLE_META[mod.role] || ROLE_META.mod;
   const cardBg = isDarkMode ? '#1e293b' : '#ffffff';
   const textColor = isDarkMode ? '#f1f5f9' : '#1a1a2e';
   const subColor = isDarkMode ? '#94a3b8' : '#64748b';
-  const totalVotes = mod.ups + mod.downs;
-  const ratio = totalVotes > 0 ? mod.ups / totalVotes : 0;
+  const chipBg = isDarkMode ? '#334155' : '#f1f5f9';
+  const top = topCompliments(mod.tags, 2);
 
   return (
-    <View style={[styles.card, { backgroundColor: cardBg }]}>
+    <TouchableOpacity style={[styles.card, { backgroundColor: cardBg }]} onPress={() => onOpen(mod)} activeOpacity={0.75}>
       {/* Avatar */}
       <View style={styles.avatarWrap}>
         {mod.avatar ? (
@@ -87,48 +83,55 @@ const ModCard = React.memo(({ mod, myVote, onVote, onChat, isDarkMode }) => {
           <View style={[styles.rolePill, { backgroundColor: roleMeta.color + '18' }]}>
             <Text style={[styles.roleText, { color: roleMeta.color }]}>{t(roleMeta.labelKey)}</Text>
           </View>
-          {totalVotes > 0 && (
-            <View style={[styles.rankPill, { backgroundColor: positiveColor(ratio) + '18' }]}>
-              <Text style={[styles.rankText, { color: positiveColor(ratio) }]}>
-                {t('mods.positive', { pct: Math.round(ratio * 100), defaultValue: '{{pct}}% positive' })}
-              </Text>
-            </View>
-          )}
+          <Text style={[styles.notesText, { color: subColor }]}>
+            {t('mod_feedback.thanks_count', { count: mod.thanks })}
+          </Text>
         </View>
+        {top.length > 0 && (
+          <View style={styles.metaRow}>
+            {top.map((x) => (
+              <View key={x.key} style={[styles.tagChip, { backgroundColor: chipBg }]}>
+                <Text style={[styles.tagChipText, { color: textColor }]} numberOfLines={1}>
+                  {x.emoji} {tagLabel(t, x.key)} · {x.count}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {isMe && myMonth && (
+          <Text style={[styles.monthText, { color: myMonth.enough ? '#7C3AED' : subColor }]} numberOfLines={2}>
+            {monthText(t, myMonth)}
+          </Text>
+        )}
       </View>
+
+      {/* Thank (not on your own card) */}
+      {!isMe && (
+        <TouchableOpacity
+          onPress={() => onThank(mod)}
+          disabled={thanked}
+          style={[styles.thankBtn, { backgroundColor: thanked ? chipBg : '#EC489918' }]}
+          activeOpacity={0.6}
+          hitSlop={4}
+        >
+          <FontAwesome name="heart" size={12} color={thanked ? subColor : '#EC4899'} solid />
+          <Text style={[styles.thankText, { color: thanked ? subColor : '#EC4899' }]}>
+            {thanked ? t('mod_feedback.thanked') : t('mod_feedback.thank')}
+          </Text>
+        </TouchableOpacity>
+      )}
 
       {/* Chat button */}
-      <TouchableOpacity onPress={() => onChat(mod)} style={styles.chatBtn} activeOpacity={0.6}>
+      <TouchableOpacity onPress={() => onChat(mod)} style={styles.chatBtn} activeOpacity={0.6} hitSlop={6}>
         <FontAwesome name="comment" size={14} color={roleMeta.color} solid />
       </TouchableOpacity>
-
-      {/* Vote buttons */}
-      <View style={styles.voteCol}>
-        <TouchableOpacity
-          onPress={() => onVote(mod.uid, 1)}
-          style={[styles.voteBtn, myVote === 1 && { backgroundColor: '#10B98120' }]}
-          activeOpacity={0.6}
-        >
-          <FontAwesome name="thumbs-up" size={14} color={myVote === 1 ? '#10B981' : subColor} solid={myVote === 1} />
-        </TouchableOpacity>
-        <Text style={[styles.scoreNum, { color: mod.score > 0 ? '#10B981' : mod.score < 0 ? '#EF4444' : subColor }]}>
-          {mod.score > 0 ? `+${mod.score}` : mod.score}
-        </Text>
-        <TouchableOpacity
-          onPress={() => onVote(mod.uid, -1)}
-          style={[styles.voteBtn, myVote === -1 && { backgroundColor: '#EF444420' }]}
-          activeOpacity={0.6}
-        >
-          <FontAwesome name="thumbs-down" size={14} color={myVote === -1 ? '#EF4444' : subColor} solid={myVote === -1} />
-        </TouchableOpacity>
-      </View>
-    </View>
+    </TouchableOpacity>
   );
 });
 
 // ─── Main Screen ───
 const ModsScreen = () => {
-  const { theme, appdatabase, user, electionsEnabled, isUserBlocked } = useGlobalState();
+  const { theme, appdatabase, user, electionsEnabled } = useGlobalState();
   const { localState, updateLocalState } = useLocalState();
   const { t } = useTranslation();
   const navigation = useNavigation();
@@ -146,34 +149,32 @@ const ModsScreen = () => {
   const [roster, setRoster] = useState(initialFromCache || []);
   const [loading, setLoading] = useState(!initialFromCache);
   const [refreshing, setRefreshing] = useState(false);
-  // Ratings are always read fresh (two tiny nodes); only the roster is cached.
-  const [tally, setTally] = useState({});   // { modUid: { ups, downs } }
-  const [myVotes, setMyVotes] = useState({}); // { modUid: 1 | -1 }
+  const [summary, setSummary] = useState({}); // { modUid: { notes, tags, thanks } }
+  const [myMonth, setMyMonth] = useState(null); // the viewer's own, when they are a mod
+  const [thankTick, setThankTick] = useState(0); // re-read thankedUntil() after a thank
 
   const bgColor = isDarkMode ? '#0f172a' : '#f8fafc';
   const textColor = isDarkMode ? '#f1f5f9' : '#1a1a2e';
   const subColor = isDarkMode ? '#94a3b8' : '#64748b';
 
-  const fetchVotes = useCallback(async () => {
-    if (!appdatabase) return;
-    try {
-      const [tallySnap, mineSnap] = await Promise.all([
-        get(ref(appdatabase, 'mod_votes_tally')),
-        user?.id ? get(ref(appdatabase, `mod_votes_by_user/${user.id}`)) : Promise.resolve(null),
-      ]);
-      setTally(tallySnap?.exists() ? tallySnap.val() : {});
-      setMyVotes(mineSnap?.exists() ? mineSnap.val() : {});
-    } catch (e) {
-      console.warn('[ModsScreen] votes fetch error:', e?.message);
-    }
-  }, [appdatabase, user?.id]);
+  // Cached 10 min in modFeedback.js, and dropped when this player writes a
+  // note, so re-reading on every focus is free.
+  const fetchSummary = useCallback(async (force = false) => {
+    setSummary(await getSummary({ force }));
+  }, []);
+
+  const isOnRoster = !!user?.id && roster.some((m) => m.uid === user.id);
+  const fetchMyMonth = useCallback(async (force = false) => {
+    if (!isOnRoster) { setMyMonth(null); return; }
+    setMyMonth(await getMyMonth(user.id, { force }));
+  }, [isOnRoster, user?.id]);
 
   const fetchMods = useCallback(async (isRefresh = false) => {
     if (!appdatabase) return;
     if (isRefresh) setRefreshing(true);
 
     try {
-      if (isRefresh) fetchVotes();
+      if (isRefresh) { fetchSummary(true); fetchMyMonth(true); }
       const snap = await get(ref(appdatabase, 'mods'));
       const list = snap.exists()
         ? Object.entries(snap.val()).map(([uid, data]) => ({
@@ -192,7 +193,7 @@ const ModsScreen = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [appdatabase, updateLocalState, fetchVotes]);
+  }, [appdatabase, updateLocalState, fetchSummary, fetchMyMonth]);
 
   // Roster: fetch only when cache is missing or stale (MODS_CACHE_MS).
   useEffect(() => {
@@ -201,79 +202,57 @@ const ModsScreen = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    fetchVotes();
-  }, [fetchVotes]);
+  useFocusEffect(useCallback(() => {
+    fetchSummary();
+    fetchMyMonth();
+    setThankTick((n) => n + 1); // a thank sent from the mod page
+  }, [fetchSummary, fetchMyMonth]));
 
-  // Mods first, then jmods; best score first within each group, then name.
+  // Mods first, then jmods, then by name. No ranking by feedback.
   const mods = useMemo(() => {
     const list = roster.map((m) => {
-      const s = tally[m.uid] || {};
-      const ups = s.ups > 0 ? s.ups : 0;
-      const downs = s.downs > 0 ? s.downs : 0;
-      return { ...m, ups, downs, score: ups - downs };
+      const s = summary[m.uid] || {};
+      return { ...m, notes: s.notes > 0 ? s.notes : 0, thanks: s.thanks > 0 ? s.thanks : 0, tags: s.tags || {} };
     });
     list.sort((a, b) => {
       if (a.role !== b.role) return a.role === 'mod' ? -1 : 1;
-      if (b.score !== a.score) return b.score - a.score;
       return (a.displayName || '').localeCompare(b.displayName || '');
     });
     return list;
-  }, [roster, tally]);
+  }, [roster, summary]);
 
-  const handleVote = useCallback(async (modUid, vote) => {
-    if (!appdatabase || !user?.id) {
-      Alert.alert(t('signin.title_signin'), t('mods.vote_sign_in', { defaultValue: 'Sign in to rate moderators.' }));
+  const handleOpen = useCallback((mod) => {
+    navigation.navigate('ModFeedback', {
+      mod: { uid: mod.uid, displayName: mod.displayName, avatar: mod.avatar, role: mod.role },
+    });
+  }, [navigation]);
+
+  // One tap. The server allows one thank per player per mod per 30 days;
+  // the phone remembers its own so the button can say "Thanked".
+  const handleThank = useCallback(async (mod) => {
+    if (!user?.id) {
+      Alert.alert(t('signin.title_signin'), t('mod_feedback.sign_in'));
       return;
     }
-    if (modUid === user.id) {
-      Alert.alert(t('mods.vote_self_title', { defaultValue: 'Oops' }), t('mods.vote_self', { defaultValue: "You can't rate yourself!" }));
-      return;
-    }
-    // Votes from banned/muted or new accounts don't count on the server, so
-    // say so up front instead of showing a vote that won't stick.
-    if (isUserBlocked) {
-      Alert.alert(t('mods.vote_blocked_title', { defaultValue: 'Not right now' }), t('mods.vote_blocked', { defaultValue: "You can't rate moderators while you are banned or muted." }));
-      return;
-    }
-    const age = accountAgeMs(getAuth().currentUser);
-    if (age !== null && age < MIN_ACCOUNT_AGE_MS) {
-      const days = Math.max(1, Math.ceil((MIN_ACCOUNT_AGE_MS - age) / DAY_MS));
-      Alert.alert(
-        t('mods.vote_new_title', { defaultValue: 'Almost there' }),
-        t('mods.vote_new_account', { count: days, defaultValue: 'New accounts can rate moderators after 7 days. Try again in {{count}} day(s).' }),
-      );
-      return;
-    }
-
-    const oldVote = myVotes[modUid] || 0;
-    const newVote = oldVote === vote ? 0 : vote; // tap again to undo, or switch
-    const before = tally[modUid] || { ups: 0, downs: 0 };
-    const next = { ups: before.ups || 0, downs: before.downs || 0 };
-    if (oldVote === 1) next.ups = Math.max(0, next.ups - 1);
-    if (oldVote === -1) next.downs = Math.max(0, next.downs - 1);
-    if (newVote === 1) next.ups += 1;
-    if (newVote === -1) next.downs += 1;
-
-    const applyVote = (v, counts) => {
-      setMyVotes((prev) => {
-        const out = { ...prev };
-        if (v === 0) delete out[modUid];
-        else out[modUid] = v;
-        return out;
-      });
-      setTally((prev) => ({ ...prev, [modUid]: counts }));
-    };
-
-    applyVote(newVote, next); // optimistic
+    if (thankedUntil(mod.uid)) return;
     try {
-      // Only the vote itself; the server moves the tally (countModVote).
-      await set(ref(appdatabase, `mod_votes_by_user/${user.id}/${modUid}`), newVote === 0 ? null : newVote);
+      const res = await thankMod(mod.uid);
+      if (!res?.ok) {
+        Alert.alert(t('mod_feedback.not_sent'), reasonText(t, res));
+        return;
+      }
+      setThankTick((n) => n + 1);
+      if (!res.already) {
+        setSummary((prev) => {
+          const cur = prev[mod.uid] || { notes: 0, tags: {}, thanks: 0 };
+          const thanks = res.thanks > 0 ? res.thanks : (cur.thanks || 0) + 1;
+          return { ...prev, [mod.uid]: { ...cur, thanks } };
+        });
+      }
     } catch (e) {
-      applyVote(oldVote, before);
-      console.warn('[ModsScreen] vote error:', e?.message);
+      Alert.alert(t('mod_feedback.not_sent'), t('mod_feedback.err_network'));
     }
-  }, [appdatabase, user?.id, myVotes, tally, isUserBlocked, t]);
+  }, [user?.id, t]);
 
   // Bottom drawer state
   const [drawerUser, setDrawerUser] = useState(null);
@@ -316,15 +295,21 @@ const ModsScreen = () => {
     return { modCount, jmodCount };
   }, [mods]);
 
-  const renderItem = useCallback(({ item }) => (
-    <ModCard
-      mod={item}
-      myVote={myVotes[item.uid] || 0}
-      onVote={handleVote}
-      onChat={handleModPress}
-      isDarkMode={isDarkMode}
-    />
-  ), [isDarkMode, handleModPress, handleVote, myVotes]);
+  const renderItem = useCallback(({ item }) => {
+    const isMe = !!user?.id && item.uid === user.id;
+    return (
+      <ModCard
+        mod={item}
+        isMe={isMe}
+        thanked={!isMe && thankTick >= 0 && thankedUntil(item.uid) > 0}
+        myMonth={isMe ? myMonth : null}
+        onOpen={handleOpen}
+        onChat={handleModPress}
+        onThank={handleThank}
+        isDarkMode={isDarkMode}
+      />
+    );
+  }, [isDarkMode, handleModPress, handleOpen, handleThank, user?.id, myMonth, thankTick]);
 
   return (
     <View style={[styles.container, { backgroundColor: bgColor, paddingTop: insets.top }]}>
@@ -367,6 +352,13 @@ const ModsScreen = () => {
         <Icon name="chevron-forward" size={16} color="#7C3AED" />
       </TouchableOpacity>
       )}
+
+      <View style={[styles.infoBanner, { backgroundColor: isDarkMode ? 'rgba(14,165,233,0.14)' : '#F0F9FF' }]}>
+        <Icon name="heart-outline" size={16} color="#EC4899" />
+        <Text style={[styles.infoText, { color: subColor }]}>
+          {t('mod_feedback.roster_hint')}
+        </Text>
+      </View>
 
       {loading ? (
         <View style={{ flex: 1 }}><ActivityIndicator size="large" color={config.colors.primary} style={{ marginTop: 40 }} /></View>
@@ -469,12 +461,14 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   rolePill: { alignSelf: 'flex-start', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
   roleText: { fontSize: 10, fontWeight: '700' },
-  rankPill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
-  rankText: { fontSize: 10, fontWeight: '700' },
-
-  voteCol: { alignItems: 'center', gap: 2 },
-  voteBtn: { width: 32, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  scoreNum: { fontSize: 14, fontWeight: '800' },
+  notesText: { fontSize: 11, fontWeight: '600' },
+  tagChip: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, maxWidth: '100%' },
+  tagChipText: { fontSize: 10, fontWeight: '600' },
+  monthText: { fontSize: 11, fontWeight: '700' },
+  thankBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, height: 30, borderRadius: 15, marginRight: 6 },
+  thankText: { fontSize: 11, fontWeight: '800' },
+  infoBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 12, marginTop: 12, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 },
+  infoText: { flex: 1, fontSize: 12, lineHeight: 17 },
 
   chatBtn: {
     width: 32,

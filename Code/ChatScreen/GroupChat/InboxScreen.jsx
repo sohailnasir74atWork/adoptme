@@ -20,7 +20,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import config from '../../Helper/Environment';
 import { Menu, MenuOptions, MenuOption, MenuTrigger } from 'react-native-popup-menu';
 import { useTranslation } from 'react-i18next';
-import { showSuccessMessage, showErrorMessage as showError } from '../../Helper/MessageHelper';
+import { showSuccessMessage, showErrorMessage as showError, showWarningMessage } from '../../Helper/MessageHelper';
 import { getMyStreaks } from '../../Helper/StreakHelper';
 import FramedAvatar from '../GroupChat/FramedAvatar';
 import { getCachedProfile, warmProfileCache } from '../../Helper/profileCache';
@@ -34,6 +34,9 @@ import {
 import { chatIdForPair } from '../../Supabase/privateMessagesBackend';
 import { capMessageText } from '../ChatHelper';
 import { ChatListSkeleton, SyncBanner } from './ChatListSkeleton';
+import {
+  MAX_PINS, orderWithPins, togglePin, dropPins, useInboxPins, useDropBlockedPins,
+} from '../PrivateChat/inboxPins';
 
 // While realtime updates stream in, the list is redrawn at most about this
 // often (timer, then the next idle moment, capped at the same again).
@@ -52,12 +55,14 @@ const DEFAULT_AVATAR = 'https://bloxfruitscalc.com/wp-content/uploads/2025/displ
 const ChatRow = React.memo(({
   chatId, otherUserId, otherUserName, otherUserLabel, otherUserAvatar, frame,
   lastMessage, unreadCount, streak, muted, isDarkMode, styles, deleteLabel,
-  onOpen, onToggleMute, onDelete,
+  pinned, pinLabel, onOpen, onToggleMute, onDelete, onTogglePin,
 }) => (
   <View style={styles.itemContainer}>
     <TouchableOpacity
       style={styles.chatItem}
       onPress={() => onOpen(chatId, otherUserId, otherUserName, otherUserAvatar)}
+      onLongPress={() => onTogglePin(otherUserId, otherUserLabel)}
+      delayLongPress={400}
     >
       <View style={{ marginRight: 10 }}>
         <FramedAvatar
@@ -77,6 +82,7 @@ const ChatRow = React.memo(({
           {capMessageText(lastMessage)}
         </Text>
       </View>
+      {pinned && <Text style={styles.pinMark}>📌</Text>}
       {unreadCount > 0 && (
         <View style={styles.unreadBadge}>
           <Text style={styles.unreadBadgeText}>
@@ -118,6 +124,9 @@ const ChatRow = React.memo(({
           width: 150,
         },
       }}>
+        <MenuOption onSelect={() => onTogglePin(otherUserId, otherUserLabel)}>
+          <Text style={styles.pinOptionText}> {pinLabel}</Text>
+        </MenuOption>
         <MenuOption onSelect={() => onDelete(chatId)}>
           <Text style={{ color: 'red', fontSize: 16, padding: 10 }}> {deleteLabel}</Text>
         </MenuOption>
@@ -139,6 +148,10 @@ const InboxScreen = ({ bannedUsers }) => {
   const chatsMapRef = useRef(new Map());
   const [streaks, setStreaks] = useState(new Map());
   const [mutedChats, setMutedChats] = useState({}); // { otherUserId: boolean }
+  // Pinned chats: on this phone only, per account (see inboxPins.js).
+  const { pins, pinsRef, commit: commitPins } = useInboxPins(user?.id);
+  const dropPinRef = useRef(null);
+  dropPinRef.current = (partnerId) => commitPins(dropPins(pinsRef.current, [partnerId]));
   // Bumped after warmProfileCache fills the cache so rows re-render with the
   // partner's frame + freshest name/avatar (see the warm effect below).
   const [profileCacheVersion, setProfileCacheVersion] = useState(0);
@@ -403,8 +416,29 @@ const InboxScreen = ({ bannedUsers }) => {
       seen.add(chat.chatId);
       out.push(chat);
     }
-    return out;
-  }, [allChats, bannedUsers]);
+    // Pinned chats on top. Every chat row is already in memory, so a pinned
+    // chat from far down the list needs no extra fetch.
+    return orderWithPins(out, pins);
+  }, [allChats, bannedUsers, pins]);
+
+  useDropBlockedPins(bannedUsers, pinsRef, commitPins, pins);
+
+  const handleTogglePin = useCallback((otherUserId, otherUserLabel) => {
+    if (!otherUserId) return;
+    const present = new Set((localChatsRef.current || []).map(c => c?.otherUserId));
+    const { pins: next, result } = togglePin(pinsRef.current, otherUserId, present);
+    if (result === 'full') {
+      showWarningMessage(t('inbox.pin_limit_title'), t('inbox.pin_limit', { max: MAX_PINS }));
+      return;
+    }
+    commitPins(next);
+    showSuccessMessage(
+      t('chat.success'),
+      result === 'pinned'
+        ? t('inbox.pinned_toast', { name: otherUserLabel })
+        : t('inbox.unpinned_toast', { name: otherUserLabel }),
+    );
+  }, [t, commitPins, pinsRef]);
 
   // Warm the profile cache so avatar frames render and each row can prefer
   // the freshest name/avatar (user_identity mirror) over the denormalized
@@ -495,6 +529,7 @@ const InboxScreen = ({ bannedUsers }) => {
               // Update local state (and the realtime map, or the next flush
               // would bring the row back before the delete echo arrives).
               chatsMapRef.current.delete(otherUserId);
+              dropPinRef.current?.(otherUserId);
               setLocalChats((prevChats) => {
                 if (!Array.isArray(prevChats)) return [];
                 return prevChats.filter((chat) => chat?.chatId !== chatId);
@@ -612,12 +647,15 @@ const InboxScreen = ({ bannedUsers }) => {
         isDarkMode={isDarkMode}
         styles={styles}
         deleteLabel={t('chat.delete')}
+        pinned={!!pins[otherUserId]}
+        pinLabel={pins[otherUserId] ? t('inbox.unpin_chat') : t('inbox.pin_chat')}
         onOpen={handleOpenChat}
         onToggleMute={handleToggleMute}
         onDelete={handleDelete}
+        onTogglePin={handleTogglePin}
       />
     );
-  }, [styles, user?.id, user?.avatar, handleOpenChat, handleDelete, handleToggleMute, mutedChats, isDarkMode, t, streaks]);
+  }, [styles, user?.id, user?.avatar, handleOpenChat, handleDelete, handleToggleMute, handleTogglePin, pins, mutedChats, isDarkMode, t, streaks]);
 
   // Shared pull-to-refresh control — used on both the list and the empty
   // state so a missing new chat can always be recovered with a pull.
@@ -712,6 +750,15 @@ const getStyles = (isDarkMode, c) =>
     lastMessage: {
       fontSize: 14,
       color: '#555',
+    },
+    pinMark: {
+      fontSize: 13,
+      marginHorizontal: 4,
+    },
+    pinOptionText: {
+      color: isDarkMode ? '#fff' : '#111',
+      fontSize: 16,
+      padding: 10,
     },
     unreadBadge: {
       backgroundColor: config.colors.hasBlockGreen,
