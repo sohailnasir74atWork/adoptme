@@ -1564,7 +1564,18 @@
             "auto_off": "Desactivada: toca 🌐 en un mensaje para traducirlo.",
             "auto_pro_title": "La traducción automática es de Pro",
             "auto_pro_body": "Pro traduce todos los mensajes a tu idioma automáticamente. Igual puedes tocar 🌐 en cualquier mensaje para traducirlo.",
-            "tip": "Consejo: toca 🌐 debajo de un mensaje para traducirlo."
+            "tip": "Consejo: toca 🌐 debajo de un mensaje para traducirlo.",
+            "unlock_title": "Se acabaron las traducciones gratis",
+            "unlock_body": "Ya usaste tus traducciones gratis. Mira un anuncio corto para desbloquear {{count}} más.",
+            "unlock_cap_body": "Ya desbloqueaste todas las traducciones extra de hoy. Hazte Pro para tener más o vuelve mañana.",
+            "unlock_info": "{{free}} traducciones gratis al día, +{{count}} por cada anuncio corto.",
+            "unlock_watch": "Ver anuncio",
+            "unlock_loading": "Cargando anuncio…",
+            "unlock_no_ad": "Ahora mismo no hay anuncios disponibles. Inténtalo de nuevo en un minuto.",
+            "unlock_not_finished": "El anuncio se cerró antes de terminar, así que no se desbloqueó nada.",
+            "unlock_failed": "No se pudo desbloquear ahora. Inténtalo de nuevo.",
+            "left_today": "Traducciones que te quedan hoy: {{count}}",
+            "tip_free": "Consejo: toca 🌐 debajo de un mensaje para traducirlo. {{free}} gratis al día y un anuncio corto desbloquea {{count}} más."
         },
         "stickers": {
             "title": "Stickers",

@@ -1545,7 +1545,18 @@
             "auto_off": "Off: tap 🌐 on a message to translate it.",
             "auto_pro_title": "Auto-translate is a Pro feature",
             "auto_pro_body": "Pro translates every message into your language automatically. You can still tap 🌐 on any message to translate it.",
-            "tip": "Tip: tap 🌐 under a message to translate it."
+            "tip": "Tip: tap 🌐 under a message to translate it.",
+            "unlock_title": "Free translations used up",
+            "unlock_body": "You've used your free translations. Watch a short ad to unlock {{count}} more.",
+            "unlock_cap_body": "You've unlocked all the extra translations for today. Go Pro for more, or come back tomorrow.",
+            "unlock_info": "{{free}} free translations a day, +{{count}} for each short ad.",
+            "unlock_watch": "Watch ad",
+            "unlock_loading": "Loading ad…",
+            "unlock_no_ad": "No ad is available right now. Please try again in a minute.",
+            "unlock_not_finished": "The ad was closed before the end, so nothing was unlocked.",
+            "unlock_failed": "Couldn't unlock right now. Please try again.",
+            "left_today": "Translations left today: {{count}}",
+            "tip_free": "Tip: tap 🌐 under a message to translate it. {{free}} free a day, and a short ad unlocks {{count}} more."
         },
         "stickers": {
             "title": "Stickers",

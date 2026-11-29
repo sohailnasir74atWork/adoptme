@@ -9,7 +9,8 @@ const assert = require('assert');
 
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || 'demo-adoptme';
 const {
-  handleTranslate, io, utcDay, geminiRequest, parseGemini, DEFAULT_LIMITS,
+  handleTranslate, handleUnlock, io, utcDay, geminiRequest, parseGemini, DEFAULT_LIMITS,
+  takeStep, unlockStep, today, UNLOCK_AMOUNT, MAX_UNLOCKS, UNLOCK_GAP_MS,
 } = require('../translateMessages')._internal;
 
 function fakeRes() {
@@ -24,6 +25,12 @@ const post = async (body, token = 'free-user') => {
   const res = fakeRes();
   const headers = token ? { authorization: `Bearer ${token}` } : {};
   await handleTranslate({ method: 'POST', headers, body }, res);
+  return res;
+};
+const unlock = async (token = 'free-user', method = 'POST') => {
+  const res = fakeRes();
+  const headers = token ? { authorization: `Bearer ${token}` } : {};
+  await handleUnlock({ method, headers, body: {} }, res);
   return res;
 };
 
@@ -69,18 +76,21 @@ test.beforeEach(() => {
   };
   io.flags = async (uid) => ({ pro: uid === 'u2', staff: uid === 'u3' });
   io.limits = async () => limits;
-  io.reserve = async (uid, day, k, limit) => {
-    const cur = quota.get(uid);
-    const n = cur && cur.d === day ? cur.n : 0;
-    if (n + k > limit) return { ok: false, used: n };
-    quota.set(uid, { d: day, n: n + k });
-    return { ok: true, used: n + k };
+  // The real pure steps on an in-memory record (io.reserve / io.unlock run
+  // them in an RTDB transaction; see translateQuota.emulator.js for that).
+  const run = (uid, step) => {
+    const r = step(quota.get(uid) || null);
+    if (r.next === undefined) return { ok: false, why: r.why, q: r.q };
+    quota.set(uid, r.next);
+    return { ok: true, q: today(r.next, r.q.d) };
   };
+  io.reserve = async (uid, day, k, limit, withExtra) => run(uid, (cur) => takeStep(cur, day, k, limit, withExtra));
+  io.unlock = async (uid, day, now, free) => run(uid, (cur) => unlockStep(cur, day, now, free));
   io.refund = async (uid, day, k) => {
     const cur = quota.get(uid);
-    if (cur && cur.d === day) quota.set(uid, { d: day, n: Math.max(0, cur.n - k) });
+    if (cur && cur.d === day) quota.set(uid, { ...cur, n: Math.max(0, cur.n - k) });
   };
-  io.used = async (uid, day) => { const cur = quota.get(uid); return cur && cur.d === day ? cur.n : 0; };
+  io.used = async (uid, day) => today(quota.get(uid), day);
   io.db = () => fakeFirestore(cache);
   stats = {};
   io.stats = async (day, counts) => { Object.entries(counts).forEach(([k, n]) => { stats[k] = (stats[k] || 0) + n; }); };
@@ -92,8 +102,11 @@ test.beforeEach(() => {
   };
 });
 
-test('defaults are 150 free / 2000 Pro', () => {
-  assert.deepStrictEqual(DEFAULT_LIMITS, { free: 150, pro: 2000 });
+test('defaults are 25 free / 2000 Pro; unlocks +25, 20 a day, 20 s apart', () => {
+  assert.deepStrictEqual(DEFAULT_LIMITS, { free: 25, pro: 2000 });
+  assert.strictEqual(UNLOCK_AMOUNT, 25);
+  assert.strictEqual(MAX_UNLOCKS, 20);
+  assert.strictEqual(UNLOCK_GAP_MS, 20000);
 });
 
 test('rejects missing / bad token and bad input, counts nothing', async () => {
@@ -231,4 +244,143 @@ test('usage stats: per screen and per day, hits / misses / chars / tier / limit 
   await post({ q: ['fallo'], target: 'en', src: 'posts' }, 'pro-user');
   assert.strictEqual(stats['posts/failed'], 1);
   assert.strictEqual(stats['_all/pro'], undefined); // a failed Gemini call is not a Pro miss
+});
+
+// ── Rewarded unlocks (2026-11-29) ──────────────────────────────────────
+
+const useUp = async (n, prefix = 'use') => {
+  for (let i = 0; i < n; i++) {
+    const r = await post({ q: [`${prefix} ${i}`], target: 'en' });
+    assert.strictEqual(r.statusCode, 200, `text ${i}`);
+  }
+};
+const ago = (uid, ms) => { const cur = quota.get(uid); quota.set(uid, { ...cur, t: cur.t - ms }); };
+
+test('429 for a free player says an unlock is possible; 200 carries the allowance', async () => {
+  const first = await post({ q: ['hola'], target: 'en' });
+  assert.strictEqual(first.body.limit, limits.free);
+  assert.strictEqual(first.body.canUnlock, true);
+  assert.strictEqual(first.body.unlockAmount, 25);
+  assert.strictEqual(first.body.unlocksLeft, 20);
+  await useUp(limits.free - 1);
+  const over = await post({ q: ['one more'], target: 'en' });
+  assert.strictEqual(over.statusCode, 429);
+  assert.strictEqual(over.body.error, 'daily_limit');
+  assert.strictEqual(over.body.remaining, 0);
+  assert.strictEqual(over.body.canUnlock, true);
+  assert.strictEqual(over.body.unlockAmount, 25);
+});
+
+test('limit math: an unlock adds 25 to today, then exactly free + 25 fit', async () => {
+  await useUp(limits.free);
+  const u = await unlock();
+  assert.strictEqual(u.statusCode, 200);
+  assert.deepStrictEqual(
+    { ok: u.body.ok, added: u.body.added, remaining: u.body.remaining, limit: u.body.limit, unlocksLeft: u.body.unlocksLeft },
+    { ok: true, added: 25, remaining: 25, limit: limits.free + 25, unlocksLeft: 19 },
+  );
+  const r = await post({ q: ['after unlock'], target: 'en' });
+  assert.strictEqual(r.statusCode, 200);
+  assert.strictEqual(r.body.remaining, 24);
+  assert.strictEqual(r.body.limit, limits.free + 25);
+  await useUp(24, 'more');
+  const over = await post({ q: ['too many'], target: 'en' });
+  assert.strictEqual(over.statusCode, 429);
+  assert.strictEqual(over.body.limit, limits.free + 25);
+  assert.strictEqual(over.body.unlocksLeft, 19);
+  assert.strictEqual(stats['_all/unlocks'], 1);
+  assert.deepStrictEqual(Object.keys(quota.get('u1')).sort(), ['d', 'n', 't', 'u', 'x']);
+});
+
+test('no stacking: an unlock while 25 or more are left is refused (not_needed)', async () => {
+  limits = { free: 30, pro: 60 };
+  const r = await unlock();
+  assert.strictEqual(r.statusCode, 429);
+  assert.strictEqual(r.body.error, 'not_needed');
+  assert.strictEqual(quota.has('u1'), false); // nothing written
+  await useUp(6); // 24 left → allowed
+  assert.strictEqual((await unlock()).statusCode, 200);
+});
+
+test('rate limit: a second unlock within 20 s is refused with retryAfter, then allowed', async () => {
+  await useUp(limits.free);
+  assert.strictEqual((await unlock()).statusCode, 200);
+  await useUp(25, 'x');
+  const soon = await unlock();
+  assert.strictEqual(soon.statusCode, 429);
+  assert.strictEqual(soon.body.error, 'too_soon');
+  assert.ok(soon.body.retryAfter >= 19 && soon.body.retryAfter <= 20, String(soon.body.retryAfter));
+  assert.strictEqual(soon.body.remaining, 0);
+  ago('u1', UNLOCK_GAP_MS);
+  const later = await unlock();
+  assert.strictEqual(later.statusCode, 200);
+  assert.strictEqual(later.body.limit, limits.free + 50);
+});
+
+test('cap: after 20 unlocks the 429 says canUnlock false and unlock is refused', async () => {
+  quota.set('u1', { d: utcDay(), n: limits.free + 500, x: 500, u: 20, t: Date.now() - 60000 });
+  const over = await post({ q: ['capped'], target: 'en' });
+  assert.strictEqual(over.statusCode, 429);
+  assert.strictEqual(over.body.canUnlock, false);
+  assert.strictEqual(over.body.unlocksLeft, 0);
+  assert.strictEqual(over.body.limit, limits.free + 500);
+  const u = await unlock();
+  assert.strictEqual(u.statusCode, 429);
+  assert.strictEqual(u.body.error, 'unlock_cap');
+  assert.strictEqual(u.body.canUnlock, false);
+  assert.strictEqual(quota.get('u1').x, 500);
+});
+
+test('pure steps: 20 unlocks max, each needs the gap and < 25 left', () => {
+  const day = '2026-11-29';
+  let cur = { d: day, n: 3 };
+  let now = 1e12;
+  for (let i = 1; i <= MAX_UNLOCKS; i++) {
+    const r = unlockStep(cur, day, now, 3);
+    assert.ok(r.next, `unlock ${i}`);
+    cur = { ...r.next, n: r.next.n + 25 }; // spend them
+    now += UNLOCK_GAP_MS;
+  }
+  assert.strictEqual(cur.x, 500);
+  assert.strictEqual(unlockStep(cur, day, now + 1e6, 3).why, 'unlock_cap');
+  assert.strictEqual(unlockStep({ d: day, n: 3, x: 25, u: 1, t: now }, day, now + UNLOCK_GAP_MS - 1, 3).why, 'too_soon');
+  assert.strictEqual(takeStep({ d: day, n: 28, x: 25, u: 1, t: 1 }, day, 1, 3, true).why, 'daily_limit');
+  assert.ok(takeStep({ d: day, n: 28, x: 25, u: 1, t: 1 }, day, 1, 3, true).next === undefined);
+  assert.deepStrictEqual(takeStep({ d: day, n: 26, x: 25, u: 1, t: 1 }, day, 2, 3, true).next, { d: day, n: 28, x: 25, u: 1, t: 1 });
+  assert.strictEqual(takeStep({ d: day, n: 3, x: 25, u: 1, t: 1 }, day, 1, 3, false).why, 'daily_limit'); // Pro path ignores x
+});
+
+test('day rollover: yesterday\'s unlocks and counts are gone', async () => {
+  quota.set('u1', { d: '2000-01-01', n: 503, x: 500, u: 20, t: Date.now() });
+  const r = await post({ q: ['new day'], target: 'en' });
+  assert.strictEqual(r.statusCode, 200);
+  assert.strictEqual(r.body.limit, limits.free);
+  assert.strictEqual(r.body.unlocksLeft, 20);
+  assert.deepStrictEqual(quota.get('u1'), { d: utcDay(), n: 1 });
+  quota.set('u1', { d: '2000-01-01', n: 503, x: 500, u: 20, t: Date.now() });
+  await post({ q: ['n1'], target: 'en' });
+  await post({ q: ['n2'], target: 'en' });
+  await post({ q: ['n3'], target: 'en' });
+  assert.strictEqual((await unlock()).statusCode, 200); // gap not carried over from yesterday
+});
+
+test('Pro / staff unaffected: pro limit, unlocked extra ignored, never canUnlock', async () => {
+  quota.set('u2', { d: utcDay(), n: limits.pro, x: 100, u: 4, t: 0 });
+  const capped = await post({ q: ['p'], target: 'en' }, 'pro-user');
+  assert.strictEqual(capped.statusCode, 429);
+  assert.strictEqual(capped.body.unlimited, true);
+  assert.strictEqual(capped.body.canUnlock, false);
+  assert.strictEqual(capped.body.limit, limits.pro);
+  const ok = await post({ q: ['s'], target: 'en' }, 'staff-user');
+  assert.strictEqual(ok.statusCode, 200);
+  assert.strictEqual(ok.body.remaining, null);
+  assert.strictEqual(ok.body.canUnlock, undefined);
+});
+
+test('unlock: auth and method checks', async () => {
+  assert.strictEqual((await unlock('')).statusCode, 401);
+  assert.strictEqual((await unlock('nope')).statusCode, 401);
+  assert.strictEqual((await unlock('free-user', 'GET')).statusCode, 405);
+  assert.strictEqual((await unlock('free-user', 'OPTIONS')).statusCode, 204);
+  assert.strictEqual(quota.size, 0);
 });

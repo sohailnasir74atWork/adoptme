@@ -10,10 +10,14 @@
 //   - The daily limit is the server's (translateMessages). When it answers
 //     429 the store stops automatic requests until tomorrow (UTC) and taps
 //     show the limit prompt instead.
+//   - Rewarded unlocks (2026-11-29): free players get 25 a day; the limit
+//     sheet (TranslateLimitSheet, in TranslationHost) offers a short ad for
+//     25 more. unlockMore() asks the server after the ad's reward, clears the
+//     limit and the sheet retries the message the player tapped.
 //
 // Settings (Pro, auto on/off, reader language) are pushed in by
 // useTranslationSettings (TranslationHost) from LocalGlobelStats + i18n.
-import { translateBatch, MAX_BATCH, MAX_TEXT_CHARS, MAX_BATCH_CHARS } from '../../Helper/chatTranslate';
+import { translateBatch, unlockTranslations, MAX_BATCH, MAX_TEXT_CHARS, MAX_BATCH_CHARS } from '../../Helper/chatTranslate';
 
 const FLUSH_MS = 250;
 
@@ -30,6 +34,12 @@ let limitDay = null; // UTC day the server said "daily_limit"
 // "not unlimited", auto-translate stays off for this app session.
 let serverSaysFree = false;
 let paywallRequests = 0;
+// Free allowance from the last server reply ({ free, remaining, limit,
+// canUnlock, unlockAmount, unlocksLeft }); null until one arrives, for Pro,
+// and from a server without rewarded unlocks.
+let quota = null;
+// The limit sheet: { text, src } of the bubble that hit the limit, or null.
+let sheet = null;
 
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const keyOf = (text, lang = settings.lang) => `${lang}\n${text}`;
@@ -78,6 +88,38 @@ export function openPaywall() {
   emitGlobal();
 }
 export const getPaywallRequests = () => paywallRequests;
+
+export const getQuota = () => quota;
+export const getSheet = () => sheet;
+
+// Ask TranslationHost to show the limit sheet for this bubble.
+export function openLimitSheet(text, src) {
+  sheet = { text, src };
+  emitGlobal();
+}
+export function closeLimitSheet() {
+  if (!sheet) return;
+  sheet = null;
+  emitGlobal();
+}
+
+/**
+ * After the rewarded ad's reward: ask the server for 25 more.
+ * → 'ok' (limit lifted for now) | 'unlock_cap' | 'too_soon' | 'not_needed' | 'failed'
+ */
+export async function unlockMore() {
+  const r = await unlockTranslations();
+  if (r.quota) quota = r.quota;
+  if (r.status === 'ok' || (r.status === 'refused' && r.why === 'not_needed')) {
+    // not_needed: the server still has 25+ for today (e.g. a second phone
+    // already unlocked), so trying again is right too.
+    limitDay = null;
+    emitGlobal();
+    return 'ok';
+  }
+  emitGlobal();
+  return r.status === 'refused' && r.why ? r.why : 'failed';
+}
 
 
 // Cost guard (2026-11-28 audit): automatic translation used to send every
@@ -136,6 +178,7 @@ async function flush() {
 
   const lang = settings.lang;
   const r = await translateBatch(batch.map(([, text]) => text), lang, batch.map((b) => b[3]));
+  if (r.quota) { quota = r.quota; emitGlobal(); }
 
   if ((r.status === 'ok' || r.status === 'limit') && r.unlimited === false && !serverSaysFree) {
     serverSaysFree = true;
@@ -160,12 +203,24 @@ async function flush() {
   });
 }
 
+// What a Watch-ad tap ends in. → { retry: true } (unlocked: close and
+// translate the tapped message) or { msg } (stay open; msg null = the body
+// already says it, e.g. today's unlocks are used up).
+export const unlockOutcome = (adResult, unlockResult) => {
+  if (adResult === 'unavailable') return { msg: 'chat.tr.unlock_no_ad' };
+  if (adResult !== 'earned') return { msg: 'chat.tr.unlock_not_finished' };
+  if (unlockResult === 'ok') return { retry: true };
+  if (unlockResult === 'unlock_cap') return { msg: null };
+  return { msg: 'chat.tr.unlock_failed' };
+};
+
 // Tests only.
 export const _internal = {
   reset: () => {
     entries.clear(); listeners.clear(); globalListeners.clear(); queue.clear();
     if (timer) clearTimeout(timer);
     timer = null; limitDay = null; paywallRequests = 0; serverSaysFree = false;
+    quota = null; sheet = null;
     Object.assign(settings, { isPro: false, auto: true, lang: 'en' });
   },
   flush,

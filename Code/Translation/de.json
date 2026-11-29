@@ -1537,7 +1537,18 @@
             "auto_off": "Aus: tippe auf 🌐 unter einer Nachricht, um sie zu übersetzen.",
             "auto_pro_title": "Automatisches Übersetzen ist eine Pro-Funktion",
             "auto_pro_body": "Pro übersetzt jede Nachricht automatisch in deine Sprache. Du kannst trotzdem bei jeder Nachricht auf 🌐 tippen.",
-            "tip": "Tipp: Tippe auf 🌐 unter einer Nachricht, um sie zu übersetzen."
+            "tip": "Tipp: Tippe auf 🌐 unter einer Nachricht, um sie zu übersetzen.",
+            "unlock_title": "Kostenlose Übersetzungen verbraucht",
+            "unlock_body": "Du hast deine kostenlosen Übersetzungen verbraucht. Schau eine kurze Werbung, um {{count}} weitere freizuschalten.",
+            "unlock_cap_body": "Du hast heute alle zusätzlichen Übersetzungen freigeschaltet. Hol dir Pro für mehr oder komm morgen wieder.",
+            "unlock_info": "{{free}} kostenlose Übersetzungen pro Tag, +{{count}} für jede kurze Werbung.",
+            "unlock_watch": "Werbung ansehen",
+            "unlock_loading": "Werbung lädt…",
+            "unlock_no_ad": "Gerade ist keine Werbung verfügbar. Versuch es in einer Minute noch einmal.",
+            "unlock_not_finished": "Die Werbung wurde vor dem Ende geschlossen, deshalb wurde nichts freigeschaltet.",
+            "unlock_failed": "Freischalten hat gerade nicht geklappt. Bitte versuch es noch einmal.",
+            "left_today": "Heute noch übrig: {{count}} Übersetzungen",
+            "tip_free": "Tipp: Tippe auf 🌐 unter einer Nachricht, um sie zu übersetzen. {{free}} am Tag kostenlos, eine kurze Werbung schaltet {{count}} weitere frei."
         },
         "stickers": {
             "title": "Sticker",

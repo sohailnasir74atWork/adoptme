@@ -10,7 +10,7 @@
  *
  *   - The caller must be signed in (Firebase ID token).
  *   - Daily limits per uid and UTC day, read from RTDB /translate_limits
- *     { free, pro } (defaults 150 / 2000; owner may change them in the
+ *     { free, pro } (defaults 25 / 2000; owner may change them in the
  *     Firebase console, picked up within a minute). Pro (users/{uid}/isPro)
  *     and staff (users/{uid}/admin or /isModerator, or a founder email) use
  *     the `pro` limit. The old /free_translation flag (true in Adopt Me so
@@ -22,6 +22,16 @@
  *     Counter: RTDB translate_quota/{uid} = { d: 'YYYY-MM-DD', n } (no client
  *     rule, so clients can't read or write it).
  *   - A Gemini error or malformed answer → 502 and the count is given back.
+ *   - Rewarded unlocks (2026-11-29): a free player who runs out can watch a
+ *     rewarded ad; the app then calls unlockTranslations (below), which adds
+ *     UNLOCK_AMOUNT (25) to today's extra `x`, so free players are allowed
+ *     free + x. At most MAX_UNLOCKS (20 = 500 extra) a day, at least
+ *     UNLOCK_GAP_MS (20 s) apart, and only while fewer than 25 are left.
+ *     The ad is reported by the client (no AdMob server-side verification in
+ *     this repo), so the cap and the gap are what bound a hacked client.
+ *     Pro / staff ignore x (they use the `pro` limit, no ads).
+ *     Counter record: translate_quota/{uid} = { d, n, x?, u?, t? }
+ *     (x extra unlocked, u unlocks today, t last unlock ms).
  *
  * Translator: Gemini (GEMINI_MODEL) on Vertex AI / Agent Platform, with the
  * function's own service account — no key anywhere, no Google Translate
@@ -32,10 +42,19 @@
  *
  * POST { q: string[], target: 'en' }  (Authorization: Bearer <Firebase ID token>)
  *   → 200 { translations: [string|null], same: [bool], from: [string|null],
- *           remaining: number|null, unlimited: bool }
+ *           remaining: number|null, unlimited: bool,
+ *           free?, limit?, canUnlock?, unlockAmount?, unlocksLeft? }  (free players only)
  *   → 429 { error: 'daily_limit', remaining, limit, unlimited,
- *           translations, same, from }   (cached ones still filled in)
+ *           free, canUnlock, unlockAmount, unlocksLeft,
+ *           translations, same, from }   (cached ones still filled in;
+ *           limit = free + unlocked extra for free players)
  *   → 400 / 401 / 405 / 502 { error }
+ *
+ * POST {}  to unlockTranslations (same Bearer token), after the app saw the
+ * rewarded ad's EARNED_REWARD:
+ *   → 200 { ok: true, added: 25, free, remaining, limit, unlocksLeft, canUnlock, unlockAmount }
+ *   → 429 { error: 'unlock_cap' | 'too_soon' | 'not_needed', retryAfter?, remaining, limit, unlocksLeft, canUnlock }
+ *   → 401 / 405 { error }
  *
  * Deploy (scoped script — never a bare --only functions):
  *   ./functions-deploy/deploy.sh translateMessages   (project adoptme-7b50c)
@@ -50,7 +69,11 @@ if (!admin.apps.length) admin.initializeApp();
 const CACHE = 'translation_cache';
 const QUOTA = 'translate_quota';
 const CACHE_DAYS = 30;
-const DEFAULT_LIMITS = { free: 150, pro: 2000 };
+const DEFAULT_LIMITS = { free: 25, pro: 2000 };
+// Rewarded unlocks (2026-11-29): +25 per watched ad, 20 a day max, 20 s apart.
+const UNLOCK_AMOUNT = 25;
+const MAX_UNLOCKS = 20;
+const UNLOCK_GAP_MS = 20000;
 const MAX_TEXTS = 20;
 const MAX_TEXT_CHARS = 2000;
 const MAX_TOTAL_CHARS = 8000;
@@ -84,6 +107,55 @@ const limitsCache = { value: DEFAULT_LIMITS, at: 0 };
 
 const positiveInt = (v, dflt) => (Number.isInteger(v) && v >= 0 ? v : dflt);
 
+// Today's quota record, read from whatever is stored (another day → zeros).
+const today = (cur, day) => (cur && cur.d === day
+  ? { d: day, n: Number(cur.n) || 0, x: Number(cur.x) || 0, u: Number(cur.u) || 0, t: Number(cur.t) || 0 }
+  : { d: day, n: 0, x: 0, u: 0, t: 0 });
+// Stored shape: x / u / t only once a player has unlocked (keeps records small).
+const pack = (q) => (q.u ? { d: q.d, n: q.n, x: q.x, u: q.u, t: q.t } : { d: q.d, n: q.n });
+
+// Pure transaction steps (tested directly). → { next } to write, or { why } to abort.
+// Take k texts: allowed = limit, plus the unlocked extra when withExtra (free tier).
+function takeStep(cur, day, k, limit, withExtra) {
+  const q = today(cur, day);
+  if (q.n + k > limit + (withExtra ? q.x : 0)) return { q, why: 'daily_limit' };
+  return { q, next: pack({ ...q, n: q.n + k }) };
+}
+// One rewarded unlock for a free player whose free limit is `free`.
+function unlockStep(cur, day, now, free) {
+  const q = today(cur, day);
+  if (q.u >= MAX_UNLOCKS) return { q, why: 'unlock_cap' };
+  if (now - q.t < UNLOCK_GAP_MS) return { q, why: 'too_soon' };
+  if (free + q.x - q.n >= UNLOCK_AMOUNT) return { q, why: 'not_needed' };
+  return { q, next: pack({ ...q, x: q.x + UNLOCK_AMOUNT, u: q.u + 1, t: now }) };
+}
+// What the app is told about the free allowance.
+const freeView = (q, free) => ({
+  free,
+  limit: free + q.x,
+  remaining: Math.max(0, free + q.x - q.n),
+  unlocksLeft: Math.max(0, MAX_UNLOCKS - q.u),
+  canUnlock: q.u < MAX_UNLOCKS,
+  unlockAmount: UNLOCK_AMOUNT,
+});
+
+// Runs a pure step in an RTDB transaction. → { ok, q } (q = the record after
+// the write when ok, the record seen when refused), plus `why` when refused.
+async function runStep(uid, step) {
+  let last = null;
+  const { committed, snapshot } = await admin.database().ref(`${QUOTA}/${uid}`).transaction((cur) => {
+    last = step(cur);
+    if (last.next !== undefined) return last.next;
+    // The first call often sees null only because nothing is cached locally:
+    // aborting then would never ask the server. Writing null back is a no-op
+    // when the node really is empty, and a mismatch (→ rerun with the real
+    // value) when it is not.
+    return cur === null ? null : undefined; // undefined = abort
+  });
+  if (committed && last.next !== undefined) return { ok: true, q: today(snapshot.val(), last.q.d) };
+  return { ok: false, why: last?.why, q: last?.q };
+}
+
 // Everything that leaves the process, so the test can stub it.
 const io = {
   verifyIdToken: (token) => admin.auth().verifyIdToken(token),
@@ -108,32 +180,24 @@ const io = {
     return limitsCache.value;
   },
 
-  // Take `k` from today's allowance. → { ok, used } (used = count after the
-  // take when ok, the current count when refused).
-  reserve: async (uid, day, k, limit) => {
-    let used = 0;
-    const { committed, snapshot } = await admin.database().ref(`${QUOTA}/${uid}`).transaction((cur) => {
-      const n = cur && cur.d === day ? Number(cur.n) || 0 : 0;
-      used = n;
-      if (n + k > limit) return undefined; // abort
-      return { d: day, n: n + k };
-    });
-    if (committed) return { ok: true, used: Number(snapshot.val()?.n) || k };
-    return { ok: false, used };
-  },
+  // Take `k` from today's allowance (`limit`, plus the unlocked extra when
+  // withExtra). → { ok, q } — q.n is the count after the take when ok, the
+  // current count when refused.
+  reserve: (uid, day, k, limit, withExtra) => runStep(uid, (cur) => takeStep(cur, day, k, limit, withExtra)),
+
+  // One rewarded unlock. → { ok, why?, q }
+  unlock: (uid, day, now, free) => runStep(uid, (cur) => unlockStep(cur, day, now, free)),
 
   refund: async (uid, day, k) => {
     await admin.database().ref(`${QUOTA}/${uid}`).transaction((cur) => {
       if (!cur || cur.d !== day) return cur;
-      return { d: day, n: Math.max(0, (Number(cur.n) || 0) - k) };
+      const q = today(cur, day);
+      return pack({ ...q, n: Math.max(0, q.n - k) });
     });
   },
 
-  // Today's count without changing it.
-  used: async (uid, day) => {
-    const v = (await admin.database().ref(`${QUOTA}/${uid}`).get()).val();
-    return v && v.d === day ? Number(v.n) || 0 : 0;
-  },
+  // Today's record without changing it.
+  used: async (uid, day) => today((await admin.database().ref(`${QUOTA}/${uid}`).get()).val(), day),
 
   db: () => admin.firestore(),
 
@@ -275,15 +339,20 @@ async function handleTranslate(req, res) {
   const missAdd = (field, perText) => missing.forEach((idx, t) => {
     const n = perText(t); add(srcs[idx[0]], field, n); add('_all', field, n);
   });
-  let used;
+  // The allowance the app is told about: Pro / staff → the pro limit, no
+  // unlocks; free → free + today's unlocked extra.
+  const view = (rec) => (unlimited
+    ? { limit, remaining: Math.max(0, limit - rec.n), canUnlock: false, unlockAmount: UNLOCK_AMOUNT, unlocksLeft: 0 }
+    : freeView(rec, limit));
+  let quotaNow;
   if (k) {
-    const taken = await io.reserve(caller.uid, day, k, limit);
+    const taken = await io.reserve(caller.uid, day, k, limit, !unlimited);
     if (!taken.ok) {
       missAdd('limited', () => 1);
       await flushStats();
-      return fail(res, 429, 'daily_limit', { remaining: Math.max(0, limit - taken.used), limit, unlimited, ...out });
+      return fail(res, 429, 'daily_limit', { ...view(taken.q), unlimited, ...out });
     }
-    used = taken.used;
+    quotaNow = taken.q;
     const todo = [...missing.keys()];
     let results;
     try {
@@ -311,14 +380,55 @@ async function handleTranslate(req, res) {
     add('_all', 'tok_in', results.usage?.in || 0);
     add('_all', 'tok_out', results.usage?.out || 0);
   } else {
-    used = await io.used(caller.uid, day);
+    quotaNow = await io.used(caller.uid, day);
   }
 
   console.log('[translateMessages]', JSON.stringify({
     n: live.length, misses: k, chars: [...missing.keys()].reduce((n, t) => n + t.length, 0), unlimited,
   }));
   await flushStats();
-  return res.status(200).json({ ...out, remaining: unlimited ? null : Math.max(0, limit - used), unlimited });
+  const v = view(quotaNow);
+  return res.status(200).json({
+    ...out,
+    remaining: unlimited ? null : v.remaining,
+    unlimited,
+    ...(unlimited ? {} : { free: v.free, limit: v.limit, canUnlock: v.canUnlock, unlockAmount: v.unlockAmount, unlocksLeft: v.unlocksLeft }),
+  });
+}
+
+// unlockTranslations: +25 for today after a rewarded ad (see the header).
+// One cached limits read, one small RTDB transaction, one stats increment; no
+// Pro/staff reads (an unlock is never offered to them, and their limit
+// ignores x anyway).
+async function handleUnlock(req, res) {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  if (req.method === 'OPTIONS') return res.status(204).send('');
+  if (req.method !== 'POST') return fail(res, 405, 'method_not_allowed');
+
+  const m = (req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+  if (!m) return fail(res, 401, 'unauthenticated');
+  let caller;
+  try {
+    caller = await io.verifyIdToken(m[1]);
+  } catch (_) {
+    return fail(res, 401, 'unauthenticated');
+  }
+  if (!caller?.uid) return fail(res, 401, 'unauthenticated');
+
+  const { free } = await io.limits();
+  const day = utcDay();
+  const now = Date.now();
+  const r = await io.unlock(caller.uid, day, now, free);
+  const v = freeView(r.q || today(null, day), free);
+  if (!r.ok) {
+    const retryAfter = r.why === 'too_soon' ? Math.ceil((UNLOCK_GAP_MS - (now - r.q.t)) / 1000) : undefined;
+    console.warn('[unlockTranslations] refused', r.why, caller.uid);
+    return fail(res, 429, r.why || 'unlock_failed', { ...(retryAfter ? { retryAfter } : {}), ...v });
+  }
+  await io.stats(day, { '_all/unlocks': 1 }).catch((e) => console.warn('[stats]', e?.message || e));
+  return res.status(200).json({ ok: true, added: UNLOCK_AMOUNT, ...v });
 }
 
 exports.translateMessages = functions
@@ -332,7 +442,19 @@ exports.translateMessages = functions
     }
   });
 
+exports.unlockTranslations = functions
+  .runWith({ memory: '128MB', timeoutSeconds: 15 })
+  .https.onRequest(async (req, res) => {
+    try {
+      await handleUnlock(req, res);
+    } catch (e) {
+      console.error('[unlockTranslations]', e?.message || e);
+      if (!res.headersSent) fail(res, 500, 'internal');
+    }
+  });
+
 exports._internal = {
-  handleTranslate, io, cacheId, utcDay, geminiRequest, parseGemini, limitsCache,
+  handleTranslate, handleUnlock, takeStep, unlockStep, freeView, today,
+  UNLOCK_AMOUNT, MAX_UNLOCKS, UNLOCK_GAP_MS, io, cacheId, utcDay, geminiRequest, parseGemini, limitsCache,
   GEMINI_MODEL, CACHE, QUOTA, DEFAULT_LIMITS,
 };

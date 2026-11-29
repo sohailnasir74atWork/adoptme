@@ -3,12 +3,15 @@
 //   1. pushes the player's settings into translationStore: Pro, auto-translate
 //      on/off (MMKV localState.autoTranslate, default on) and the reader
 //      language (the app language, region dropped: es-ES → es);
-//   2. opens the Pro offer when a bubble or the header switch asks for it.
+//   2. opens the Pro offer when a bubble or the header switch asks for it;
+//   3. holds the free-translation limit sheet (watch an ad for 25 more,
+//      TranslateLimitSheet, 2026-11-29).
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocalState } from '../../LocalGlobelStats';
 import SubscriptionScreen from '../../SettingScreen/OfferWall';
 import { setSettings, subscribeGlobal, getPaywallRequests } from './translationStore';
+import TranslateLimitSheet from './TranslateLimitSheet';
 
 export function useTranslationSettings() {
   const { localState } = useLocalState();
@@ -32,9 +35,13 @@ const TranslationHost = () => {
     }
   }, [requests]);
 
-  if (!open) return null;
   return (
-    <SubscriptionScreen trigger="chat_translate" visible={open} onClose={() => setOpen(false)} track="Chat" />
+    <>
+      <TranslateLimitSheet />
+      {open ? (
+        <SubscriptionScreen trigger="chat_translate" visible={open} onClose={() => setOpen(false)} track="Chat" />
+      ) : null}
+    </>
   );
 };
 
