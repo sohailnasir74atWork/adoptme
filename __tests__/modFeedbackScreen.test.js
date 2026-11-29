@@ -13,8 +13,9 @@ jest.mock('react-native-mmkv', () => {
   return { createMMKV: () => ({ getString: (k) => m.get(k), set: (k, v) => m.set(k, v), remove: (k) => m.delete(k) }) };
 });
 const mockRoute = { params: { mod: { uid: 'M1', displayName: 'Mod One', avatar: '', role: 'mod' } } };
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ goBack: jest.fn() }),
+  useNavigation: () => ({ goBack: jest.fn(), navigate: mockNavigate }),
   useRoute: () => mockRoute,
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
@@ -57,6 +58,7 @@ const render = async (page, handler = async () => ({ data: { ok: true }, error: 
 describe('ModFeedbackScreen', () => {
   beforeEach(() => {
     supabase.rpc.mockReset();
+    mockNavigate.mockReset();
     mockUser = { id: 'P1' };
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   });
@@ -90,7 +92,8 @@ describe('ModFeedbackScreen', () => {
     expect(t).toContain('mod_feedback.appeal_hint');
     expect(t).toContain('mod_feedback.private_privacy');
     const byLabel = new Map();
-    for (const n of r.root.findAll((x) => x.props && x.props.accessibilityLabel && x.props.onPress)) {
+    for (const n of r.root.findAll((x) => x.props && x.props.accessibilityLabel && x.props.onPress
+      && x.props.accessibilityLabel !== 'chat.start_chat')) {
       if (!byLabel.has(n.props.accessibilityLabel)) byLabel.set(n.props.accessibilityLabel, n);
     }
     const stars = [...byLabel.values()];
@@ -159,7 +162,8 @@ describe('ModFeedbackScreen', () => {
   it('1-2 stars need a tag before sending', async () => {
     const r = await render(PAGE);
     await press(r, 'mod_feedback.private_btn');
-    const stars = r.root.findAll((x) => x.props && x.props.accessibilityLabel && x.props.onPress);
+    const stars = r.root.findAll((x) => x.props && x.props.accessibilityLabel && x.props.onPress
+      && x.props.accessibilityLabel !== 'chat.start_chat');
     await act(async () => { stars[0].props.onPress(); });
     expect(texts(r)).toContain('mod_feedback.pick_rating_tags_needed');
     await press(r, 'mod_feedback.send_private');
@@ -180,5 +184,30 @@ describe('ModFeedbackScreen', () => {
   it('a JMD too', async () => {
     mockUser = { id: 'J1', isBabyMod: true };
     expect(texts(await render(PAGE))).toContain('mod_feedback.staff_hint');
+  });
+
+  it('the 💬 button opens a private chat with the mod, same params as the Mods list', async () => {
+    const r = await render(PAGE);
+    const chat = r.root.findAll((x) => x.props && x.props.accessibilityLabel === 'chat.start_chat' && x.props.onPress);
+    expect(chat.length).toBeGreaterThan(0);
+    await act(async () => { chat[0].props.onPress(); });
+    expect(mockNavigate).toHaveBeenCalledWith('PrivateChatRoot', {
+      selectedUser: { senderId: 'M1', sender: 'Mod One', avatar: '' },
+    });
+  });
+
+  it('no 💬 button on your own page', async () => {
+    mockUser = { id: 'M1' };
+    const r = await render({ ...PAGE, isSelf: true });
+    expect(r.root.findAll((x) => x.props && x.props.accessibilityLabel === 'chat.start_chat')).toHaveLength(0);
+  });
+
+  it('signed out: 💬 shows the sign-in prompt and does not navigate', async () => {
+    mockUser = null;
+    const r = await render(PAGE);
+    const chat = r.root.findAll((x) => x.props && x.props.accessibilityLabel === 'chat.start_chat' && x.props.onPress);
+    await act(async () => { chat[0].props.onPress(); });
+    expect(Alert.alert).toHaveBeenCalledWith('signin.title_signin', 'mods.sign_in_to_view');
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 });
