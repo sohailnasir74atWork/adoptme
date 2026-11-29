@@ -1,4 +1,10 @@
 {
+    "search": {
+        "no_match_title": "“{{q}}”에 대한 결과가 없어요",
+        "english_hint": "아이템 이름은 영어로 되어 있어요. 영어 이름으로 검색하거나 아래에서 골라 보세요.",
+        "did_you_mean": "이것을 찾으셨나요?",
+        "popular": "인기"
+    },
   "counter_offer": {
     "counter": "역제안",
     "banner_title": "{{name}}님에게 역제안",

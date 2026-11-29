@@ -89,6 +89,7 @@ import GuidesScreen from './GuidesScreen';
 import { useNavigation } from '@react-navigation/native';
 import { openReportForm, reviewForReport } from '../Reports/openReportForm';
 import { launchImageLibrary } from 'react-native-image-picker';
+import { isMatch } from '../Helper/searchHelper';
 // Bunny avatar upload (same zone/keys as your post uploader)
 const BUNNY_STORAGE_HOST = 'storage.bunnycdn.com';
 const BUNNY_STORAGE_ZONE = 'post-gag';
@@ -609,7 +610,7 @@ export default function SettingsScreen({ selectedTheme }) {
     return avatarOptions.filter(opt => {
       // Always keep default icons
       if (opt.type === 'default') return true;
-      return opt.name?.toLowerCase().includes(q);
+      return isMatch(opt.name, q);
     });
   }, [avatarSearch, avatarOptions]);
   const handlePickAndUploadAvatar = useCallback(async () => {

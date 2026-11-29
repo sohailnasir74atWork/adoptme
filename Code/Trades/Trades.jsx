@@ -53,6 +53,7 @@ import { useHaptic } from '../Helper/HepticFeedBack';
 import { getCachedProfile, warmProfileCache } from '../Helper/profileCache';
 import FramedAvatar from '../ChatScreen/GroupChat/FramedAvatar';
 import { saveTrade, unsaveTrade, fetchSavedTradeRefs, variantFilterToken, tradeMatchesVariants, tradeMatchesSearchWithVariants } from './tradeHelpers';
+import { resolveAlias } from '../Helper/itemSearch';
 import { requestCounterOffer } from '../CounterOffer/counterOffer';
 import {
   collection,
@@ -167,6 +168,9 @@ const TradeList = ({ route }) => {
   const isDarkMode = theme === 'dark'
   const c = getThemeColors(isDarkMode);
   const isInitialMountRef = useRef(true); // ✅ Track initial mount to prevent double fetch
+  // Catalogue names, so a search typed in another language ("dragón sombra")
+  // becomes the English name the trade index stores (filled below).
+  const catalogNamesRef = useRef([]);
   // Set synchronously the moment a search is requested. isSearchMode only flips
   // once handleSearchTrades has awaited its queries, so without this the commit
   // of staged tags re-renders first and the refetch effect would fire
@@ -916,7 +920,10 @@ const TradeList = ({ route }) => {
 
     setIsSearching(true);
     try {
-      const searchTermLower = searchTerm.toLowerCase().trim();
+      // hasItemNames/wantsItemNames hold English names: a known local name
+      // (alias lists, itemSearch.js) is turned into that name. Same one query.
+      const resolvedName = resolveAlias(searchTerm, catalogNamesRef.current);
+      const searchTermLower = (resolvedName || searchTerm).toLowerCase().trim();
 
       // ✅ Get status filters
       const statusFilters = selectedFilters.filter(f => ['win', 'lose', 'fair'].includes(f));
@@ -1439,6 +1446,10 @@ const TradeList = ({ route }) => {
       return [];
     }
   }, [localState.data]);
+  catalogNamesRef.current = useMemo(
+    () => parsedValuesData.map((it) => it?.name || it?.Name).filter(Boolean),
+    [parsedValuesData],
+  );
 
 
   const renderTextWithUsername = (description) => {

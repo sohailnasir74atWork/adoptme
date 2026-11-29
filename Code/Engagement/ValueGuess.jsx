@@ -39,6 +39,7 @@ import {
   xpFor, streakStatus, currentStreak, saveStreak, finishStreak, hitsChest, CHEST_XP, shortValue, shareText, groupOf,
 } from './valueGuessLogic';
 import { petRecords } from './petCatalog';
+import { isMatch } from '../Helper/searchHelper';
 
 let store = null;
 const getStore = () => {
@@ -184,7 +185,7 @@ const ValueGuess = ({ visible, onClose }) => {
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
-    return choices.filter((p) => p.name.toLowerCase().includes(q) && !game.guesses.includes(p.name)).slice(0, 8);
+    return choices.filter((p) => isMatch(p.name, q) && !game.guesses.includes(p.name)).slice(0, 8);
   }, [query, choices, game.guesses]);
 
   const cell = (cmp, text, key) => (

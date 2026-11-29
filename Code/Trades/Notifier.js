@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import config from '../Helper/Environment';
 import { trackGrowthEvent } from '../Helper/growthAnalytics';
+import { isMatch } from '../Helper/searchHelper';
 
 const NotifierDrawer = () => {
   const { user, appdatabase, theme } = useGlobalState();
@@ -59,8 +60,7 @@ const NotifierDrawer = () => {
 
     const searchLower = searchText.toLowerCase().trim();
     return parsedValuesData.filter((item) => {
-      const itemName = (item?.name || item?.Name || '').toLowerCase();
-      return itemName.includes(searchLower);
+      return isMatch(item?.name || item?.Name || '', searchLower);
     });
   }, [parsedValuesData, searchText]);
 

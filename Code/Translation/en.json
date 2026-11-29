@@ -1,4 +1,10 @@
 {
+    "search": {
+        "no_match_title": "No match for “{{q}}”",
+        "english_hint": "Item names here are in English. Try the English name, or pick one below.",
+        "did_you_mean": "Did you mean",
+        "popular": "Popular"
+    },
     "counter_offer": {
         "counter": "Counter",
         "banner_title": "Counter offer to {{name}}",
