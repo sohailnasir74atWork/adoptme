@@ -5,7 +5,7 @@ import React, { memo, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Modal, Image, FlatList, ScrollView, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, initialWindowMetrics } from 'react-native-safe-area-context';
 import {
   getStickerPacks,
   subscribeStickerPacks,
@@ -18,7 +18,10 @@ const COLUMNS = 4;
 
 const StickerPicker = ({ visible, onClose, onSelect, isDark }) => {
   const { t, i18n } = useTranslation();
-  const insets = useSafeAreaInsets();
+  // MM2 zeroes the provider's iOS insets for its navigation; use the device's
+  // real bottom inset too so the last row clears the home indicator.
+  const ctxInsets = useSafeAreaInsets();
+  const insets = { bottom: Math.max(ctxInsets.bottom, initialWindowMetrics?.insets?.bottom || 0) };
   const [packs, setPacks] = useState(getStickerPacks);
   const [activeId, setActiveId] = useState(null);
 

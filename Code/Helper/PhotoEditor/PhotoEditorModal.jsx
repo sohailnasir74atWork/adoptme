@@ -27,7 +27,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Icon from 'react-native-vector-icons/Ionicons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { safeCompressImage } from '../safeCompressImage';
 
@@ -96,7 +96,15 @@ export default function PhotoEditorModal({
   compressOptions = DEFAULT_COMPRESS,
 }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  // Some apps (MM2) zero the provider's iOS insets for their own navigation,
+  // and a Modal is a separate window anyway, so take the larger of the
+  // provider value and the device's real insets.
+  const ctxInsets = useSafeAreaInsets();
+  const devInsets = initialWindowMetrics?.insets;
+  const insets = {
+    top: Math.max(ctxInsets.top, devInsets?.top || 0),
+    bottom: Math.max(ctxInsets.bottom, devInsets?.bottom || 0),
+  };
   // Explicit size: inside some Modals a flex:1 root measured 0 high on Android.
   const win = useWindowDimensions();
 
