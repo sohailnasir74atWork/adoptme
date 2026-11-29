@@ -784,7 +784,13 @@
         "no_owned_pets_title": "Noch keine Pets in deinem Inventar",
         "no_owned_pets_sub": "Füg die Pets hinzu, die du hast – dann kannst du sie hier direkt einfügen und musst nicht jedes Mal suchen.",
         "add_my_pets": "+ Meine Pets hinzufügen",
-        "browse_all_pets": "Lieber alle Pets durchsuchen"
+        "browse_all_pets": "Lieber alle Pets durchsuchen",
+        "my_changes_title": "Deine Pets mit neuen Werten",
+        "my_changes_hide": "Bis zum nächsten Update ausblenden",
+        "my_changes_owned": "In deinem Inventar",
+        "my_changes_wishlist": "Auf deiner Wunschliste",
+        "my_changes_less": "Weniger anzeigen",
+        "my_changes_all": "Alle {{count}} anzeigen"
     },
     "stock": {
         "description": "Hinweis: Stock-Updates können manchmal verzögert sein, da Daten manuell aktualisiert werden. Danke für deine Geduld – schau bitte regelmäßig vorbei für die neuesten Updates.",

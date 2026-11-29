@@ -800,7 +800,13 @@
         "no_owned_pets_title": "Pas encore d'animaux dans ton inventaire",
         "no_owned_pets_sub": "Ajoute les animaux que tu as pour les envoyer ici en un clic, sans devoir les chercher à chaque fois.",
         "add_my_pets": "+ Ajouter mes animaux",
-        "browse_all_pets": "Voir plutôt tous les animaux"
+        "browse_all_pets": "Voir plutôt tous les animaux",
+        "my_changes_title": "Tes animaux qui ont changé",
+        "my_changes_hide": "Masquer jusqu'à la prochaine mise à jour",
+        "my_changes_owned": "Dans ton inventaire",
+        "my_changes_wishlist": "Dans ta liste de souhaits",
+        "my_changes_less": "Voir moins",
+        "my_changes_all": "Voir les {{count}}"
     },
     "stock": {
         "description": "Avertissement : les mises à jour du stock peuvent parfois être retardées car les données sont mises à jour manuellement. Merci pour votre patience, et pensez à vérifier régulièrement.",

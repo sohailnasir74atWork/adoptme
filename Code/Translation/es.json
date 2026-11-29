@@ -800,7 +800,13 @@
         "no_owned_pets_title": "Aún no tienes mascotas en tu inventario",
         "no_owned_pets_sub": "Agrega las mascotas que tienes y podrás mandarlas aquí al instante, sin buscarlas cada vez.",
         "add_my_pets": "+ Agregar mis mascotas",
-        "browse_all_pets": "Mejor ver todas las mascotas"
+        "browse_all_pets": "Mejor ver todas las mascotas",
+        "my_changes_title": "Tus mascotas que cambiaron",
+        "my_changes_hide": "Ocultar hasta la próxima actualización",
+        "my_changes_owned": "En tu inventario",
+        "my_changes_wishlist": "En tu lista de deseos",
+        "my_changes_less": "Mostrar menos",
+        "my_changes_all": "Ver los {{count}}"
     },
     "stock": {
         "description": "Aviso: Las actualizaciones pueden tardar un poco. Gracias por tu paciencia.",

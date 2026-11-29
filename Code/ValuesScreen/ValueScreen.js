@@ -43,6 +43,7 @@ import { useNavigation } from '@react-navigation/native';
 import ValueHistoryModal from './ValueHistoryModal';
 import { prefetchHistoryIndex } from '../Helper/valueHistoryHelper';
 import { trackGrowthEvent } from '../Helper/growthAnalytics';
+import MyValueChangesCard from './MyValueChangesCard';
 
 
 const VALUE_TYPES = ['D', 'N', 'M'];
@@ -462,6 +463,11 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
   // Which site's values this list shows. Set on the calculator; the list
   // follows it so the two screens never disagree.
   const valueSource = localState?.valueSource || DEFAULT_VALUE_SOURCE;
+  // "Your pets that changed" (MyValueChangesCard): the player's own lists from
+  // the phone, Elvebredd only (the diff is Elvebredd's), never in the pickers.
+  const cardOwnedPets = Array.isArray(localState?.ownedPets) ? localState.ownedPets : null;
+  const cardWishlistPets = Array.isArray(localState?.wishlistPets) ? localState.wishlistPets : null;
+  const showMyChanges = !fromChat && !fromSetting && !searchText && valueSource !== VALUE_SOURCE.GG;
   // Value movers come from Elvebredd's diff. In GG mode the numbers on screen
   // are GG's, so an Elvebredd "+X%" beside them would be someone else's move.
   const analyticsMaps = useMemo(
@@ -1232,6 +1238,9 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
               maxToRenderPerBatch={10}
               windowSize={5}
               initialNumToRender={10}
+              ListHeaderComponent={showMyChanges
+                ? <MyValueChangesCard owned={cardOwnedPets} wishlist={cardWishlistPets} isDarkMode={isDarkMode} imageBase={localState?.imgurl} />
+                : null}
             />
           ) : (fromChat && chatPetSource === 'mine' && myPets.length === 0) ? (
             <View style={styles.emptyMyPets}>

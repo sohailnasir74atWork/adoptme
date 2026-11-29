@@ -785,7 +785,13 @@
     "no_owned_pets_title": "인벤토리에 아직 펫이 없어요",
     "no_owned_pets_sub": "가진 펫을 추가해 두면 매번 찾을 필요 없이 여기서 바로 보낼 수 있어요.",
     "add_my_pets": "+ 내 펫 추가",
-    "browse_all_pets": "전체 펫 둘러보기"
+    "browse_all_pets": "전체 펫 둘러보기",
+    "my_changes_title": "가치가 바뀐 내 펫",
+    "my_changes_hide": "다음 업데이트까지 숨기기",
+    "my_changes_owned": "내 인벤토리에 있음",
+    "my_changes_wishlist": "내 위시리스트에 있음",
+    "my_changes_less": "접기",
+    "my_changes_all": "{{count}}개 모두 보기"
   },
   "stock": {
     "description": "안내: 재고 정보는 직접 업데이트하기 때문에 가끔 늦게 반영될 수 있어요. 기다려 주셔서 고마워요. 최신 정보는 틈틈이 다시 확인해 주세요.",

@@ -91,7 +91,7 @@ const ownedPetsFocusCache = new Map(); // uid -> { ts, ownedPets }
 
 const HomeTabScreen = ({ selectedTheme }) => {
   const { theme, user, tradingServerLink, appdatabase, firestoreDB, isUserBlocked, strikeInfo, deviceBanInfo, electionsEnabled } = useGlobalState();
-  const { localState } = useLocalState();
+  const { localState, updateLocalState } = useLocalState();
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
   const isDarkMode = theme === 'dark';
@@ -189,6 +189,10 @@ const HomeTabScreen = ({ selectedTheme }) => {
             const data = snap.data();
             pets = Array.isArray(data?.ownedPets) ? data.ownedPets : [];
             setOwnedPets(pets);
+            // Phone copy for the Values screen's "Your pets that changed" card
+            // (this read already happens on every Home visit; no extra cost).
+            updateLocalState('ownedPets', pets);
+            updateLocalState('wishlistPets', Array.isArray(data?.wishlistPets) ? data.wishlistPets : []);
             // Trade Match: this is the one read every player makes, so it is
             // where lists that changed elsewhere reach matching (hash-gated).
             if ('dreamPetKey' in data) setDreamKeyLocal(uid, data.dreamPetKey || null);
@@ -197,7 +201,7 @@ const HomeTabScreen = ({ selectedTheme }) => {
           ownedPetsFocusCache.set(uid, { ts: Date.now(), ownedPets: pets });
         } catch (e) { console.warn('[Home] refresh pets:', e?.message); }
       })();
-    }, [user?.id, firestoreDB])
+    }, [user?.id, firestoreDB, updateLocalState])
   );
 
   // 🗳️ Staff elections button. Behind the backend switch (RTDB

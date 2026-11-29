@@ -41,6 +41,53 @@ const CACHE_DURATION_MS = 60 * 60 * 1000; // 1 hour
 // Prevents duplicate CDN requests when multiple screens mount at the same time
 let _inflight = null;
 
+// ── The diff file, checked cheaply (2026-11-29, features LOG "My items that changed") ──
+// Asks the CDN "changed since this ETag?": an unchanged file answers 304 with
+// no body, so a check costs a few hundred bytes instead of the 47 KB file
+// (before this, every check was a full cache-busted download). The file is
+// downloaded again only after a values publish. The cache-buster is a
+// 15-minute bucket, so the CDN edge can still serve it and iOS's URL cache
+// (the file is sent with max-age 30 days) never answers with an old copy.
+// Shares CHANGES_CACHE_KEY with every reader of the diff. Never throws: on any
+// failure it returns whatever copy is cached (or null).
+const CHANGES_ETAG_KEY = 'value_changes_etag';
+let _changesInflight = null;
+export const fetchValueChangesText = async ({ maxAgeMs = CACHE_DURATION_MS } = {}) => {
+    const cached = analyticsCache.getString(CHANGES_CACHE_KEY) || null;
+    const ts = analyticsCache.getNumber(CHANGES_TS_KEY);
+    if (cached && ts && Date.now() - ts < maxAgeMs) return cached;
+    if (_changesInflight) return _changesInflight;
+    _changesInflight = (async () => {
+        try {
+            const etag = cached ? analyticsCache.getString(CHANGES_ETAG_KEY) : null;
+            const res = await fetch(`${VALUE_CHANGES_CDN_URL}?v=${Math.floor(Date.now() / 900000)}`, {
+                headers: etag ? { 'If-None-Match': etag } : {},
+            });
+            if (res.status === 304 && cached) {
+                analyticsCache.set(CHANGES_TS_KEY, Date.now());
+                return cached;
+            }
+            if (res.ok) {
+                const text = await res.text();
+                analyticsCache.set(CHANGES_CACHE_KEY, text);
+                analyticsCache.set(CHANGES_TS_KEY, Date.now());
+                const tag = res.headers?.get?.('etag');
+                if (tag) analyticsCache.set(CHANGES_ETAG_KEY, tag);
+                else (analyticsCache.remove || analyticsCache.delete)?.call(analyticsCache, CHANGES_ETAG_KEY);
+                return text;
+            }
+        } catch (e) {
+            console.warn('[analyticsDataHelper] diff check failed:', e?.message);
+        }
+        return cached;
+    })();
+    try {
+        return await _changesInflight;
+    } finally {
+        _changesInflight = null;
+    }
+};
+
 // ── Firestore unwrappers (duplicated to keep this module self-contained) ──
 const unwrapFirestoreValue = (v) => {
     if (!v || typeof v !== 'object') return v;
@@ -256,17 +303,7 @@ export const fetchAnalyticsData = async () => {
         }
 
         if (!changesRaw || !isCacheFresh(CHANGES_TS_KEY)) {
-            try {
-                const res = await fetch(`${VALUE_CHANGES_CDN_URL}?cb=${Date.now()}`);
-                if (res.ok) {
-                    const text = await res.text();
-                    analyticsCache.set(CHANGES_CACHE_KEY, text);
-                    analyticsCache.set(CHANGES_TS_KEY, Date.now());
-                    changesRaw = text;
-                }
-            } catch (e) {
-                console.warn('[analyticsDataHelper] Value changes fetch failed:', e.message);
-            }
+            changesRaw = (await fetchValueChangesText({ maxAgeMs: 0 })) || changesRaw;
         }
 
         return buildMaps(analyticsRaw, changesRaw);

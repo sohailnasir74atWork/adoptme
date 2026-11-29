@@ -786,7 +786,13 @@
         "no_owned_pets_title": "No pets in your inventory yet",
         "no_owned_pets_sub": "Add the pets you own so you can send them here instantly — no more searching every time.",
         "add_my_pets": "+ Add my pets",
-        "browse_all_pets": "Browse all pets instead"
+        "browse_all_pets": "Browse all pets instead",
+        "my_changes_title": "Your pets that changed",
+        "my_changes_hide": "Hide until the next update",
+        "my_changes_owned": "In your inventory",
+        "my_changes_wishlist": "On your wishlist",
+        "my_changes_less": "Show less",
+        "my_changes_all": "Show all {{count}}"
     },
     "stock": {
         "description": "Disclaimer: Stock updates may sometimes be delayed as data is updated manually. We appreciate your patience and recommend checking back periodically for the latest updates.",
