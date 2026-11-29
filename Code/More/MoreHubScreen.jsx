@@ -40,6 +40,7 @@ export const MORE_ICONS = {
   friends: require('../../assets/home-actions/friends.png'),
   mods: require('../../assets/home-actions/mods.png'),
   invite: require('../../assets/home-cards/squad.png'),
+  cosmetics: require('../../assets/home-actions/cosmetics.png'),
 };
 
 const COLUMNS = 3;
@@ -77,6 +78,10 @@ const MoreHubScreen = ({ navigation, background }) => {
     {
       key: 'friends', label: t('home_tab.action_friends'),
       onPress: () => (user?.id ? open('SocialDashboardScreen') : setSigninMessage(t('home_tab.signin_friends'))),
+    },
+    {
+      key: 'cosmetics', label: t('home_tab.action_cosmetics'),
+      onPress: () => (user?.id ? open('MyCosmeticsScreen') : setSigninMessage(t('home_tab.signin_cosmetics'))),
     },
     { key: 'reports', label: t('reports.title'), onPress: () => open('MoreReport') },
     { key: 'wallpaper', label: t('tabs.hd_wallpaper'), onPress: () => open('MoreWallpapers') },
