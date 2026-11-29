@@ -19,6 +19,7 @@ try {
 }
 
 const KEY_LAST_ASK = 'reviewPrompt.lastAskAt';
+const KEY_LAST_ASK_VERSION = 'reviewPrompt.lastAskVersion';
 const KEY_ACTIVE_DAYS = 'reviewPrompt.activeDays';
 const KEY_LAST_DAY = 'reviewPrompt.lastActiveDay';
 const KEY_COLLECTION_ADDS = 'reviewPrompt.collectionAdds';
@@ -34,6 +35,15 @@ let calcChecksThisSession = 0;
 let pending = false;
 
 const readNumber = (key) => Number(storage.getString(key)) || 0;
+
+// At most one ask per app version (on top of the 90-day cooldown).
+let appVersion = '';
+try {
+  const DeviceInfo = require('react-native-device-info');
+  appVersion = (DeviceInfo.default || DeviceInfo).getVersion() || '';
+} catch (_) {}
+const askedThisVersion = () =>
+  !!appVersion && storage.getString(KEY_LAST_ASK_VERSION) === appVersion;
 
 const localDay = () => {
   const d = new Date();
@@ -60,6 +70,7 @@ const canAsk = () =>
   !pending &&
   readNumber(KEY_ACTIVE_DAYS) >= MIN_ACTIVE_DAYS &&
   Date.now() - readNumber(KEY_LAST_ASK) >= COOLDOWN_MS &&
+  !askedThisVersion() &&
   !isFullScreenAdVisible() &&
   msSinceAnyFullScreenAd() >= AD_GAP_MS;
 
@@ -67,6 +78,8 @@ const canAsk = () =>
 // added to favorites / owned / wishlist), or any one-off success moment
 // ('wishlist_got_it', 'trade_logged'). Call only on screens with no ad
 // attached to that action.
+// 'trade_posted' is called once the post ad has closed (or at once when no ad
+// showed, e.g. Pro); the 60 s ad gap below then skips it whenever an ad ran.
 export const maybeAskForReview = (reason) => {
   try {
     if (reason === 'calculator') {
@@ -86,6 +99,7 @@ export const maybeAskForReview = (reason) => {
         if (!canAsk() || AppState.currentState !== 'active') return;
         if (!InAppReview.isAvailable()) return;
         storage.set(KEY_LAST_ASK, String(Date.now()));
+        if (appVersion) storage.set(KEY_LAST_ASK_VERSION, appVersion);
         InAppReview.RequestInAppReview().catch(() => {});
       } catch (_) {}
     }, ASK_DELAY_MS);

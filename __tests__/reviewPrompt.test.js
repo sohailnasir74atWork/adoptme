@@ -4,7 +4,7 @@
 
 const DAY = 24 * 60 * 60 * 1000;
 
-function load({ seed = {}, adVisible = false, msSinceAd = Infinity, available = true } = {}) {
+function load({ seed = {}, adVisible = false, msSinceAd = Infinity, available = true, version = '9.9.9' } = {}) {
   const store = new Map(Object.entries(seed));
   const review = { calls: 0 };
   jest.resetModules();
@@ -22,6 +22,7 @@ function load({ seed = {}, adVisible = false, msSinceAd = Infinity, available = 
       return Promise.resolve(true);
     },
   }));
+  jest.doMock('react-native-device-info', () => ({ getVersion: () => version }));
   jest.doMock('../Code/Ads/adVisibility', () => ({
     isFullScreenAdVisible: () => adVisible,
     msSinceAnyFullScreenAd: () => msSinceAd,
@@ -111,4 +112,30 @@ test('active days count once per day; old launch counter seeds existing users', 
   const existing = load({ seed: { reviewCount: '40' } });
   existing.noteReviewActiveDay();
   expect(existing.store.get('reviewPrompt.activeDays')).toBe('3');
+});
+
+test('asks at most once per app version, even after the 90-day cooldown', () => {
+  const old = String(Date.now() - 120 * DAY);
+  const same = load({ seed: returning({ 'reviewPrompt.lastAskAt': old, 'reviewPrompt.lastAskVersion': '9.9.9' }) });
+  same.maybeAskForReview('trade_posted');
+  jest.advanceTimersByTime(5000);
+  expect(same.review.calls).toBe(0);
+
+  const next = load({ seed: returning({ 'reviewPrompt.lastAskAt': old, 'reviewPrompt.lastAskVersion': '9.9.8' }) });
+  next.maybeAskForReview('trade_posted');
+  jest.advanceTimersByTime(1500);
+  expect(next.review.calls).toBe(1);
+  expect(next.store.get('reviewPrompt.lastAskVersion')).toBe('9.9.9');
+});
+
+test('trade_posted asks when no post ad ran, never right after one', () => {
+  const afterAd = load({ seed: returning(), msSinceAd: 2000 });
+  afterAd.maybeAskForReview('trade_posted');
+  jest.advanceTimersByTime(5000);
+  expect(afterAd.review.calls).toBe(0);
+
+  const pro = load({ seed: returning() });
+  pro.maybeAskForReview('trade_posted');
+  jest.advanceTimersByTime(1500);
+  expect(pro.review.calls).toBe(1);
 });

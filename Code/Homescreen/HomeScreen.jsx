@@ -1796,7 +1796,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                 if (!isMountedRef.current) return;
 
                 try {
-                  PostAdManager.show('trade');
+                  PostAdManager.show('trade', () => maybeAskForReview('trade_posted'));
                 } catch (err) {
                   console.warn('[AdManager] Failed to show ad:', err);
                 }
@@ -1804,6 +1804,8 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                 delete timeoutRefs.current[timeoutKey2];
               }, 400); // Adjust based on animation time
             });
+          } else {
+            maybeAskForReview('trade_posted'); // Pro: no post ad
           }
           // Clean up after execution
           delete timeoutRefs.current[timeoutKey1];
