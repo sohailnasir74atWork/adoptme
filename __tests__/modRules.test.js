@@ -52,7 +52,7 @@ describe('translations', () => {
 
   test('found the keys', () => {
     expect(used.size).toBeGreaterThan(35);
-    expect(mr.PUBLIC_RULE_KEYS).toHaveLength(6);
+    expect(mr.PUBLIC_RULE_KEYS).toHaveLength(5);
     expect(mr.MOD_RULE_KEYS).toHaveLength(8);
   });
 
