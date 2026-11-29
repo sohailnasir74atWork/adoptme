@@ -1606,6 +1606,8 @@
     "failed_submit_report": "신고를 보내지 못했어요. 다시 시도해 주세요.",
     "report_post": "게시물 신고",
     "report_placeholder": "이 게시물을 왜 신고하나요?",
+    "report_comment": "댓글 신고",
+    "report_comment_placeholder": "이 댓글을 신고하는 이유는 무엇인가요?",
     "submitting": "보내는 중...",
     "submit": "보내기",
     "cancel": "취소",

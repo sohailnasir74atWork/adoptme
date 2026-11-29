@@ -39,10 +39,15 @@ import { useTranslation } from 'react-i18next';
 import TranslatableText from '../../ChatScreen/translation/TranslatableText';
 import FontAwesome from 'react-native-vector-icons/FontAwesome6';
 import { trackGrowthEvent } from '../../Helper/growthAnalytics';
+import ReportModal from './ReportModal';
 
 dayjs.extend(relativeTime);
 
 const PAGE_SIZE = 15;
+// Comment actions are small text/icon rows (~19 pt tall). This grows the tap
+// area to ~39 pt tall without moving anything; left/right 7 = half the 14 pt
+// gap so neighbouring actions never overlap.
+const ACTION_HIT_SLOP = { top: 10, bottom: 10, left: 7, right: 7 };
 
 // `collectionName` is the PARENT collection holding the commented document —
 // 'designPosts' for the design feed, 'statuses' for story comments. Comments
@@ -58,6 +63,7 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
   const [hasMore, setHasMore] = useState(true);
   const [lastDoc, setLastDoc] = useState(null);
   const [replyingTo, setReplyingTo] = useState(null); // { id, displayName }
+  const [reportTarget, setReportTarget] = useState(null); // comment being reported
   const inputRef = useRef(null);
   const { user, theme, firestoreDB, isUserBlocked, strikeInfo, deviceBanInfo } = useGlobalState();
   const { localState } = useLocalState();
@@ -362,6 +368,7 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
             <TouchableOpacity
               onPress={() => handleLikeComment(item.id)}
               style={styles.commentAction}
+              hitSlop={ACTION_HIT_SLOP}
               activeOpacity={0.7}
             >
               <FontAwesome
@@ -380,6 +387,7 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
               <TouchableOpacity
                 onPress={() => startReply(item)}
                 style={styles.commentAction}
+                hitSlop={ACTION_HIT_SLOP}
                 activeOpacity={0.7}
               >
                 <FontAwesome
@@ -398,6 +406,9 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
               <TouchableOpacity
                 onPress={() => handleDeleteComment(item.id, item.userId)}
                 style={styles.commentAction}
+                hitSlop={ACTION_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel={t('feed.delete')}
                 activeOpacity={0.7}
               >
                 <FontAwesome
@@ -405,6 +416,25 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
                   size={10}
                   color={isDarkMode ? '#64748b' : '#94a3b8'}
                 />
+              </TouchableOpacity>
+            )}
+
+            {/* Report (other people's comments; App Store 1.2) */}
+            {!isMyComment && !!user?.id && (
+              <TouchableOpacity
+                onPress={() => setReportTarget({ ...item, type: 'comment', postId, collectionName })}
+                style={styles.commentAction}
+                hitSlop={ACTION_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityLabel={t('feed.report_comment')}
+                activeOpacity={0.7}
+              >
+                <FontAwesome
+                  name="flag"
+                  size={10}
+                  color={isDarkMode ? '#64748b' : '#94a3b8'}
+                />
+                <Text style={styles.actionText}>{t('chat.report')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -446,7 +476,7 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
               <Text style={[styles.headerTitle, isDarkMode && { color: '#e2e8f0' }]}>
                 {t('feed.comments_title', { defaultValue: 'Comments' })}
               </Text>
-              <TouchableOpacity onPress={onClose} style={styles.closeIcon} activeOpacity={0.7}>
+              <TouchableOpacity onPress={onClose} style={styles.closeIcon} activeOpacity={0.7} hitSlop={7}>
                 <FontAwesome name="xmark" size={16} color={isDarkMode ? '#94a3b8' : '#64748b'} />
               </TouchableOpacity>
             </View>
@@ -521,6 +551,11 @@ const CommentModal = ({ visible, onClose, postId, collectionName = 'designPosts'
           </SwipeableBottomDrawer>
         </View>
       </ConditionalKeyboardWrapper>
+      <ReportModal
+        visible={!!reportTarget}
+        item={reportTarget}
+        onClose={() => setReportTarget(null)}
+      />
     </Modal>
   );
 };

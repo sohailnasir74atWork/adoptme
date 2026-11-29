@@ -60,9 +60,10 @@ const config = {
 
   colors: isNoman
     ? {
-      primary: '#ff6666', // Muted grayish blue
+      // #F55D5D (was #FF6666): white bold text on it 3.18:1 (was 2.86:1).
+      primary: '#F55D5D', // Muted grayish blue
       secondary: '#3E8BFC', // Bright action blue
-      hasBlockGreen: 'rgb(255, 102, 102)', // Vibrant success green
+      hasBlockGreen: 'rgb(245, 93, 93)', // = #F55D5D (was rgb(255, 102, 102))
       wantBlockRed: '#66b266', // Vivid warning red
       backgroundLight: '#f2f2f7',
       backgroundDark: '#0f172a',

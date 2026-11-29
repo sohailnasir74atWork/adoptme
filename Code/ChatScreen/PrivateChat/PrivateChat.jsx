@@ -1280,7 +1280,7 @@ const PrivateChatScreen = ({ route, bannedUsers, isDrawerVisible, setIsDrawerVis
                       </View>
                       {hasItem.count > 1 && (
                         <View style={{ position: 'absolute', top: -2, right: -2, backgroundColor: '#e74c3c', borderRadius: 6, paddingHorizontal: 2 }}>
-                          <Text style={{ color: 'white', fontSize: 6 }}>{hasItem.count}</Text>
+                          <Text style={{ color: 'white', fontSize: 10 }}>{hasItem.count}</Text>
                         </View>
                       )}
                     </View>
@@ -1318,7 +1318,7 @@ const PrivateChatScreen = ({ route, bannedUsers, isDrawerVisible, setIsDrawerVis
                       </View>
                       {wantitem.count > 1 && (
                         <View style={{ position: 'absolute', top: -2, right: -2, backgroundColor: '#e74c3c', borderRadius: 6, paddingHorizontal: 2 }}>
-                          <Text style={{ color: 'white', fontSize: 6 }}>{wantitem.count}</Text>
+                          <Text style={{ color: 'white', fontSize: 10 }}>{wantitem.count}</Text>
                         </View>
                       )}
                     </View>
@@ -1346,7 +1346,7 @@ const PrivateChatScreen = ({ route, bannedUsers, isDrawerVisible, setIsDrawerVis
                   />
                 )}
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 9, color: isDarkMode ? '#8B9DC3' : '#6B7280', fontWeight: '600' }}>
+                  <Text style={{ fontSize: 10, color: isDarkMode ? '#8B9DC3' : '#6B7280', fontWeight: '600' }}>
                     {t('feed.about_post')}
                   </Text>
                   {post.desc ? (
@@ -1361,7 +1361,7 @@ const PrivateChatScreen = ({ route, bannedUsers, isDrawerVisible, setIsDrawerVis
                     <View style={{ flexDirection: 'row', gap: 3, marginTop: 1 }}>
                       {post.selectedTags.slice(0, 3).map((tag, idx) => (
                         <View key={idx} style={{ backgroundColor: isDarkMode ? '#333' : '#E5E7EB', paddingHorizontal: 3, borderRadius: 3 }}>
-                          <Text style={{ fontSize: 8, color: isDarkMode ? '#aaa' : '#666' }}>{tag}</Text>
+                          <Text style={{ fontSize: 10, color: isDarkMode ? '#aaa' : '#666' }}>{tag}</Text>
                         </View>
                       ))}
                     </View>

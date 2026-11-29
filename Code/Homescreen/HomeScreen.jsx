@@ -1233,7 +1233,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                 borderWidth: 1,
                 borderColor: pet.availableForTrade ? '#10B981' : (isDarkMode ? '#334155' : '#e2e8f0'),
               }}>
-                <Text style={{ fontSize: 9, fontWeight: '700', color: pet.availableForTrade ? '#10B981' : (isDarkMode ? '#64748B' : '#94a3b8') }}>
+                <Text style={{ fontSize: 10, fontWeight: '700', color: pet.availableForTrade ? '#10B981' : (isDarkMode ? '#64748B' : '#94a3b8') }}>
                   {pet.availableForTrade ? t('home.for_trade_badge') : t('home.private_badge')}
                 </Text>
               </View>
@@ -1942,7 +1942,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                               🔥{tradeInsights.myDemand}/10
                             </Text>
                             {tradeInsights.myHotCount > 0 && (
-                              <Text style={{ fontSize: 9, fontWeight: '700', color: '#10B981' }}>📈{tradeInsights.myHotCount}</Text>
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: '#10B981' }}>📈{tradeInsights.myHotCount}</Text>
                             )}
                           </View>
                         )}
@@ -1982,7 +1982,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                               🔥{tradeInsights.theirDemand}/10
                             </Text>
                             {tradeInsights.theirHotCount > 0 && (
-                              <Text style={{ fontSize: 9, fontWeight: '700', color: '#10B981' }}>📈{tradeInsights.theirHotCount}</Text>
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: '#10B981' }}>📈{tradeInsights.theirHotCount}</Text>
                             )}
                           </View>
                         )}
@@ -2008,7 +2008,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                       const { reason, extra, demand } = highlight;
                       if (!showTips) return (
                         <TouchableOpacity onPress={() => setShowTips(true)} style={{ alignItems: 'center', marginTop: 4 }}>
-                          <Text style={{ fontSize: 9, fontWeight: '600', color: isDarkMode ? '#475569' : '#94a3b8' }}>{t('home.insights.show_tips')}</Text>
+                          <Text style={{ fontSize: 11, fontWeight: '600', color: isDarkMode ? '#475569' : '#94a3b8' }}>{t('home.insights.show_tips')}</Text>
                         </TouchableOpacity>
                       );
                       return (
@@ -2031,12 +2031,12 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                             <Icon name="close-circle" size={14} color={ts.color + '60'} />
                           </TouchableOpacity>
                           {reason && (
-                            <Text style={{ fontSize: 9, fontWeight: '700', color: isDarkMode ? '#94a3b8' : '#64748b', marginTop: 4, textAlign: 'center' }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: isDarkMode ? '#94a3b8' : '#64748b', marginTop: 4, textAlign: 'center' }}>
                               {t(`trade_advice.feed.${reason.key}`, reason.params)}
                             </Text>
                           )}
                           {extra && (
-                            <Text style={{ fontSize: 9, fontWeight: '700', color: isDarkMode ? '#94a3b8' : '#64748b', marginTop: 2, textAlign: 'center' }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: isDarkMode ? '#94a3b8' : '#64748b', marginTop: 2, textAlign: 'center' }}>
                               {t(`trade_advice.feed.${extra.key}`, extra.params)}
                             </Text>
                           )}
@@ -2050,7 +2050,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                       const extraTips = tradeInsights.tips.slice(1);
                       if (!showTips) return (
                         <TouchableOpacity onPress={() => setShowTips(true)} style={{ alignItems: 'center', marginTop: 4 }}>
-                          <Text style={{ fontSize: 9, fontWeight: '600', color: isDarkMode ? '#475569' : '#94a3b8' }}>{t('home.insights.show_tips')}</Text>
+                          <Text style={{ fontSize: 11, fontWeight: '600', color: isDarkMode ? '#475569' : '#94a3b8' }}>{t('home.insights.show_tips')}</Text>
                         </TouchableOpacity>
                       );
                       return (
@@ -2074,7 +2074,7 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                           {extraTips.length > 0 && (
                             <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 4 }}>
                               {extraTips.map((tip, i) => (
-                                <Text key={i} style={{ fontSize: 9, fontWeight: '700', color: tip.color }}>
+                                <Text key={i} style={{ fontSize: 10, fontWeight: '700', color: tip.color }}>
                                   {tip.emoji} {tip.text}
                                 </Text>
                               ))}
@@ -3496,7 +3496,7 @@ const getStyles = (isDarkMode, c) => {
       letterSpacing: -0.3,
     },
     favoriteItemValue: {
-      fontSize: 9,
+      fontSize: 10,
       color: c.textSecondary,
       marginBottom: 1,
       fontWeight: '500',

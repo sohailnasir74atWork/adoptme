@@ -69,7 +69,7 @@ const CLOSE_DELAY = 7;
 const CLOSE_DELAY_EXIT = 3;
 
 // ── Palette ──
-const BRAND = '#FF6666';   // config.colors.hasBlockGreen — onboarding's Continue button
+const BRAND = '#F55D5D';   // config.colors.hasBlockGreen — onboarding's Continue button
 const ACCENT = '#3E8BFC';  // config.colors.secondary
 const GOLD = '#FFC93C';    // the Pro badge (assets/pro.png)
 
@@ -85,7 +85,7 @@ const makePalette = (isDark) => (isDark
     BRAND_TEXT: '#FF8080',
     TEXT: '#FFFFFF',        // onboarding title
     TEXT_SUB: '#CCCCCC',    // onboarding body text
-    TEXT_MUTE: 'rgba(255,255,255,0.5)',
+    TEXT_MUTE: 'rgba(255,255,255,0.6)', // billing line: 6.99:1 (was 0.5)
     CARD: 'rgba(255,255,255,0.06)',
     CARD_LINE: 'rgba(255,255,255,0.10)',
     DIVIDER: 'rgba(255,255,255,0.07)',
@@ -95,7 +95,7 @@ const makePalette = (isDark) => (isDark
     CLOSE_ICON: 'rgba(255,255,255,0.85)',
     DOCK_BG: 'rgba(15,23,42,0.94)',
     DOCK_LINE: 'rgba(255,255,255,0.08)',
-    FOOTER: 'rgba(255,255,255,0.45)',
+    FOOTER: 'rgba(255,255,255,0.6)',    // Restore / Terms / Privacy: 6.99:1 (was 0.45, 4.46:1)
     FOOTER_DOT: 'rgba(255,255,255,0.25)',
     PIN: '#F2C14E',          // the "on top" pin: gold that reads on the dark card
   }
@@ -107,7 +107,7 @@ const makePalette = (isDark) => (isDark
     BRAND_TEXT: '#E04848',  // brand darkened so a price in it reads on white
     TEXT: '#000000',
     TEXT_SUB: '#666666',
-    TEXT_MUTE: '#8E8E93',
+    TEXT_MUTE: '#6C6C70',   // billing line: 4.69:1 on BG (was #8E8E93, 2.92:1)
     CARD: '#FFFFFF',
     CARD_LINE: '#E5E5EA',
     DIVIDER: '#EFEFF4',
@@ -117,7 +117,7 @@ const makePalette = (isDark) => (isDark
     CLOSE_ICON: '#3C3C43',
     DOCK_BG: 'rgba(242,242,247,0.96)',
     DOCK_LINE: '#E5E5EA',
-    FOOTER: '#8E8E93',
+    FOOTER: '#6C6C70',      // Restore / Terms / Privacy: 4.69:1 (was #8E8E93)
     FOOTER_DOT: '#C7C7CC',
     PIN: '#946200',
   });

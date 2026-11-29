@@ -14,7 +14,7 @@ const darkPalette = {
   // Text
   text: '#f1f5f9',            // Primary text
   textSecondary: '#94a3b8',   // Muted text, timestamps
-  textMuted: '#64748b',       // Placeholder, disabled
+  textMuted: '#8a96a8',       // Placeholder, muted text (4.88:1 on bgAlt)
   textInverse: '#0f172a',     // Text on light backgrounds
 
   // Borders & Dividers
@@ -29,7 +29,7 @@ const darkPalette = {
   inputBg: '#1e293b',
   inputBorder: '#334155',
   inputText: '#f1f5f9',
-  placeholder: '#64748b',
+  placeholder: '#8a96a8',
 
   // Status bar
   statusBar: 'light-content',
@@ -48,7 +48,7 @@ const darkPalette = {
   proText: '#FFD93D',
 
   // Footer / Links
-  footerLink: 'rgba(255,255,255,0.35)',
+  footerLink: 'rgba(255,255,255,0.6)',
   footerMuted: 'rgba(255,255,255,0.2)',
   footerDot: 'rgba(255,255,255,0.15)',
 
@@ -71,7 +71,7 @@ const lightPalette = {
   // Text
   text: '#1a1a2e',            // Primary text
   textSecondary: '#6b7280',   // Muted text, timestamps
-  textMuted: '#9ca3b8',       // Placeholder, disabled
+  textMuted: '#64748b',       // Placeholder, muted text (4.76:1 on white)
   textInverse: '#ffffff',     // Text on dark backgrounds
 
   // Borders & Dividers
@@ -86,7 +86,7 @@ const lightPalette = {
   inputBg: '#f3f4f6',
   inputBorder: '#e5e7eb',
   inputText: '#1a1a2e',
-  placeholder: '#9ca3b8',
+  placeholder: '#64748b',
 
   // Status bar
   statusBar: 'dark-content',
@@ -105,7 +105,7 @@ const lightPalette = {
   proText: '#8B6914',
 
   // Footer / Links
-  footerLink: 'rgba(0,0,0,0.35)',
+  footerLink: 'rgba(0,0,0,0.55)',
   footerMuted: 'rgba(0,0,0,0.2)',
   footerDot: 'rgba(0,0,0,0.12)',
 

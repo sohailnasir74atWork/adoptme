@@ -10,13 +10,16 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useGlobalState } from "../GlobelStats";
-import config from "../Helper/Environment";
 import { ref, get, update, remove } from "@react-native-firebase/database";
 import { useTranslation } from "react-i18next";
 import { reportMessage as sbReportMessage } from "../Supabase/chatBackend";
+import { reportGroupMessage as sbReportGroupMessage } from "../Supabase/groupMessagesBackend";
 
 
-const ReportPopup = ({ visible, message, onClose, messagePath, supabaseRoomId }) => {
+// `groupMessage`: the message is a user-made group's message (Supabase
+// group_messages). Reported through reportGroupMessage, which bumps
+// report_count under the existing "group_messages update by member" RLS.
+const ReportPopup = ({ visible, message, onClose, messagePath, supabaseRoomId, groupMessage = false }) => {
   const [selectedReason, setSelectedReason] = useState("Spam");
   const [customReason, setCustomReason] = useState("");
   const [showCustomInput, setShowCustomInput] = useState(false);
@@ -49,12 +52,16 @@ const ReportPopup = ({ visible, message, onClose, messagePath, supabaseRoomId })
     // Supabase path — public chat (new Trader.jsx). Uses the atomic
     // reportMessage backend that handles first-report vs second-report.
     // -----------------------------------------------------------------
-    if (supabaseRoomId) {
+    if (supabaseRoomId || groupMessage) {
       try {
         // 2026-09-20: auto-ban removed. Reports still count and still delete
         // the message at the backend threshold — they no longer ban the
         // sender. Banning is now a deliberate staff action only.
-        await sbReportMessage(message.id, user?.id ?? null);
+        if (groupMessage) {
+          await sbReportGroupMessage(message.id, user?.id ?? null);
+        } else {
+          await sbReportMessage(message.id, user?.id ?? null);
+        }
         setLoading(false);
         Alert.alert(t("chat.report_submitted"), t("chat.report_submitted_message"));
         onClose(true);
@@ -198,7 +205,7 @@ const ReportPopup = ({ visible, message, onClose, messagePath, supabaseRoomId })
             <TouchableOpacity
               style={[
                 styles.button,
-                { backgroundColor: config.colors.hasBlockGreen },
+                { backgroundColor: SMALL_TEXT_CORAL },
               ]}
               onPress={handleSubmit}
               disabled={loading}
@@ -215,6 +222,10 @@ const ReportPopup = ({ visible, message, onClose, messagePath, supabaseRoomId })
     </Modal>
   );
 };
+
+// Regular-weight white text under 18 pt needs 4.5:1: the brand coral a shade
+// darker (#D93A3A, 4.55:1) instead of config.colors.primary.
+const SMALL_TEXT_CORAL = "#D93A3A";
 
 const getStyles = (isDarkMode) =>
   StyleSheet.create({
@@ -255,8 +266,8 @@ const getStyles = (isDarkMode) =>
       marginBottom: 10,
     },
     selectedOption: {
-      borderColor: config.colors.primary,
-      backgroundColor: config.colors.hasBlockGreen,
+      borderColor: SMALL_TEXT_CORAL,
+      backgroundColor: SMALL_TEXT_CORAL,
     },
     optionText: {
       fontSize: 14,
@@ -281,7 +292,7 @@ const getStyles = (isDarkMode) =>
     button: {
       paddingVertical: 5,
       paddingHorizontal: 20,
-      backgroundColor: config.colors.primary,
+      backgroundColor: SMALL_TEXT_CORAL,
       borderRadius: 5,
     },
     buttonText: {
