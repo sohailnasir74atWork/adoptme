@@ -1,5 +1,6 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { logDelete } from '../../Helper/modSteps';
 import {
   View,
   ActivityIndicator,
@@ -115,6 +116,14 @@ const GroupChatScreen = () => {
 
   const { user, theme, appdatabase, firestoreDB, isAdmin, isRTDBConnected, isUserBlocked, deviceBanInfo, strikeInfo } = useGlobalState();
   const [messages, setMessages] = useState([]);
+
+  // Rules for mods (066): staff deletes go in the Mod Log ('delete').
+  const deleteActor = useMemo(() => {
+    const role = isAdmin ? 'admin' : user?.isModerator ? 'moderator' : user?.isBabyMod ? 'baby_mod' : null;
+    return role ? { id: user?.id || null, displayName: user?.displayName || null, role } : null;
+  }, [isAdmin, user?.isModerator, user?.isBabyMod, user?.id, user?.displayName]);
+  const messagesForLogRef = useRef([]);
+  messagesForLogRef.current = messages;
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [groupData, setGroupData] = useState(null);
@@ -1015,6 +1024,10 @@ const GroupChatScreen = () => {
           onPress: async () => {
             try {
               await softDeleteGroupMessage(messageId, user?.id || null);
+              if (deleteActor) {
+                const m = messagesForLogRef.current.find((x) => String(x.id) === String(messageId));
+                if (m?.senderId) logDelete({ targetUid: m.senderId, targetName: m.sender || null, count: 1, actor: deleteActor });
+              }
               // A deleted message can't stay pinned.
               if (pinnedIds.has(messageId)) writePins(pins.filter((p) => p.id !== messageId)).catch(() => {});
               showSuccessMessage(t('chat.success'), t('chat.message_deleted'));
@@ -1026,7 +1039,7 @@ const GroupChatScreen = () => {
         },
       ]
     );
-  }, [user?.id, t, pinnedIds, pins, writePins]);
+  }, [user?.id, t, pinnedIds, pins, writePins, deleteActor]);
 
   // Soft-delete the last N non-deleted messages from a sender. Limit 300
   // matches the old RTDB scan window so the moderation UX is identical.
@@ -1048,6 +1061,10 @@ const GroupChatScreen = () => {
               });
               if (count > 0) {
                 showSuccessMessage('Success', `Deleted ${count} messages`);
+                if (deleteActor) {
+                  const m = messagesForLogRef.current.find((x) => String(x.senderId) === String(senderId));
+                  logDelete({ targetUid: senderId, targetName: m?.sender || null, count, actor: deleteActor });
+                }
               }
             } catch (error) {
               console.error('Error deleting all messages:', error);
@@ -1057,7 +1074,7 @@ const GroupChatScreen = () => {
         },
       ]
     );
-  }, [groupId, user?.id]);
+  }, [groupId, user?.id, deleteActor]);
 
   // Toggle caller's reaction via Supabase RPC. The RPC returns the updated
   // row so we can promote optimistic state to canonical immediately; the

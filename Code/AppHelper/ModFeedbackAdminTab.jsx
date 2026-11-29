@@ -12,6 +12,12 @@
  *             by 3 player reports, reported once, or disputed by the mod
  *             → Approve / Keep or Remove
  *   Done      what admins already decided
+ *   Rules     which MODs / JMDs accepted the current Mod Rules (065)
+ *   Concerns  what mods raised privately from Mod Tools, newest first,
+ *             with the writer and the mod it is about → Mark done
+ *
+ * Reports from "Report this mod" sit in Reports with a REPORT mark (no
+ * stars; reasons match the Mod Rules).
  *
  * Every item shows who wrote it, an APPEAL mark when this mod muted /
  * struck / banned the writer in the last 30 days, and a BLANKET mark when
@@ -26,6 +32,7 @@ import {
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { adminOverview, adminQueue, adminAct, tagMeta, tagLabel, flagLabel } from '../Helper/modFeedback';
+import { adminRulesList, adminConcerns, adminConcernDone } from '../Helper/modRules';
 
 const WARN = '#FF9500';
 const PURPLE = '#7C3AED';
@@ -55,6 +62,8 @@ export default function ModFeedbackAdminTab({ C, accent, danger, bottomInset = 0
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState(null);
+  const [rules, setRules] = useState(null); // { version, accepted, total, mods }
+  const [openConcerns, setOpenConcerns] = useState(0);
 
   const loadOverview = useCallback(async () => {
     try {
@@ -66,8 +75,19 @@ export default function ModFeedbackAdminTab({ C, accent, danger, bottomInset = 0
 
   const loadQueue = useCallback(async (before = null) => {
     if (view === 'overview') return;
+    if (view === 'rules') {
+      try { setRules(await adminRulesList()); } catch (e) { Alert.alert('Could not load', e?.message || 'Try again.'); }
+      return;
+    }
     setLoading(true);
     try {
+      if (view === 'concerns' || view === 'concerns_done') {
+        const page = await adminConcerns(view === 'concerns' ? 'open' : 'done', { before });
+        setItems((prev) => (before ? [...prev, ...(page.items || [])] : (page.items || [])));
+        setNext(page.next || null);
+        setOpenConcerns(page.open || 0);
+        return;
+      }
       const page = await adminQueue(view, { mod: modFilter?.uid || null, before });
       setItems((prev) => (before ? [...prev, ...(page.items || [])] : (page.items || [])));
       setNext(page.next || null);
@@ -79,6 +99,10 @@ export default function ModFeedbackAdminTab({ C, accent, danger, bottomInset = 0
   }, [view, modFilter]);
 
   useEffect(() => { loadOverview(); }, [loadOverview]);
+  // Open-concerns count for the tab label: one paged read when the tab opens.
+  useEffect(() => {
+    adminConcerns('open').then((p) => setOpenConcerns(p?.open || 0)).catch(() => {});
+  }, []);
   useEffect(() => { setItems([]); setNext(null); loadQueue(); }, [loadQueue]);
 
   const onRefresh = useCallback(async () => {
@@ -106,6 +130,23 @@ export default function ModFeedbackAdminTab({ C, accent, danger, bottomInset = 0
     }
   }, [view, loadQueue, loadOverview]);
 
+  const markConcernDone = useCallback(async (item) => {
+    setBusyId(item.id);
+    try {
+      const res = await adminConcernDone(item.id);
+      if (!res?.ok) {
+        Alert.alert('Not done', res?.reason || 'Try again.');
+        return;
+      }
+      setItems((prev) => prev.filter((x) => x.id !== item.id));
+      setOpenConcerns((n) => Math.max(0, n - 1));
+    } catch (e) {
+      Alert.alert('Not done', e?.message || 'Try again.');
+    } finally {
+      setBusyId(null);
+    }
+  }, []);
+
   const confirmRemove = (item) => {
     Alert.alert(
       'Remove this note?',
@@ -124,6 +165,8 @@ export default function ModFeedbackAdminTab({ C, accent, danger, bottomInset = 0
     { key: 'reports', label: 'Reports', count: overview?.reports },
     { key: 'review', label: 'Review', count: overview?.review },
     { key: 'done', label: 'Done' },
+    { key: 'rules', label: 'Rules' },
+    { key: 'concerns', label: 'Concerns', count: openConcerns },
   ];
 
   const pill = (text, color) => (
@@ -173,7 +216,7 @@ export default function ModFeedbackAdminTab({ C, accent, danger, bottomInset = 0
       <View style={[styles.card, { backgroundColor: C.surface, borderColor: item.sanction ? WARN : C.border }]}>
         <View style={styles.rowBetween}>
           <View style={styles.rowGap}>
-            {pill(isPublic ? 'Public note' : 'Private feedback', isPublic ? accent : PURPLE)}
+            {pill(isPublic ? 'Public note' : item.report ? 'Report' : 'Private feedback', isPublic ? accent : item.report ? danger : PURPLE)}
             {pill(item.holdReason === 'pending' && item.status === 'held' ? 'pending' : item.status, statusColor)}
             {item.appeal && pill('Appeal', WARN)}
             {item.blanket && pill('Blanket', PURPLE)}
@@ -267,19 +310,84 @@ export default function ModFeedbackAdminTab({ C, accent, danger, bottomInset = 0
     );
   };
 
+  const renderRule = ({ item: m }) => (
+    <View style={[styles.card, { backgroundColor: C.surface, borderColor: m.acceptedAt ? C.border : WARN }]}>
+      <View style={styles.rowBetween}>
+        <Text style={[styles.title, { color: C.text }]} numberOfLines={1}>{m.name || m.uid}</Text>
+        {pill(m.role === 'mod' ? 'MOD' : 'JMD', m.role === 'mod' ? '#3B82F6' : '#8B5CF6')}
+      </View>
+      <Text style={[styles.small, { color: m.acceptedAt ? OK : WARN, fontWeight: '700' }]}>
+        {m.acceptedAt ? `✓ Accepted ${fmt(m.acceptedAt)}` : 'Not accepted yet (asked next time they open Mod Tools)'}
+      </Text>
+    </View>
+  );
+
+  const renderConcern = ({ item: c }) => (
+    <View style={[styles.card, { backgroundColor: C.surface, borderColor: c.status === 'open' ? PURPLE : C.border }]}>
+      <View style={styles.rowBetween}>
+        <View style={styles.rowGap}>
+          {pill('Concern', PURPLE)}
+          {pill(c.status, c.status === 'open' ? PURPLE : C.textMuted)}
+        </View>
+        <Text style={[styles.small, { color: C.textFaint }]}>{fmt(c.at)}</Text>
+      </View>
+      <Text style={[styles.small, { color: C.textMuted }]}>
+        From <Text style={{ color: C.text, fontWeight: '700' }}>{c.authorName || 'Unknown'}</Text>
+        <Text style={{ color: C.textFaint }}> ({c.authorUid})</Text>
+        {'  ·  '}About {c.aboutUid
+          ? <Text style={{ color: C.text, fontWeight: '700' }}>{c.aboutName || c.aboutUid}</Text>
+          : <Text style={{ color: C.textFaint }}>no mod picked</Text>}
+      </Text>
+      <Text style={[styles.body, { color: C.text }]}>{c.body}</Text>
+      {c.doneAt && <Text style={[styles.small, { color: C.textFaint }]}>Done {fmt(c.doneAt)}</Text>}
+      <View style={styles.actions}>
+        {busyId === c.id ? <ActivityIndicator color={accent} /> : c.status === 'open' ? (
+          <TouchableOpacity onPress={() => markConcernDone(c)} style={[styles.btn, { backgroundColor: PURPLE }]}>
+            <Text style={styles.btnText}>Mark done</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  const listData = view === 'overview' ? (overview?.mods || []) : view === 'rules' ? (rules?.mods || []) : items;
+  const listRender = view === 'overview' ? renderMod : view === 'rules' ? renderRule
+    : (view === 'concerns' || view === 'concerns_done') ? renderConcern : renderItem;
+  const listHeader = view === 'overview' ? (
+    <Text style={[styles.small, { color: C.textMuted, marginBottom: 8 }]}>
+      Only admins see these numbers. Players see thanks and approved notes, never a score. Mods see only their own month summary (5+ fair ratings).
+    </Text>
+  ) : view === 'rules' ? (
+    <Text style={[styles.small, { color: C.textMuted, marginBottom: 8 }]}>
+      {rules ? `Rules version ${rules.version}: ${rules.accepted} of ${rules.total} MODs / JMDs accepted.` : ''}
+    </Text>
+  ) : (view === 'concerns' || view === 'concerns_done') ? (
+    <View style={[styles.rowGap, { marginBottom: 8 }]}>
+      <Text style={[styles.small, { color: C.textMuted, flex: 1 }]}>
+        Mods raise these privately from Mod Tools. Other mods never see them.
+      </Text>
+      <TouchableOpacity onPress={() => setView(view === 'concerns' ? 'concerns_done' : 'concerns')}>
+        <Text style={{ color: accent, fontWeight: '700', fontSize: 12 }}>{view === 'concerns' ? 'Show done' : 'Show open'}</Text>
+      </TouchableOpacity>
+    </View>
+  ) : null;
+
   const emptyText = {
     overview: 'No MODs or JMDs yet.',
     reports: 'No private feedback waiting.',
     review: 'No notes waiting for approval.',
     done: 'Nothing decided yet.',
     all: 'No feedback about this mod yet.',
+    rules: 'No MODs or JMDs yet.',
+    concerns: 'No open concerns.',
+    concerns_done: 'No concerns marked done yet.',
   }[view];
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.tabs}>
+      <View style={[styles.tabs, { flexWrap: 'wrap' }]}>
         {tabs.map((tab) => {
-          const on = view === tab.key && !(modFilter && view === 'all');
+          const on = (view === tab.key || (tab.key === 'concerns' && view === 'concerns_done')) && !(modFilter && view === 'all');
           return (
             <TouchableOpacity
               key={tab.key}
@@ -302,22 +410,18 @@ export default function ModFeedbackAdminTab({ C, accent, danger, bottomInset = 0
       )}
 
       <FlatList
-        data={view === 'overview' ? (overview?.mods || []) : items}
-        keyExtractor={(x) => (view === 'overview' ? x.uid : String(x.id))}
-        renderItem={view === 'overview' ? renderMod : renderItem}
+        data={listData}
+        keyExtractor={(x) => (view === 'overview' || view === 'rules' ? x.uid : String(x.id))}
+        renderItem={listRender}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottomInset + 24 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        ListHeaderComponent={view === 'overview' ? (
-          <Text style={[styles.small, { color: C.textMuted, marginBottom: 8 }]}>
-            Only admins see these numbers. Players see thanks and approved notes, never a score. Mods see only their own month summary (5+ fair ratings).
-          </Text>
-        ) : null}
+        ListHeaderComponent={listHeader}
         ListEmptyComponent={
-          (view === 'overview' ? !overview : loading)
+          (view === 'overview' ? !overview : view === 'rules' ? !rules : loading)
             ? <ActivityIndicator style={{ marginTop: 32 }} color={accent} />
             : <Text style={[styles.empty, { color: C.textMuted }]}>{emptyText}</Text>
         }
-        ListFooterComponent={view !== 'overview' && next ? (
+        ListFooterComponent={view !== 'overview' && view !== 'rules' && next ? (
           <TouchableOpacity onPress={() => loadQueue(next)} disabled={loading} style={styles.more}>
             {loading ? <ActivityIndicator color={accent} /> : <Text style={{ color: accent, fontWeight: '700' }}>Load more</Text>}
           </TouchableOpacity>

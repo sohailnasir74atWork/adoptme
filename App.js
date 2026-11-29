@@ -32,6 +32,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import DateOfBirthModal from './Code/AppHelper/DateOfBirthModal';
 import AttPrimer from './Code/AppHelper/AttPrimer';
 import EmailOptInGate from './Code/AppHelper/EmailOptInGate';
+import ModWarningGate from './Code/Engagement/ModWarningGate';
 import TranslationHost from './Code/ChatScreen/translation/TranslationHost';
 import { saveOwnPrivateProfile, getPrivateProfile } from './Code/Helper/privateProfile';
 import { ref as dbRef, update as dbUpdate } from '@react-native-firebase/database';
@@ -410,6 +411,7 @@ function App() {
           <Stack.Screen name="LeaderboardScreen" options={{ title: t('home_tab.action_leaderboard'), ...headerOptions }} getComponent={() => require('./Code/ChatScreen/GroupChat/LeaderboardScreen').default} />
           <Stack.Screen name="ModsScreen" options={{ headerShown: false }} getComponent={() => require('./Code/Engagement/ModsScreen').default} />
           <Stack.Screen name="ModFeedback" options={{ headerShown: false }} getComponent={() => require('./Code/Engagement/ModFeedbackScreen').default} />
+          <Stack.Screen name="ModRules" options={{ headerShown: false }} getComponent={() => require('./Code/Engagement/ModRulesScreen').default} />
           <Stack.Screen name="TradeMatch" options={{ headerShown: false }} getComponent={() => require('./Code/TradeMatch/TradeMatchScreen').default} />
           <Stack.Screen name="Squad" options={{ headerShown: false }} getComponent={() => require('./Code/Squad/SquadScreen').default} />
           <Stack.Screen name="Elections" options={{ headerShown: false }} getComponent={() => require('./Code/Elections/ElectionsScreen').default} />
@@ -453,6 +455,14 @@ function App() {
         appdatabase={appdatabase}
         isDarkMode={theme === 'dark'}
         knownDob={user?.dateOfBirth || null}
+        blocked={showDobModal || attPrimerVisible || !!user?.profileIncomplete}
+      />
+
+      {/* A moderator's warning, shown to the player once (Helper/modSteps.js). */}
+      <ModWarningGate
+        user={user}
+        appdatabase={appdatabase}
+        isDarkMode={theme === 'dark'}
         blocked={showDobModal || attPrimerVisible || !!user?.profileIncomplete}
       />
 

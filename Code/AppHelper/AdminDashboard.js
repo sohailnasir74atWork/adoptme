@@ -86,6 +86,11 @@ import ElectionResultsPanel from '../Elections/ElectionResultsPanel';
 import AdminNewsTab from './AdminNewsTab';
 import CustomBadgesTab from './CustomBadgesTab';
 import ModFeedbackAdminTab from './ModFeedbackAdminTab';
+import BanRequestsAdminTab from './BanRequestsAdminTab';
+import {
+  fetchPlayerSteps, sendWarning, createBanRequest, banRequestReasonText, reasonOk, nextStep, strikeAllowed,
+  muteProblem, STEP_LABEL, QUICK_REASONS,
+} from '../Helper/modSteps';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -197,12 +202,17 @@ const ACTION_META = {
   strike: { label: 'Strike',   noun: 'strikes', icon: 'warning',          color: HUE.warn },
   ban:    { label: 'Banned',   noun: 'bans',    icon: 'ban',              color: HUE.danger },
   unban:  { label: 'Unbanned', noun: 'unbans',  icon: 'checkmark-circle', color: HUE.success },
+  // 066 (Rules for mods)
+  warn:   { label: 'Warned',   noun: 'warnings', icon: 'alert-circle',     color: '#0EA5E9' },
+  delete: { label: 'Deleted messages', noun: 'deletes', icon: 'trash',     color: '#64748B' },
+  ban_request: { label: 'Asked for a permanent ban', noun: 'ban requests', icon: 'hand-left', color: '#DC2626' },
 };
 
 const SOURCE_LABEL = {
   admin_dashboard: 'Dashboard',
   group_chat: 'Chat',
   report: 'Auto (reports)',
+  ban_request: 'Ban request',
   auto: 'Auto',
   unknown: '—',
 };
@@ -725,6 +735,9 @@ const AdminDashboard = () => {
   // mute as if it were a strike, and went blank the moment someone was
   // unbanned.
   const [currentSanction, setCurrentSanction] = useState(null);
+  // Warnings in the last 30 days / 24 h for the open profile (066), for the
+  // "next step" line. The strike comes from currentSanction.
+  const [playerSteps, setPlayerSteps] = useState(null);
   const [modHistory, setModHistory] = useState([]);
   const [modCounts, setModCounts] = useState(null);
   const [modHistoryLoading, setModHistoryLoading] = useState(false);
@@ -1474,6 +1487,11 @@ const AdminDashboard = () => {
   // opening a profile never downloads a timeline just to count it.
   const fetchModRecord = useCallback(async (email, uid, reset = true) => {
     if (!email && !uid) return;
+    if (reset) {
+      fetchPlayerSteps({ db: null, email, uid }).then((st) => {
+        if (!uid || selectedUserIdRef.current === uid) setPlayerSteps(st);
+      });
+    }
     setModHistoryLoading(true);
     try {
       const [counts, page] = await Promise.all([
@@ -1541,6 +1559,7 @@ const AdminDashboard = () => {
     setUserDetails(null);
     setReviews([]);
     setCurrentSanction(null);
+    setPlayerSteps(null);
     setModHistory([]);
     setModCounts(null);
     setModHistoryCursor(null);
@@ -1615,6 +1634,32 @@ const AdminDashboard = () => {
       Alert.alert('Not allowed', 'This user is a staff member. Only an admin can ban, strike or mute them.');
       return;
     }
+    // Rules for mods (066): step by step, warn before a mute, permanent ban =
+    // admin only (MOD / JMD ask instead). Admins are exempt.
+    if (!isAdmin) {
+      const strikeNow = currentSanction?.strikeCount || 0;
+      if (type === 'strike' && !strikeAllowed(value, { isAdmin, strikeCount: strikeNow })) {
+        Alert.alert('One step at a time', 'Mods go warning → strike 1 → strike 2. For anything more, ask an admin for a permanent ban.');
+        return;
+      }
+      if (type === 'ban') {
+        Alert.alert('Admins only', 'A permanent ban needs an admin. Use “Ask admin for permanent ban” with a screenshot.');
+        return;
+      }
+      if (type === 'mute') {
+        const why = muteProblem(value, { isAdmin, warn24h: playerSteps?.warn24h || 0 });
+        if (why) {
+          Alert.alert(why === 'warn_first' ? 'Warn first' : 'Too long', why === 'warn_first'
+            ? 'Give the player a warning and a reason before any mute.'
+            : 'Mods can mute for up to 2 hours.');
+          return;
+        }
+      }
+    }
+    if (type === 'warn' && !userItem?.id) {
+      Alert.alert('Error', 'This user has no account id, so a warning cannot reach them.');
+      return;
+    }
     // Search rows no longer carry the email from users/{uid} (round 2).
     let target = userItem;
     if (!target?.email && target?.id) {
@@ -1627,7 +1672,7 @@ const AdminDashboard = () => {
     }
     setActionReason('');
     setPendingAction({ type, value, user: target });
-  }, [canBanMute, isAdmin, db]);
+  }, [canBanMute, isAdmin, db, currentSanction?.strikeCount, playerSteps?.warn24h]);
 
   const handleUnban = useCallback(async (userItem, reason) => {
     const email = userItem.email || decodeEmail(userItem.encodedEmail);
@@ -1746,6 +1791,14 @@ const AdminDashboard = () => {
     if (!pendingAction || evidenceBusy) return;
     const { type, value, user: target } = pendingAction;
     const reason = actionReason.trim();
+    if (type !== 'unban' && !reasonOk(reason)) {
+      Alert.alert('Reason needed', 'Pick a reason or write at least 5 characters.');
+      return;
+    }
+    if (type === 'ban_request' && actionEvidence.length === 0) {
+      Alert.alert('Proof needed', 'Attach at least one screenshot for the admin.');
+      return;
+    }
 
     // Upload BEFORE the modal closes. uploadEvidence throws, and at this
     // moment the mod still has the screenshots in hand — closing first would
@@ -1772,11 +1825,31 @@ const AdminDashboard = () => {
     setActionReason('');
     setActionEvidence([]);
 
+    if (type === 'warn') {
+      const sent = await sendWarning({ db, target, reason, actor: actorInfo, source: 'admin_dashboard' });
+      Alert.alert(sent ? 'Warning sent' : 'Not sent', sent
+        ? 'The player sees it the next time they open the app.'
+        : 'Could not send the warning. Try again.');
+      if (sent) refreshOpenProfile(target);
+      return;
+    }
+    if (type === 'ban_request') {
+      try {
+        const res = await createBanRequest({ target, reason, evidenceUrls, actorName: actorInfo.displayName });
+        Alert.alert(res?.ok ? 'Sent to the admins' : 'Not sent', res?.ok
+          ? 'An admin will look at the proof and decide.'
+          : banRequestReasonText(res));
+        if (res?.ok) refreshOpenProfile(target);
+      } catch (e) {
+        Alert.alert('Not sent', 'Check your connection and try again.');
+      }
+      return;
+    }
     if (type === 'ban') await handleBan(target, reason, evidenceUrls);
     else if (type === 'strike') await handleSetStrike(target, value, reason, evidenceUrls);
     else if (type === 'mute') await handleMuteUser(target, value, reason, evidenceUrls);
     else if (type === 'unban') await handleUnban(target, reason);
-  }, [pendingAction, actionReason, actionEvidence, evidenceBusy, handleBan, handleSetStrike, handleMuteUser, handleUnban]);
+  }, [pendingAction, actionReason, actionEvidence, evidenceBusy, handleBan, handleSetStrike, handleMuteUser, handleUnban, db, actorInfo, refreshOpenProfile]);
 
 
   // ─────────────────────────────────────────────
@@ -2552,6 +2625,8 @@ const AdminDashboard = () => {
           { key: 'elections',  label: 'Elections', adminOnly: true },
           // Anonymous notes and private reports about MODs/JMDs (063).
           { key: 'modFeedback', label: 'Mod Feedback', adminOnly: true },
+          // Permanent-ban requests from MODs / JMDs (066): approve / reject.
+          { key: 'banRequests', label: 'Ban requests', adminOnly: true },
           // More ▸ News posts (AdminNewsTab).
           { key: 'news',       label: 'News', adminOnly: true },
           // The app-wide on/off switches. They used to sit above every tab,
@@ -2797,6 +2872,9 @@ const AdminDashboard = () => {
               { k: 'ban', l: 'Bans' },
               { k: 'strike', l: 'Strikes' },
               { k: 'mute', l: 'Mutes' },
+              { k: 'warn', l: 'Warnings' },
+              { k: 'delete', l: 'Deletes' },
+              { k: 'ban_request', l: 'Ban requests' },
               { k: 'unban', l: 'Unbans' },
             ].map((f) => (
               <TouchableOpacity
@@ -2912,9 +2990,12 @@ const AdminDashboard = () => {
 
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                         {[
+                          { l: 'warn', n: item.warnCount },
                           { l: 'ban', n: item.banCount },
                           { l: 'strike', n: item.strikeCount },
                           { l: 'mute', n: item.muteCount },
+                          { l: 'delete', n: item.deleteCount },
+                          { l: 'ban_request', n: item.banRequestCount },
                           { l: 'unban', n: item.unbanCount },
                         ].filter((x) => x.n > 0).map((x) => (
                           <View key={x.l} style={{
@@ -2927,6 +3008,17 @@ const AdminDashboard = () => {
                             </Text>
                           </View>
                         ))}
+                        {/* Rules for mods: always give a reason. */}
+                        {item.noReasonCount > 0 && (
+                          <View style={{
+                            paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
+                            backgroundColor: `${HUE.warn}18`, borderWidth: 1, borderColor: `${HUE.warn}55`,
+                          }}>
+                            <Text style={{ fontSize: 11, fontWeight: '800', color: HUE.warn }}>
+                              {item.noReasonCount} with no reason
+                            </Text>
+                          </View>
+                        )}
                       </View>
                     </View>
 
@@ -2994,13 +3086,17 @@ const AdminDashboard = () => {
                           {meta.label}
                           {item.action === 'mute' && item.durationMinutes ? ` · ${item.durationMinutes} min` : ''}
                           {item.action === 'strike' && item.strikeCount ? ` ${item.strikeCount}` : ''}
+                          {item.action === 'delete' && item.itemCount ? ` · ${item.itemCount}` : ''}
                           {item.isPermanent ? ' · permanent' : ''}
                         </Text>
                         <Text style={[styles.name, { color: C.text, fontSize: 14, marginTop: 2 }]} numberOfLines={1}>
-                          {item.targetName || item.targetEmail}
+                          {item.targetName || item.targetEmail || item.targetUid}
                         </Text>
-                        <Text style={{ fontSize: 12, color: C.text, marginTop: 4 }}>
-                          {item.reason || 'No reason recorded'}
+                        <Text style={{
+                          fontSize: 12, marginTop: 4,
+                          color: !item.reason && ['warn', 'mute', 'strike', 'ban'].includes(item.action) ? HUE.warn : C.text,
+                        }}>
+                          {item.reason || (item.action === 'delete' ? 'Chat messages removed' : 'No reason recorded')}
                         </Text>
                         <Text style={{ fontSize: 11, color: C.textMuted, marginTop: 4 }}>
                           By {item.actorName || 'Unknown'}
@@ -3814,6 +3910,11 @@ const AdminDashboard = () => {
         <CustomBadgesTab db={db} uid={currentUser?.id} isAdmin={isAdmin} isDark={isDark} C={C} accent={HUE.accent} danger={HUE.danger} bottomInset={insets.bottom} />
       ) : activeTab === 'modFeedback' && isAdmin ? (
         <ModFeedbackAdminTab C={C} accent={HUE.accent} danger={HUE.danger} bottomInset={insets.bottom} />
+      ) : activeTab === 'banRequests' && isAdmin ? (
+        <BanRequestsAdminTab
+          C={C} accent={HUE.accent} danger={HUE.danger} bottomInset={insets.bottom}
+          actorInfo={actorInfo} onOpenUser={handleSelectUser} onViewEvidence={(urls, index) => setEvidenceViewer({ urls, index })}
+        />
       ) : activeTab === 'news' && isAdmin ? (
         <AdminNewsTab db={db} uid={currentUser?.id} C={C} accent={HUE.accent} danger={HUE.danger} bottomInset={insets.bottom} />
       ) : activeTab === 'switches' && isAdmin ? (
@@ -4467,6 +4568,47 @@ const AdminDashboard = () => {
               <View style={[styles.panel, { backgroundColor: C.surface, borderColor: C.border }]}>
                 <Text style={[styles.sectionLabel, { color: C.textMuted }]}>Moderation actions</Text>
 
+                {/* Rules for mods (066): what was done already and the next
+                    step. MOD / JMD can't skip a step; admins can. */}
+                {(() => {
+                  const strikeNow = currentSanction?.strikeCount || 0;
+                  const step = playerSteps ? nextStep({ ...playerSteps, strikeCount: strikeNow }) : null;
+                  return (
+                    <View style={{ marginTop: SPACE.sm }}>
+                      <Text style={{ color: C.textMuted, fontSize: 12, lineHeight: 17 }}>
+                        {playerSteps
+                          ? `Warnings (30 days): ${playerSteps.warn30} · Current strike: ${strikeNow || 'none'}`
+                          : 'Loading warnings…'}
+                      </Text>
+                      {playerSteps?.lastWarnReason ? (
+                        <Text style={{ color: C.textMuted, fontSize: 12, lineHeight: 17 }} numberOfLines={2}>
+                          Last warning: “{playerSteps.lastWarnReason}”{playerSteps.lastWarnBy ? ` by ${playerSteps.lastWarnBy}` : ''}
+                        </Text>
+                      ) : null}
+                      {step && (
+                        <Text style={{ color: HUE.accent, fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>
+                          Next step: {STEP_LABEL[step]}
+                        </Text>
+                      )}
+                      {playerSteps?.pendingBanRequest && (
+                        <Text style={{ color: HUE.warn, fontSize: 12, fontWeight: '700', marginTop: 2 }}>
+                          A ban request is waiting for an admin (Ban requests tab).
+                        </Text>
+                      )}
+                      <TouchableOpacity
+                        style={[styles.actionButton, {
+                          backgroundColor: '#0EA5E9', marginTop: SPACE.md,
+                          borderWidth: step === 'warn' ? 2 : 0, borderColor: '#FFF',
+                        }]}
+                        onPress={() => requestAction('warn', null, selectedUser)}
+                      >
+                        <Ionicons name="alert-circle-outline" size={20} color="#FFF" style={{ marginRight: 8 }} />
+                        <Text style={styles.buttonText}>{step === 'warn' ? '→ Warn (next step)' : 'Warn'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })()}
+
                 {/* Unban / Ban. Driven by the freshly-read live record so the
                     button matches reality — the list row it came from can be
                     minutes stale, which is how admins ended up pressing "Ban"
@@ -4482,13 +4624,23 @@ const AdminDashboard = () => {
                         {currentSanction.kind === 'mute' ? 'Remove Mute' : 'Unban User'}
                       </Text>
                     </TouchableOpacity>
-                  ) : (
+                  ) : isAdmin ? (
                     <TouchableOpacity
                       style={[styles.actionButton, { backgroundColor: HUE.danger }]}
                       onPress={() => requestAction('ban', null, selectedUser)}
                     >
                       <Ionicons name="ban-outline" size={20} color="#FFF" style={{ marginRight: 8 }} />
                       <Text style={styles.buttonText}>Ban User</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    // Permanent ban = admin only (Rules for mods).
+                    <TouchableOpacity
+                      style={[styles.actionButton, { backgroundColor: HUE.danger, opacity: playerSteps?.pendingBanRequest ? 0.45 : 1 }]}
+                      disabled={!!playerSteps?.pendingBanRequest}
+                      onPress={() => requestAction('ban_request', null, selectedUser)}
+                    >
+                      <Ionicons name="hand-left-outline" size={20} color="#FFF" style={{ marginRight: 8 }} />
+                      <Text style={styles.buttonText}>Ask admin for permanent ban</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -4499,6 +4651,7 @@ const AdminDashboard = () => {
                 <View style={{ marginTop: 0 }}>
                 <Text style={{ color: C.textFaint, fontSize: 11.5, marginBottom: SPACE.sm }}>
                   Mute — temporary silence, adds no strike
+                  {!isAdmin && !(playerSteps?.warn24h > 0) ? ' · warn first (no warning in the last 24 h)' : ''}
                 </Text>
                 <View style={{ flexDirection: 'row', marginBottom: SPACE.sm, gap: SPACE.sm }}>
                   <TouchableOpacity style={[styles.strikeButton, { backgroundColor: HUE.mute }]} onPress={() => requestAction('mute', 5, selectedUser)}>
@@ -4511,7 +4664,9 @@ const AdminDashboard = () => {
                   </TouchableOpacity>
                   {/* Was an unlabelled grey box showing only the word "Min",
                       which read as a disabled third button rather than an
-                      input. */}
+                      input. Custom minutes: admins only (mods keep the
+                      fixed chips, max 2 h). */}
+                  {isAdmin ? (
                   <View style={[styles.strikeButton, {
                     backgroundColor: C.surfaceAlt, borderWidth: 1, borderColor: C.border, gap: 0,
                   }]}>
@@ -4528,8 +4683,16 @@ const AdminDashboard = () => {
                       maxLength={4}
                     />
                   </View>
+                  ) : (
+                    [30, 60, 120].map((m) => (
+                      <TouchableOpacity key={m} style={[styles.strikeButton, { backgroundColor: '#8E44AD' }]} onPress={() => requestAction('mute', m, selectedUser)}>
+                        <Ionicons name="volume-mute" size={15} color="#FFF" />
+                        <Text style={[styles.buttonText, { fontSize: 13.5 }]}>{m >= 60 ? `${m / 60} h` : `${m} min`}</Text>
+                      </TouchableOpacity>
+                    ))
+                  )}
                 </View>
-                {customMuteMinutes.trim().length > 0 && (
+                {isAdmin && customMuteMinutes.trim().length > 0 && (
                   <TouchableOpacity
                     style={[styles.actionButton, { backgroundColor: HUE.mute, height: 40, marginBottom: 8 }]}
                     onPress={() => {
@@ -4557,10 +4720,14 @@ const AdminDashboard = () => {
                     Apply strike — escalates the ban ladder
                   </Text>
                   <View style={{ flexDirection: 'row', gap: SPACE.sm }}>
-                    {STRIKE_TIERS.map((tier) => (
+                    {STRIKE_TIERS.filter((tier) => isAdmin || tier.count < 3).map((tier) => (
                       <TouchableOpacity
                         key={tier.count}
-                        style={[styles.strikeButton, { backgroundColor: tier.color }]}
+                        disabled={!strikeAllowed(tier.count, { isAdmin, strikeCount: currentSanction?.strikeCount || 0 })}
+                        style={[styles.strikeButton, {
+                          backgroundColor: tier.color,
+                          opacity: strikeAllowed(tier.count, { isAdmin, strikeCount: currentSanction?.strikeCount || 0 }) ? 1 : 0.35,
+                        }]}
                         onPress={() => requestAction('strike', tier.count, selectedUser)}
                       >
                         <Text style={[styles.buttonText, { fontSize: 14 }]}>{tier.label}</Text>
@@ -4602,6 +4769,8 @@ const AdminDashboard = () => {
               const { type, value, user: target } = pendingAction;
               const title =
                 type === 'ban' ? 'Ban User'
+                : type === 'warn' ? 'Warn the player'
+                : type === 'ban_request' ? 'Ask an admin for a permanent ban'
                 : type === 'unban' ? 'Lift Restriction'
                 : type === 'mute' ? `Mute for ${value} min`
                 : `Apply Strike ${value}`;
@@ -4609,6 +4778,8 @@ const AdminDashboard = () => {
                 type === 'strike' ? (STRIKE_TIERS.find((t) => t.count === value)?.duration || '')
                 : type === 'ban' ? 'Escalates on the strike ladder (12h → 24h → permanent)'
                 : type === 'mute' ? `Silenced for ${value} minute${value !== 1 ? 's' : ''}, no strike`
+                : type === 'warn' ? 'The player sees this reason once, the next time they open the app. Say which rule was broken.'
+                : type === 'ban_request' ? 'Only for serious cases (scams, threats, hate, unsafe content, ban evasion). A reason and at least one screenshot; an admin decides.'
                 : 'Clears the ban / mute and any mirrored device ban';
 
               return (
@@ -4637,7 +4808,7 @@ const AdminDashboard = () => {
                   {/* Quick reasons — the point is that a reason gets
                       recorded at all, so make the common ones one tap. */}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
-                    {['Spam', 'Scamming', 'Harassment', 'Inappropriate content', 'Ban evasion'].map((r) => (
+                    {QUICK_REASONS.map((r) => (
                       <TouchableOpacity
                         key={r}
                         onPress={() => setActionReason(r)}
@@ -4679,11 +4850,13 @@ const AdminDashboard = () => {
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={confirmPendingAction}
-                      disabled={evidenceBusy}
+                      disabled={evidenceBusy || (type !== 'unban' && !reasonOk(actionReason))
+                        || (type === 'ban_request' && actionEvidence.length === 0)}
                       style={{
                         flex: 1, height: 44, borderRadius: 10, justifyContent: 'center', alignItems: 'center',
-                        backgroundColor: type === 'unban' ? HUE.success : HUE.danger,
-                        opacity: evidenceBusy ? 0.7 : 1,
+                        backgroundColor: type === 'unban' ? HUE.success : type === 'warn' ? '#0EA5E9' : HUE.danger,
+                        opacity: evidenceBusy || (type !== 'unban' && !reasonOk(actionReason))
+                          || (type === 'ban_request' && actionEvidence.length === 0) ? 0.45 : 1,
                       }}
                     >
                       {evidenceBusy
