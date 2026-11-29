@@ -13,14 +13,12 @@ import { getThemeColors } from '../../Helper/themeColors';
  *   Exclusive → Full ornamental frame + all effects + Lottie
  */
 
-import React, { useMemo } from 'react';
-import { View, Image } from 'react-native';
+import React, { useMemo, useRef, useEffect } from 'react';
+import { View, Image, PixelRatio } from 'react-native';
 import Svg, {
   Path,
   Circle as SvgCircle,
   Defs,
-  ClipPath,
-  Image as SvgImage,
   RadialGradient,
   LinearGradient,
   Stop,
@@ -594,6 +592,38 @@ const DEFAULT_DEF = {
 // Unique ID counter
 let _framedAvatarIdCounter = 0;
 
+// ══════════════════════════════════════════════════════════════
+//  Snapshot cache (2026-11-29, owner: chat speed with the SAME look;
+//  same as Blox_Fruit 5a901f8)
+// ══════════════════════════════════════════════════════════════
+// A frame is the same drawing every time it appears at a given size, but the
+// SVG version costs up to ~130 native shapes per avatar. So the first avatar
+// with a given frame + size draws the SVG as before, then saves that drawing
+// as a PNG (react-native-svg toDataURL, device resolution). Every later
+// avatar with the same key shows that one picture instead: 1 image instead of
+// ~130 shapes, identical pixels. The player's photo is a normal <Image> on top
+// in both cases, so the picture never contains a photo.
+// Margin: several frames draw far outside their box (measured 2026-11-29:
+// celestial_pearl spills 24.3% at 180 px), so the canvas is widened by
+// snapMargin on every side — nothing is cut off, and the layout box is still
+// svgSize, exactly as before.
+// Any failure (no toDataURL, empty result, timeout) keeps the SVG for that
+// key: worst case is today's behaviour.
+const SNAP_MAX = 80; // distinct frame+size+theme keys kept (each a few KB)
+const SNAP_TIMEOUT_MS = 5000;
+const SNAPSHOTS = new Map(); // key -> 'data:image/png;base64,…'
+const SNAP_INFLIGHT = new Set();
+const SNAP_FAILED = new Set();
+export const snapMargin = (svgSize) => Math.ceil(svgSize * 0.26) + 2;
+// Capture when the JS thread is idle (RN 0.87 removed InteractionManager).
+const whenIdle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 50));
+const cancelIdle = (h) => (typeof cancelIdleCallback === 'function' ? cancelIdleCallback(h) : clearTimeout(h));
+const putSnapshot = (key, uri) => {
+  if (SNAPSHOTS.size >= SNAP_MAX) SNAPSHOTS.delete(SNAPSHOTS.keys().next().value);
+  SNAPSHOTS.set(key, uri);
+};
+export const _snapshotCache = { SNAPSHOTS, SNAP_INFLIGHT, SNAP_FAILED }; // tests
+
 // ════════════════════════════════════════════════════════════
 //  RENDER DECORATIONS — the core of the premium look
 // ════════════════════════════════════════════════════════════
@@ -1017,6 +1047,50 @@ const FramedAvatar = ({
   const borderColors = frame?.borderColors || [];
   const glowColor = frame?.glowColor || null;
   const primaryColor = borderColors[0] || '#94a3b8';
+  // Level of detail (moved up: the snapshot key needs it). Unchanged rule.
+  const showDecor = forceDetail || avatarSize >= FRAME_FULL_DETAIL_MIN;
+  const snapKey = def
+    ? [frame.id, avatarSize, isDarkMode ? 1 : 0, borderColors.join(','), glowColor || '', showDecor ? 1 : 0, avatarUri ? 1 : 0, PixelRatio.get()].join('|')
+    : null;
+  // Chosen when the avatar mounts or its frame/size/theme changes, so an
+  // avatar never flips from SVG to picture on its own while on screen.
+  const snapPick = useRef({ key: undefined, uri: null });
+  if (snapPick.current.key !== snapKey) {
+    snapPick.current = { key: snapKey, uri: (snapKey && SNAPSHOTS.get(snapKey)) || null };
+  }
+  const snapUri = snapPick.current.uri;
+  const svgRef = useRef(null);
+  useEffect(() => {
+    if (!snapKey || snapUri || SNAP_INFLIGHT.has(snapKey) || SNAP_FAILED.has(snapKey) || SNAPSHOTS.has(snapKey)) return undefined;
+    SNAP_INFLIGHT.add(snapKey);
+    let done = false;
+    const finish = (uri) => {
+      if (done) return;
+      done = true;
+      SNAP_INFLIGHT.delete(snapKey);
+      if (uri) putSnapshot(snapKey, uri);
+      else SNAP_FAILED.add(snapKey);
+    };
+    const timer = setTimeout(() => finish(null), SNAP_TIMEOUT_MS);
+    const task = whenIdle(() => {
+      try {
+        const svg = svgRef.current;
+        if (!svg || typeof svg.toDataURL !== 'function') { finish(null); return; }
+        svg.toDataURL((b64) => {
+          clearTimeout(timer);
+          finish(typeof b64 === 'string' && b64.length > 100 ? `data:image/png;base64,${b64}` : null);
+        });
+      } catch (_) {
+        clearTimeout(timer);
+        finish(null);
+      }
+    });
+    return () => {
+      // Unmounted before the capture ran: let the next avatar with this key try.
+      if (!done) { clearTimeout(timer); cancelIdle(task); done = true; SNAP_INFLIGHT.delete(snapKey); }
+    };
+  }, [snapKey, snapUri]);
+
   // ── No frame: simple circular avatar ──
   if (!frame || !def) {
     const showOnline = isOnline !== undefined && avatarSize >= 40;
@@ -1058,7 +1132,6 @@ const FramedAvatar = ({
   //    also drops the extra padding those decorations would need — so a
   //    compact framed avatar keeps the same footprint as a plain one and
   //    lists stay light. See FRAME_FULL_DETAIL_MIN.
-  const showDecor = forceDetail || avatarSize >= FRAME_FULL_DETAIL_MIN;
   const activeDecor = showDecor ? (def.decorations || []) : [];
 
   // ── Scale factor for decorations (1 = 72px avatar) ──
@@ -1105,19 +1178,51 @@ const FramedAvatar = ({
   const gradId = `grad-${instanceId}`;
   const grad2Id = `grad2-${instanceId}`;
   const glowId = `glow-${instanceId}`;
-  const clipId = `clip-${instanceId}`;
 
   // ══════════════════════════════════════════════════
   //  SVG FRAME — pure SVG with decorations
   // ══════════════════════════════════════════════════
+  const M = snapMargin(svgSize);
+  const canvas = svgSize + M * 2;
+  const canvasStyle = { position: 'absolute', left: -M, top: -M, width: canvas, height: canvas };
+  // The photo, on top of the frame like the old SVG layer 9 (circle clip,
+  // "slice" = cover). A normal image: cached, and loading it never redraws
+  // the frame.
+  const photo = avatarUri ? (
+    <Image resizeMethod="resize" resizeMode="cover" fadeDuration={0}
+      source={{ uri: avatarUri }}
+      style={{ position: 'absolute', left: cx - innerR, top: cy - innerR, width: innerR * 2, height: innerR * 2, borderRadius: innerR }}
+    />
+  ) : null;
+  const online = showOnline ? (
+    <View style={{
+      position: 'absolute',
+      bottom: extraPad * 0.3, right: extraPad * 0.3,
+      width: Math.max(8, avatarSize * 0.2),
+      height: Math.max(8, avatarSize * 0.2),
+      borderRadius: Math.max(4, avatarSize * 0.1),
+      backgroundColor: isOnline ? '#22c55e' : '#94a3b8',
+      borderWidth: Math.max(1, avatarSize * 0.03),
+      borderColor: c.bg,
+      zIndex: 11,
+    }} />
+  ) : null;
+
+  // ── Saved picture of this frame (see the snapshot cache above) ──
+  if (snapUri) {
+    return (
+      <View style={{ width: svgSize, height: svgSize, overflow: 'visible' }}>
+        <Image source={{ uri: snapUri }} fadeDuration={0} style={canvasStyle} />
+        {photo}
+        {online}
+      </View>
+    );
+  }
+
   return (
-    <View style={{ position: 'relative', overflow: 'visible' }}>
-      <Svg width={svgSize} height={svgSize} overflow="visible" style={{ overflow: 'visible' }}>
+    <View style={{ width: svgSize, height: svgSize, overflow: 'visible' }}>
+      <Svg ref={svgRef} width={canvas} height={canvas} viewBox={`${-M} ${-M} ${canvas} ${canvas}`} style={canvasStyle}>
         <Defs>
-          {/* Avatar clip */}
-          <ClipPath id={clipId}>
-            <SvgCircle cx={cx} cy={cy} r={innerR} />
-          </ClipPath>
 
           {/* Main gradient */}
           <LinearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1228,37 +1333,14 @@ const FramedAvatar = ({
           decorScale: def.decorScale || 1,
         })}
 
-        {/* ── Layer 9: Avatar image ── */}
-        {avatarUri ? (
-          <SvgImage
-            href={{ uri: avatarUri }}
-            x={cx - innerR}
-            y={cy - innerR}
-            width={innerR * 2}
-            height={innerR * 2}
-            clipPath={`url(#${clipId})`}
-            preserveAspectRatio="xMidYMid slice"
-          />
-        ) : (
+        {/* ── Layer 9: no photo → the placeholder disc (a photo is drawn on top as an <Image>) ── */}
+        {!avatarUri && (
           <SvgCircle cx={cx} cy={cy} r={innerR}
             fill={isDarkMode ? '#334155' : '#cbd5e1'} />
         )}
       </Svg>
-
-      {/* Online indicator */}
-      {showOnline && (
-        <View style={{
-          position: 'absolute',
-          bottom: extraPad * 0.3, right: extraPad * 0.3,
-          width: Math.max(8, avatarSize * 0.2),
-          height: Math.max(8, avatarSize * 0.2),
-          borderRadius: Math.max(4, avatarSize * 0.1),
-          backgroundColor: isOnline ? '#22c55e' : '#94a3b8',
-          borderWidth: Math.max(1, avatarSize * 0.03),
-          borderColor: c.bg,
-          zIndex: 11,
-        }} />
-      )}
+      {photo}
+      {online}
     </View>
   );
 };
