@@ -4855,5 +4855,11 @@
         "concern_send": "Send to admins",
         "concern_sent_title": "Sent to the admins",
         "concern_sent": "Thank you. An admin will look at it."
+    },
+    "mod_warning": {
+        "title": "A message from the moderators",
+        "body": "A moderator warned you: {{reason}}. Please follow the chat rules.",
+        "more": "Warnings since your last visit: {{count}}",
+        "ok": "OK, got it"
     }
 }

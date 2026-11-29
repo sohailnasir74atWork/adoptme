@@ -4940,5 +4940,11 @@
         "concern_send": "Envoyer aux admins",
         "concern_sent_title": "Envoyé aux admins",
         "concern_sent": "Merci. Un admin va s'en occuper."
+    },
+    "mod_warning": {
+        "title": "Un message des modérateurs",
+        "body": "Un modérateur t'a averti : {{reason}}. Merci de respecter les règles du chat.",
+        "more": "Avertissements depuis ta dernière visite : {{count}}",
+        "ok": "D'accord, compris"
     }
 }

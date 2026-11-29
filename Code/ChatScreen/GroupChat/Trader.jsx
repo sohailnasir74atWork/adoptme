@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { logDelete } from '../../Helper/modSteps';
 import {
   View,
   Alert,
@@ -95,6 +96,14 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
   setModalVisibleChatinfo, onlineUsersVisible, setOnlineUsersVisible }) => {
   const { user, theme, appdatabase, setUser, isAdmin, currentUserEmail, strikeInfo, isUserBlocked } = useGlobalState();
   const [messages, setMessages] = useState([]);
+
+  // Rules for mods (066): staff deletes go in the Mod Log ('delete').
+  const deleteActor = useMemo(() => {
+    const role = isAdmin ? 'admin' : user?.isModerator ? 'moderator' : user?.isBabyMod ? 'baby_mod' : null;
+    return role ? { id: user?.id || null, displayName: user?.displayName || null, role } : null;
+  }, [isAdmin, user?.isModerator, user?.isBabyMod, user?.id, user?.displayName]);
+  const messagesForLogRef = useRef([]);
+  messagesForLogRef.current = messages;
   const [replyTo, setReplyTo] = useState(null);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -828,13 +837,17 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
     if (!messageId || !user?.id) return;
     try {
       await sbSoftDeleteMessage(messageId, user.id);
+      if (deleteActor) {
+        const m = messagesForLogRef.current.find((x) => String(x.id) === String(messageId));
+        if (m?.senderId) logDelete({ targetUid: m.senderId, targetName: m.sender || null, count: 1, actor: deleteActor });
+      }
       // Also drop locally in case realtime UPDATE misses the acting admin.
       setMessages(prev => prev.filter(m => String(m.id) !== String(messageId)));
     } catch (error) {
       console.error('[delete] failed:', error?.message || error);
       Alert.alert(t('home.alert.error'), t('chat.delete_error') || 'Failed to delete message');
     }
-  }, [user?.id, t]);
+  }, [user?.id, t, deleteActor]);
 
   const handleDeleteAllFromSender = useCallback(async (senderId) => {
     if (!roomId || !senderId || !user?.id) return;
@@ -842,6 +855,10 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
       const { count } = await sbSoftDeleteMessagesBySender(roomId, senderId, {
         limit: 60, deletedBy: user.id,
       });
+      if (deleteActor && count > 0) {
+        const m = messagesForLogRef.current.find((x) => String(x.senderId) === String(senderId));
+        logDelete({ targetUid: senderId, targetName: m?.sender || null, count, actor: deleteActor });
+      }
       // Optimistic local cleanup — realtime UPDATEs will reconcile for everyone.
       setMessages(prev => prev.filter(m => String(m.senderId) !== String(senderId)));
       if (count === 0) {
@@ -851,7 +868,7 @@ const ChatScreen = ({ selectedTheme, bannedUsers, modalVisibleChatinfo, setChatF
       console.error('[delete-all] failed:', error?.message || error);
       Alert.alert(t('home.alert.error'), t('chat.delete_error') || 'Failed to remove messages');
     }
-  }, [roomId, user?.id, t]);
+  }, [roomId, user?.id, t, deleteActor]);
 
   // MessagesList is memoised and lists these in its renderItem deps, so each
   // one must keep its identity between renders or every row re-renders.

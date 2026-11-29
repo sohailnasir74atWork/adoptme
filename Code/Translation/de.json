@@ -4837,5 +4837,11 @@
         "concern_send": "An Admins senden",
         "concern_sent_title": "An die Admins gesendet",
         "concern_sent": "Danke. Ein Admin schaut es sich an."
+    },
+    "mod_warning": {
+        "title": "Eine Nachricht von den Moderatoren",
+        "body": "Ein Moderator hat dich verwarnt: {{reason}}. Bitte halte dich an die Chat-Regeln.",
+        "more": "Verwarnungen seit deinem letzten Besuch: {{count}}",
+        "ok": "Okay, verstanden"
     }
 }

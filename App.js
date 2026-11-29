@@ -32,6 +32,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import DateOfBirthModal from './Code/AppHelper/DateOfBirthModal';
 import AttPrimer from './Code/AppHelper/AttPrimer';
 import EmailOptInGate from './Code/AppHelper/EmailOptInGate';
+import ModWarningGate from './Code/Engagement/ModWarningGate';
 import TranslationHost from './Code/ChatScreen/translation/TranslationHost';
 import { saveOwnPrivateProfile, getPrivateProfile } from './Code/Helper/privateProfile';
 import { ref as dbRef, update as dbUpdate } from '@react-native-firebase/database';
@@ -454,6 +455,14 @@ function App() {
         appdatabase={appdatabase}
         isDarkMode={theme === 'dark'}
         knownDob={user?.dateOfBirth || null}
+        blocked={showDobModal || attPrimerVisible || !!user?.profileIncomplete}
+      />
+
+      {/* A moderator's warning, shown to the player once (Helper/modSteps.js). */}
+      <ModWarningGate
+        user={user}
+        appdatabase={appdatabase}
+        isDarkMode={theme === 'dark'}
         blocked={showDobModal || attPrimerVisible || !!user?.profileIncomplete}
       />
 

@@ -4830,5 +4830,11 @@
     "concern_send": "관리자에게 보내기",
     "concern_sent_title": "관리자에게 보냈어요",
     "concern_sent": "고마워요. 관리자가 확인할 거예요."
+  },
+  "mod_warning": {
+    "title": "모더레이터의 메시지",
+    "body": "모더레이터가 경고했어요: {{reason}}. 채팅 규칙을 지켜 주세요.",
+    "more": "지난 방문 이후 경고: {{count}}개",
+    "ok": "알겠어요"
   }
 }

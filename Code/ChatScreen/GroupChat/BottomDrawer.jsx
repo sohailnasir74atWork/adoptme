@@ -66,6 +66,10 @@ import ProfileAdminActions from './ProfileAdminActions';
 import ModRulesSheet from '../../Engagement/ModRulesSheet';
 import ModConcernSheet from '../../Engagement/ModConcernSheet';
 import { isModOrJmd, checkRules } from '../../Helper/modRules';
+import {
+  fetchPlayerSteps, sendWarning, createBanRequest, banRequestReasonText, reasonOk, strikeAllowed, muteProblem,
+  QUICK_REASONS,
+} from '../../Helper/modSteps';
 import StaffEligibilityCard from '../../Elections/StaffEligibilityCard';
 import ProfileReviewsSection from './ProfileReviewsSection';
 import { openReportForm, reviewForReport } from '../../Reports/openReportForm';
@@ -369,6 +373,9 @@ const ProfileBottomDrawer = ({
     setShowModTools(true);
   }, [showModTools, viewerIsModOrJmd, user?.id]);
   const [activeCosmetics, setActiveCosmetics] = useState({ profileFrame: null, chatTextColor: null });
+  // What was already done to this player (Rules for mods, 066): read when
+  // Mod Tools opens — one RTDB record + one small RPC, staff only.
+  const [playerSteps, setPlayerSteps] = useState(null);
 
   // ✅ Admin Reason Modal States
   const [showReasonModal, setShowReasonModal] = useState(false);
@@ -432,6 +439,7 @@ const ProfileBottomDrawer = ({
     setIsFollowing(false);
     setXpData({ total: 0, level: 1 });
     setShowModTools(false);
+    setPlayerSteps(null);
     setActiveCosmetics({ profileFrame: null, chatTextColor: null });
     setShowReasonModal(false);
     setReasonActionType(null);
@@ -1008,7 +1016,40 @@ const ProfileBottomDrawer = ({
   };
   // ─────────────────────────────────────────────
   // Moderator Actions
+  const loadPlayerSteps = useCallback(async () => {
+    if (!selectedUserId || !appdatabase) return;
+    let email = mergedUser?.email || null;
+    if (!email) {
+      try { email = await getUserEmail(appdatabase, selectedUserId); } catch (e) { email = null; }
+    }
+    setPlayerSteps(await fetchPlayerSteps({ db: appdatabase, email, uid: selectedUserId }));
+  }, [selectedUserId, appdatabase, mergedUser?.email]);
+
+  useEffect(() => {
+    if (showModTools && (isAdmin || user?.isModerator || user?.isBabyMod)) loadPlayerSteps();
+  }, [showModTools, isAdmin, user?.isModerator, user?.isBabyMod, loadPlayerSteps]);
+
+  // Opens the reason prompt for warn / ban_request (same email fallback as
+  // strike and mute below).
+  const openReasonFor = async (type, value = null) => {
+    let email = mergedUser?.email || null;
+    if (!email && selectedUserId && appdatabase) {
+      try { email = await getUserEmail(appdatabase, selectedUserId); } catch (e) { email = null; }
+    }
+    if (!email) { Alert.alert('Error', 'User email not found.'); return; }
+    setReasonActionType({ type, value, email });
+    setAdminReason('');
+    handoff(toggleModal, () => setShowReasonModal(true));
+  };
+  const handleWarnUser = () => openReasonFor('warn');
+  const handleAskBan = () => openReasonFor('ban_request');
+
   const handleApplyStrike = async (strikeCount) => {
+    // Step by step: MOD / JMD can't skip a strike (admins can).
+    if (!strikeAllowed(strikeCount, { isAdmin, strikeCount: playerSteps?.strikeCount || 0 })) {
+      Alert.alert('One step at a time', 'Mods go warning → strike 1 → strike 2. For anything more, ask an admin for a permanent ban.');
+      return;
+    }
     if (!mergedUser?.email) {
       // Try users_private (staff-readable), then the legacy users/{uid} leaf
       if (selectedUserId && appdatabase) {
@@ -1034,6 +1075,15 @@ const ProfileBottomDrawer = ({
   };
 
   const handleMuteUser = async (minutes) => {
+    const muteNo = muteProblem(minutes, { isAdmin, warn24h: playerSteps?.warn24h || 0 });
+    if (muteNo === 'warn_first') {
+      Alert.alert('Warn first', 'Give the player a warning and a reason before any mute.');
+      return;
+    }
+    if (muteNo === 'too_long') {
+      Alert.alert('Too long', 'Mods can mute for up to 2 hours.');
+      return;
+    }
     if (!mergedUser?.email) {
       if (selectedUserId && appdatabase) {
         try {
@@ -1258,6 +1308,15 @@ const ProfileBottomDrawer = ({
 
   const confirmAdminAction = async () => {
     if (!reasonActionType) return;
+    // Rules for mods: no warn / mute / strike / ban without a reason.
+    if (!reasonOk(adminReason)) {
+      Alert.alert('Reason needed', 'Pick a reason or write at least 5 characters.');
+      return;
+    }
+    if (reasonActionType.type === 'ban_request' && adminEvidence.length === 0) {
+      Alert.alert('Proof needed', 'Attach at least one screenshot for the admin.');
+      return;
+    }
     Keyboard.dismiss();
 
     // Ban/mute/strike can be disabled for moderators by an admin. Admins are
@@ -1277,7 +1336,7 @@ const ProfileBottomDrawer = ({
     // ban/strike/mute, but that call only sees whatever uid the caller hands
     // it — here `selectedUserId` is unambiguous, so check it at the source
     // and fail before the evidence upload rather than after.
-    if (gatedActions.includes(reasonActionType.type)) {
+    if ([...gatedActions, 'warn', 'ban_request'].includes(reasonActionType.type)) {
       const actorRole = isAdmin ? 'admin' : (user?.isModerator ? 'moderator' : (user?.isBabyMod ? 'baby_mod' : null));
       const allowed = await canSanctionTarget({
         targetUid: selectedUserId,
@@ -1344,7 +1403,35 @@ const ProfileBottomDrawer = ({
       setAdminEvidenceBusy(false);
     }
 
-    if (reasonActionType.type === 'strike') {
+    if (reasonActionType.type === 'warn') {
+      const sent = await sendWarning({
+        db: appdatabase,
+        target: { id: selectedUserId, email: actionEmail, displayName: mergedUser?.displayName || userName },
+        reason: finalReason,
+        actor: bannerInfo,
+      });
+      Alert.alert(sent ? 'Warning sent' : 'Not sent', sent
+        ? 'The player sees it the next time they open the app.'
+        : 'Could not send the warning. Try again.');
+      if (sent) loadPlayerSteps();
+
+    } else if (reasonActionType.type === 'ban_request') {
+      try {
+        const res = await createBanRequest({
+          target: { id: selectedUserId, email: actionEmail, displayName: mergedUser?.displayName || userName },
+          reason: finalReason,
+          evidenceUrls,
+          actorName: bannerInfo.displayName,
+        });
+        Alert.alert(res?.ok ? 'Sent to the admins' : 'Not sent', res?.ok
+          ? 'An admin will look at the proof and decide.'
+          : banRequestReasonText(res));
+        if (res?.ok) loadPlayerSteps();
+      } catch (e) {
+        Alert.alert('Not sent', 'Check your connection and try again.');
+      }
+
+    } else if (reasonActionType.type === 'strike') {
       const strikeCount = reasonActionType.value;
       const success = await setUserStrike(
         actionEmail,
@@ -1360,6 +1447,7 @@ const ProfileBottomDrawer = ({
       if (success) {
         invalidateFullProfile(selectedUserId);
         setIsBanned(true);
+        loadPlayerSteps();
       }
 
     } else if (reasonActionType.type === 'mute') {
@@ -1377,6 +1465,7 @@ const ProfileBottomDrawer = ({
       if (success) {
         invalidateFullProfile(selectedUserId);
         setIsBanned(true);
+        loadPlayerSteps();
       }
 
     } else if (reasonActionType.type === 'ban') {
@@ -1393,6 +1482,7 @@ const ProfileBottomDrawer = ({
       if (success) {
         invalidateFullProfile(selectedUserId);
         setIsBanned(true);
+        loadPlayerSteps();
       }
     }
     
@@ -3426,6 +3516,9 @@ const ProfileBottomDrawer = ({
                         mergedUser={mergedUser}
                         handleApplyStrike={handleApplyStrike}
                         handleMuteUser={handleMuteUser}
+                        steps={playerSteps}
+                        handleWarnUser={handleWarnUser}
+                        handleAskBan={handleAskBan}
                         handleUnbanUser={handleUnbanUser}
                         handlePromoteModerator={handlePromoteModerator}
                         handleDemoteModerator={handleDemoteModerator}
@@ -3512,9 +3605,15 @@ const ProfileBottomDrawer = ({
                 {reasonActionType?.type === 'strike' && `Apply Strike ${reasonActionType.value}`}
                 {reasonActionType?.type === 'mute' && `Mute User for ${reasonActionType.value}m`}
                 {reasonActionType?.type === 'ban' && `Ban User`}
+                {reasonActionType?.type === 'warn' && 'Warn the player'}
+                {reasonActionType?.type === 'ban_request' && 'Ask an admin for a permanent ban'}
               </Text>
               <Text style={{ fontSize: 12, color: c.textMuted, marginBottom: 15 }}>
-                Please provide a reason for this action. This will be visible in the Admin Dashboard.
+                {reasonActionType?.type === 'warn'
+                  ? 'The player sees this reason once, the next time they open the app. Say which rule was broken.'
+                  : reasonActionType?.type === 'ban_request'
+                    ? 'Only for serious cases (scams, threats, hate, unsafe content, ban evasion). Add a reason and at least one screenshot; an admin decides.'
+                    : 'A reason is required. It is shown in the Admin Dashboard.'}
               </Text>
               <TextInput
                 style={{
@@ -3532,8 +3631,20 @@ const ProfileBottomDrawer = ({
                 multiline
                 value={adminReason}
                 onChangeText={setAdminReason}
+                maxLength={300}
                 autoFocus
               />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                {QUICK_REASONS.map((r) => (
+                  <TouchableOpacity
+                    key={r}
+                    onPress={() => setAdminReason(r)}
+                    style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: adminReason === r ? '#3b82f6' : c.border }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: adminReason === r ? '#fff' : c.textMuted }}>{r}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
               <ModEvidencePicker
                 uris={adminEvidence}
                 onChange={setAdminEvidence}
@@ -3551,8 +3662,14 @@ const ProfileBottomDrawer = ({
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={confirmAdminAction}
-                  disabled={adminEvidenceBusy}
-                  style={{ paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8, backgroundColor: '#ef4444', opacity: adminEvidenceBusy ? 0.7 : 1 }}
+                  disabled={adminEvidenceBusy || !reasonOk(adminReason)
+                    || (reasonActionType?.type === 'ban_request' && adminEvidence.length === 0)}
+                  style={{
+                    paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8,
+                    backgroundColor: reasonActionType?.type === 'warn' ? '#0ea5e9' : '#ef4444',
+                    opacity: adminEvidenceBusy || !reasonOk(adminReason)
+                      || (reasonActionType?.type === 'ban_request' && adminEvidence.length === 0) ? 0.45 : 1,
+                  }}
                 >
                   {adminEvidenceBusy
                     ? <ActivityIndicator size="small" color="#fff" />
