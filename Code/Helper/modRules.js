@@ -35,7 +35,7 @@ try {
 // mods" for everyone, "Rules for mods" for MOD / JMD / admin only. Mods
 // accept the mod set.
 export const RULES_VERSION = 2;
-export const PUBLIC_RULE_KEYS = ['public_rule_1', 'public_rule_2', 'public_rule_3', 'public_rule_4', 'public_rule_5', 'public_rule_6'];
+export const PUBLIC_RULE_KEYS = ['public_rule_1', 'public_rule_2', 'public_rule_3', 'public_rule_5', 'public_rule_6'];
 export const MOD_RULE_KEYS = ['mod_rule_1', 'mod_rule_2', 'mod_rule_3', 'mod_rule_4', 'mod_rule_5', 'mod_rule_6', 'mod_rule_7', 'mod_rule_8'];
 export const CONCERN_LIMITS = { min: 10, max: 1000, perDay: 5 };
 
