@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import AutoTranslateToggle from '../translation/AutoTranslateToggle';
 import ChatMoreMenu from './ChatMoreMenu';
 import { View, Text, TouchableOpacity, Animated, StyleSheet } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
@@ -171,11 +170,8 @@ const CommunityChatHeader = ({
         }}
       />
 
-      {/* 🌐 Auto-translate: Pro switch, free sees the Pro offer (2026-11-27). */}
-      <AutoTranslateToggle color="#8B5CF6" size={22} />
-
       {/* ⋯ Online players + Blocked users (2026-11-27 cleaner top bar: the bar keeps
-          only Messages, Groups and Translate; the staff shield moved to More ▸ Staff). */}
+          only Messages and Groups (the Auto-translate switch went 2026-11-30: tap 🌐 only); the staff shield moved to More ▸ Staff). */}
       <ChatMoreMenu
         isDarkMode={isDarkMode}
         onOpen={() => triggerHapticFeedback?.('impactLight')}

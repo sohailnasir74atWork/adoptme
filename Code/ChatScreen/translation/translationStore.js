@@ -1,21 +1,22 @@
 // One shared store for chat translations (2026-11-26), used by every chat
 // bubble (TranslatableText) in community, group and private chat.
 //
-//   - Free players tap 🌐 on a bubble → request(text, { manual: true }).
-//   - Pro players with auto-translate on: every other player's bubble asks
-//     for its translation when it is drawn → request(text).
+//   - Every player (free, Pro, staff) taps 🌐 on a bubble →
+//     request(text, { manual: true }). Tap only (owner, 2026-11-30): nothing
+//     is ever translated automatically; request() without `manual` does
+//     nothing. Any stored autoTranslate setting (MMKV) is ignored.
 //   - Requests are batched (up to MAX_BATCH per call, 250 ms window) and
 //     remembered for the app session, keyed by reader language + text, so a
 //     message is never asked twice and repeats across screens are instant.
 //   - The daily limit is the server's (translateMessages). When it answers
-//     429 the store stops automatic requests until tomorrow (UTC) and taps
-//     show the limit prompt instead.
+//     429 the store marks today (UTC) as limited and taps show the limit
+//     prompt instead.
 //   - Rewarded unlocks (2026-11-29): free players get 25 a day; the limit
 //     sheet (TranslateLimitSheet, in TranslationHost) offers a short ad for
 //     25 more. unlockMore() asks the server after the ad's reward, clears the
 //     limit and the sheet retries the message the player tapped.
 //
-// Settings (Pro, auto on/off, reader language) are pushed in by
+// Settings (Pro, reader language) are pushed in by
 // useTranslationSettings (TranslationHost) from LocalGlobelStats + i18n.
 import { translateBatch, unlockTranslations, MAX_BATCH, MAX_TEXT_CHARS, MAX_BATCH_CHARS } from '../../Helper/chatTranslate';
 
@@ -24,15 +25,11 @@ const FLUSH_MS = 250;
 const entries = new Map(); // key → { status: 'loading'|'done'|'failed'|'limit', t?, same?, from? }
 const listeners = new Map(); // key → Set<fn>
 const globalListeners = new Set(); // settings / limit / paywall
-const queue = new Map(); // key → { text, manual } (waiting for the next flush)
+const queue = new Map(); // key → { text, src } (waiting for the next flush)
 let timer = null;
 
-const settings = { isPro: false, auto: true, lang: 'en' };
+const settings = { isPro: false, lang: 'en' };
 let limitDay = null; // UTC day the server said "daily_limit"
-// The server is the judge of Pro: the phone's isPro can be a stale saved
-// value for a few seconds at launch (expired Pro). Once the server answers
-// "not unlimited", auto-translate stays off for this app session.
-let serverSaysFree = false;
 let paywallRequests = 0;
 // Free allowance from the last server reply ({ free, remaining, limit,
 // canUnlock, unlockAmount, unlocksLeft }); null until one arrives, for Pro,
@@ -53,7 +50,6 @@ export const isTranslatable = (text) =>
   && /[A-Za-zÀ-ɏͰ-῿぀-퟿豈-￯]/.test(text);
 
 export const getSettings = () => settings;
-export const isAutoOn = () => settings.isPro && settings.auto && !serverSaysFree;
 export const limitReachedToday = () => limitDay === utcDay();
 
 export function setSettings(next) {
@@ -122,10 +118,11 @@ export async function unlockMore() {
 }
 
 
+// English check, from the old automatic mode (removed 2026-11-30, tap only);
+// no longer used by request(), kept with its test.
 // Cost guard (2026-11-28 audit): automatic translation used to send every
 // bubble to Gemini, even English text for an English reader (Gemini then
-// answered "same" after being paid). For an English reader, an ASCII-only
-// text that reads as English is skipped in auto mode; the 🌐 tap still works.
+// answered "same" after being paid).
 // 2026-11-30: real English chat often has emoji, iPhone curly quotes (I’m),
 // "…" or dashes, which made the old ASCII-only test fail and sent it to Gemini
 // anyway (staff/Pro auto mode). Normalise those first, ignore emoji/symbols,
@@ -149,30 +146,27 @@ const looksLikeEnglish = (text) => {
 export const _looksLikeEnglish = looksLikeEnglish; // tests
 
 /**
- * Queue `text` for translation into the reader's language.
- * Returns false when nothing was queued (already known, not translatable,
- * or the daily limit is reached — the caller shows the limit prompt).
+ * Queue `text` for translation into the reader's language — only for a tap
+ * on 🌐 (`manual: true`); anything else returns false and queues nothing.
+ * Returns false when nothing was queued (not a tap, already known, not
+ * translatable, or the daily limit is reached — the caller shows the limit
+ * prompt).
  */
 // `src` names the screen (community_chat, reviews, comments…) for the
 // server's usage stats.
 export function request(text, { manual = false, src } = {}) {
-  if (!isTranslatable(text)) return false;
+  if (!manual || !isTranslatable(text)) return false; // tap only
   const key = keyOf(text);
   const cur = entries.get(key);
   if (cur && (cur.status === 'loading' || cur.status === 'done')) return true;
   if (limitReachedToday()) {
-    if (manual) entries.set(key, { status: 'limit' });
+    entries.set(key, { status: 'limit' });
     emit(key);
     return false;
   }
-  if (!manual && !isAutoOn()) return false;
-  if (!manual && /^en\b/i.test(String(settings.lang || 'en')) && looksLikeEnglish(text)) {
-    if (!cur) { entries.set(key, { status: 'skip' }); emit(key); }
-    return false;
-  }
-  entries.set(key, { status: 'loading', manual });
+  entries.set(key, { status: 'loading' });
   emit(key);
-  queue.set(key, { text, manual, src });
+  queue.set(key, { text, src });
   if (!timer) timer = setTimeout(flush, FLUSH_MS);
   return true;
 }
@@ -185,24 +179,16 @@ async function flush() {
   let chars = 0;
   for (const [key, q] of queue) {
     if (batch.length >= MAX_BATCH || chars + q.text.length > MAX_BATCH_CHARS) break;
-    batch.push([key, q.text, q.manual, q.src || 'other']);
+    batch.push([key, q.text, q.src || 'other']);
     chars += q.text.length;
   }
   batch.forEach(([key]) => queue.delete(key));
   if (queue.size) timer = setTimeout(flush, FLUSH_MS);
 
   const lang = settings.lang;
-  const r = await translateBatch(batch.map(([, text]) => text), lang, batch.map((b) => b[3]));
+  const r = await translateBatch(batch.map(([, text]) => text), lang, batch.map((b) => b[2]));
   if (r.quota) { quota = r.quota; emitGlobal(); }
 
-  if ((r.status === 'ok' || r.status === 'limit') && r.unlimited === false && !serverSaysFree) {
-    serverSaysFree = true;
-    // Drop automatic requests still waiting; taps stay queued.
-    for (const [key, q] of queue) {
-      if (!q.manual) { queue.delete(key); entries.delete(key); emit(key); }
-    }
-    emitGlobal();
-  }
   if (r.status === 'limit') {
     limitDay = utcDay();
     // Anything still waiting would only hit the limit too.
@@ -210,10 +196,10 @@ async function flush() {
     queue.clear();
     emitGlobal();
   }
-  batch.forEach(([key, , manual], i) => {
+  batch.forEach(([key], i) => {
     const item = r.items[i];
     if (item) entries.set(key, { status: 'done', t: item.t, same: item.same, from: item.from });
-    else entries.set(key, { status: r.status === 'limit' ? 'limit' : 'failed', manual });
+    else entries.set(key, { status: r.status === 'limit' ? 'limit' : 'failed' });
     emit(key);
   });
 }
@@ -234,9 +220,9 @@ export const _internal = {
   reset: () => {
     entries.clear(); listeners.clear(); globalListeners.clear(); queue.clear();
     if (timer) clearTimeout(timer);
-    timer = null; limitDay = null; paywallRequests = 0; serverSaysFree = false;
+    timer = null; limitDay = null; paywallRequests = 0;
     quota = null; sheet = null;
-    Object.assign(settings, { isPro: false, auto: true, lang: 'en' });
+    Object.assign(settings, { isPro: false, lang: 'en' });
   },
   flush,
   queueSize: () => queue.size,

@@ -410,7 +410,7 @@ const PrivateMessageRow = memo(({
                 sender's. `displayText` falls back to the stored English for
                 free-typed messages and for rows written before `tpl` existed. */}
             {!!displayText && (
-              // 🌐 flip / Pro auto-translate in place (ChatScreen/translation).
+              // 🌐 tap to flip in place (ChatScreen/translation).
               // A template message is already in the reader's language.
               <TranslatableText source="private_chat" inlineGlobe
                 text={displayText}

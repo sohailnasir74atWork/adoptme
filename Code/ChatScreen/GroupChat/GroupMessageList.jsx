@@ -490,7 +490,7 @@ const GroupMessageList = ({
 
                 {/* Normal text (can be empty if only fruits) - matching main chat */}
                 {!!item.text && (
-                  // 🌐 flip / Pro auto-translate in place (ChatScreen/translation).
+                  // 🌐 tap to flip in place (ChatScreen/translation).
                   <TranslatableText source="group_chat" inlineGlobe
                     text={item.text}
                     isMine={isMyMessage}

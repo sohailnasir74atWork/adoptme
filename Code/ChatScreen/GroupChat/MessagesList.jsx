@@ -486,7 +486,7 @@ const MessagesList = ({
                   )}
                   {/* {'\n'} */}
                   {item?.text && (
-                    // 🌐 flip / Pro auto-translate in place (ChatScreen/translation).
+                    // 🌐 tap to flip in place (ChatScreen/translation).
                     <TranslatableText source="community_chat" inlineGlobe
                       text={item.text}
                       isMine={item.senderId === user?.id}

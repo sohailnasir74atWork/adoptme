@@ -37,7 +37,7 @@ test('only text with letters is translatable', () => {
 });
 
 test('free player: nothing is translated automatically, a tap is', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   expect(store.request('hola')).toBe(false);
   expect(store.getEntry('hola')).toBeUndefined();
   expect(store.request('hola', { manual: true })).toBe(true);
@@ -46,27 +46,35 @@ test('free player: nothing is translated automatically, a tap is', async () => {
   expect(store.getEntry('hola')).toEqual({ status: 'done', t: 'EN:hola', same: false, from: 'Spanish' });
 });
 
-test('Pro with auto on: requests are batched into one call and never repeated', async () => {
-  store.setSettings({ isPro: true, auto: true, lang: 'en' });
-  ['uno', 'dos', 'hijo mío', 'uno'].forEach((t) => store.request(t));
+test('taps are batched into one call and never repeated', async () => {
+  store.setSettings({ isPro: true, lang: 'en' });
+  ['uno', 'dos', 'hijo mío', 'uno'].forEach((t) => store.request(t, { manual: true }));
   await store._internal.flush();
   expect(translateBatch).toHaveBeenCalledTimes(1);
   expect(translateBatch.mock.calls[0]).toEqual([['uno', 'dos', 'hijo mío'], 'en', ['other', 'other', 'other']]);
   expect(store.getEntry('hijo mío').same).toBe(true);
-  store.request('uno');
+  store.request('uno', { manual: true });
   await store._internal.flush();
   expect(translateBatch).toHaveBeenCalledTimes(1);
 });
 
-test('Pro with auto off behaves like free', () => {
-  store.setSettings({ isPro: true, auto: false, lang: 'en' });
-  expect(store.isAutoOn()).toBe(false);
-  expect(store.request('hola')).toBe(false);
+test('tap only: request() without manual queues nothing, for free and Pro alike', async () => {
+  for (const isPro of [false, true]) {
+    store._internal.reset();
+    store.setSettings({ isPro, auto: true, lang: 'en' }); // an old stored auto setting is ignored
+    expect(store.request('hola amigo')).toBe(false);
+    expect(store.request('¿Cambias tu dragón?', { src: 'community_chat' })).toBe(false);
+    expect(store.getEntry('hola amigo')).toBeUndefined();
+    expect(store._internal.queueSize()).toBe(0);
+    await store._internal.flush();
+  }
+  expect(translateBatch).not.toHaveBeenCalled();
+  expect(store.isAutoOn).toBeUndefined();
 });
 
 test('more than 20 waiting texts go in several batches', async () => {
-  store.setSettings({ isPro: true, auto: true, lang: 'en' });
-  for (let i = 0; i < 25; i++) store.request(`texto ${i}`);
+  store.setSettings({ isPro: true, lang: 'en' });
+  for (let i = 0; i < 25; i++) store.request(`texto ${i}`, { manual: true });
   await store._internal.flush();
   expect(translateBatch.mock.calls[0][0]).toHaveLength(20);
   expect(store._internal.queueSize()).toBe(5);
@@ -74,13 +82,13 @@ test('more than 20 waiting texts go in several batches', async () => {
   expect(translateBatch.mock.calls[1][0]).toHaveLength(5);
 });
 
-test('daily limit: cached ones still shown, the rest marked, auto stops for today', async () => {
-  store.setSettings({ isPro: true, auto: true, lang: 'en' });
+test('daily limit: cached ones still shown, the rest marked, taps show the limit for today', async () => {
+  store.setSettings({ isPro: true, lang: 'en' });
   translateBatch.mockImplementationOnce(async () => ({
     status: 'limit', items: [{ t: 'EN:a', same: false, from: 'Spanish' }, null], remaining: 0,
   }));
-  store.request('aa');
-  store.request('bb');
+  store.request('aa', { manual: true });
+  store.request('bb', { manual: true });
   await store._internal.flush();
   expect(store.getEntry('aa').status).toBe('done');
   expect(store.getEntry('bb').status).toBe('limit');
@@ -91,7 +99,7 @@ test('daily limit: cached ones still shown, the rest marked, auto stops for toda
 });
 
 test('a failed call can be retried with a tap', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   translateBatch.mockImplementationOnce(async (texts) => ({ status: 'failed', items: texts.map(() => null) }));
   store.request('hola', { manual: true });
   await store._internal.flush();
@@ -102,7 +110,7 @@ test('a failed call can be retried with a tap', async () => {
 });
 
 test('the reader language is part of the key', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   store.request('hola', { manual: true });
   await store._internal.flush();
   store.setSettings({ lang: 'fr' });
@@ -110,7 +118,7 @@ test('the reader language is part of the key', async () => {
 });
 
 test('subscribers hear about their own text only', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   const a = jest.fn();
   const b = jest.fn();
   store.subscribe('hola', a);
@@ -121,42 +129,28 @@ test('subscribers hear about their own text only', async () => {
   expect(b).not.toHaveBeenCalled();
 });
 
-test('a stale Pro flag: the first "not unlimited" answer turns auto off for the session', async () => {
-  store.setSettings({ isPro: true, auto: true, lang: 'en' });
+test('a stale Pro flag: a "not unlimited" answer still lets the next tap through', async () => {
+  store.setSettings({ isPro: true, lang: 'en' });
   translateBatch.mockImplementationOnce(async (texts) => ({ ...ok(texts), unlimited: false }));
-  store.request('uno');
+  store.request('uno', { manual: true });
   await store._internal.flush(); // the server says: not Pro
-  expect(store.isAutoOn()).toBe(false);
   expect(store.request('dos')).toBe(false);
   expect(store.request('dos', { manual: true })).toBe(true);
 });
 
-test('a failed automatic try is remembered as automatic (the bubble shows the globe again)', async () => {
-  store.setSettings({ isPro: true, auto: true, lang: 'en' });
-  translateBatch.mockImplementationOnce(async (texts) => ({ status: 'failed', items: texts.map(() => null) }));
-  store.request('hola');
-  await store._internal.flush();
-  expect(store.getEntry('hola')).toEqual({ status: 'failed', manual: false });
-  expect(store.isAutoOn()).toBe(true); // a failure says nothing about Pro
-});
-
 test('each text carries its screen name to the server (usage stats)', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   store.request('hola', { manual: true, src: 'comments' });
   store.request('adios', { manual: true });
   await store._internal.flush();
   expect(translateBatch.mock.calls[0][2]).toEqual(['comments', 'other']);
 });
 
-test('cost guard: an English reader does not auto-send plain English, but a tap still works', () => {
-  store.setSettings({ isPro: true, auto: true, lang: 'en' });
+test('a tap on English text is still sent (the reader chose to)', () => {
+  store.setSettings({ isPro: true, lang: 'en' });
   expect(store.request('anyone trading this for my dragon?')).toBe(false);
-  expect(store.getEntry('anyone trading this for my dragon?')?.status).toBe('skip');
-  expect(store.request('hola amigo')).toBe(true); // not English: still automatic
-  expect(store.request('¿Cambias tu dragón?')).toBe(true); // accents: still automatic
+  expect(store.getEntry('anyone trading this for my dragon?')).toBeUndefined();
   expect(store.request('anyone trading this for my dragon?', { manual: true })).toBe(true);
-  store.setSettings({ lang: 'es' });
-  expect(store.request('anyone trading this for my dragon?')).toBe(true); // a Spanish reader gets it translated
 });
 
 
@@ -166,7 +160,7 @@ const Q = (over = {}) => ({ free: 25, remaining: 0, limit: 25, canUnlock: true, 
 const limitReply = (texts, quota = Q()) => ({ status: 'limit', items: texts.map(() => null), remaining: 0, unlimited: false, quota });
 
 test('the free allowance from the server is kept for the sheet and the 🌐 info', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   translateBatch.mockImplementationOnce(async (texts) => ({ ...ok(texts), quota: Q({ remaining: 24 }) }));
   store.request('hola', { manual: true });
   await store._internal.flush();
@@ -174,7 +168,7 @@ test('the free allowance from the server is kept for the sheet and the 🌐 info
 });
 
 test('limit → sheet → unlock → the tapped message translates again', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   translateBatch.mockImplementationOnce(async (texts) => limitReply(texts));
   store.request('hola', { manual: true, src: 'community_chat' });
   await store._internal.flush();
@@ -199,7 +193,7 @@ test('limit → sheet → unlock → the tapped message translates again', async
 });
 
 test('unlock refused: cap keeps the limit, not_needed lifts it, a network failure keeps it', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   translateBatch.mockImplementation(async (texts) => limitReply(texts));
   store.request('hola', { manual: true });
   await store._internal.flush();
@@ -219,7 +213,7 @@ test('unlock refused: cap keeps the limit, not_needed lifts it, a network failur
 });
 
 test('old server (no unlock fields) → no quota, so the sheet offers only Go Pro', async () => {
-  store.setSettings({ isPro: false, auto: true, lang: 'en' });
+  store.setSettings({ isPro: false, lang: 'en' });
   translateBatch.mockImplementationOnce(async (texts) => limitReply(texts, null));
   store.request('hola', { manual: true });
   await store._internal.flush();

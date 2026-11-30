@@ -1,21 +1,21 @@
 // A chat bubble's text that can flip to its translation in place
 // (2026-11-26; replaces the long-press "Translate" + Alert).
 //
-//   - Free: a small 🌐 under another player's message. Tap → the bubble
-//     shows the translation with "Translated from Spanish · Show original".
-//   - Pro with auto-translate on: the translation is fetched as the bubble
-//     is drawn and shown straight away, same footer.
+//   - A small 🌐 under another player's message, for every player (free,
+//     Pro, staff). Tap → the bubble shows the translation with
+//     "Translated from Spanish · Show original". Tap only (owner,
+//     2026-11-30): nothing is translated automatically.
 //   - Messages already in the reader's language, the player's own messages
 //     and text without letters are shown as they are.
 //
 // `renderText(str)` draws a string with the bubble's own text styles (rainbow
 // colours, mentions, links), so the translation looks like the original.
-import React, { memo, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { memo, useCallback, useState, useSyncExternalStore } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import {
-  getEntry, subscribe, subscribeGlobal, isAutoOn, isTranslatable, request, getSettings, openPaywall,
+  getEntry, subscribe, subscribeGlobal, isTranslatable, request, getSettings, openPaywall,
   openLimitSheet, getQuota,
 } from './translationStore';
 import { hideTranslateTip } from '../TranslateTip';
@@ -54,12 +54,8 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
     useCallback((cb) => subscribe(text, cb), [text]),
     () => getEntry(text),
   );
-  const auto = useSyncExternalStore(subscribeGlobal, isAutoOn);
+  const isPro = useSyncExternalStore(subscribeGlobal, () => getSettings().isPro);
   const [showOriginal, setShowOriginal] = useState(false);
-
-  useEffect(() => {
-    if (can && auto && !entry) request(text, { src: source });
-  }, [can, auto, entry, text, source]);
 
   if (!can) return renderText(text);
 
@@ -75,9 +71,6 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
 
   const status = entry?.status;
   const translated = status === 'done' && !entry.same;
-  // An automatic attempt that failed shows the plain globe again; only a
-  // failed tap says "Couldn't translate · Retry".
-  const autoFailed = status === 'failed' && !entry.manual;
 
   let footer = null;
   let plainGlobe = false;
@@ -104,20 +97,20 @@ const TranslatableText = ({ text, isMine, isDarkMode, renderText, source = 'othe
         <Text style={[small, { color: muted, fontWeight: '500' }]}>{t('chat.tr.translating')}</Text>
       </View>
     );
-  } else if (status === 'failed' && !autoFailed) {
+  } else if (status === 'failed') {
     footer = (
       <TouchableOpacity onPress={tap} hitSlop={HIT} style={styles.row}>
         <Icon name="refresh-outline" size={13} color={link} />
         <Text style={[small, { color: link }]}>{t('chat.tr.retry')}</Text>
       </TouchableOpacity>
     );
-  } else if ((!status && !auto) || autoFailed || status === 'skip') {
-    // Not asked yet (free), or an automatic try failed: just the globe.
+  } else if (!status) {
+    // Not asked yet: just the globe.
     plainGlobe = true;
     footer = (
       <TouchableOpacity
         onPress={tap}
-        onLongPress={getSettings().isPro ? undefined : () => showTranslateInfo(t)}
+        onLongPress={isPro ? undefined : () => showTranslateInfo(t)}
         hitSlop={HIT}
         style={[styles.row, { alignSelf: 'flex-start' }]}
         accessibilityRole="button"

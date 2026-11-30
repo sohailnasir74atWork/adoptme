@@ -140,8 +140,6 @@ export const LocalStateProvider = ({ children }) => {
     // 2026-11-27 chat translation redesign (ChatScreen/translation): the tip
     // now teaches the 🌐 under a bubble, so everyone sees it once more.
     showGlobeTip: storage.getBoolean('showGlobeTip') ?? true,
-    // Pro auto-translate in the chats (header switch); on unless turned off.
-    autoTranslate: storage.getBoolean('autoTranslate') ?? true,
 
   }));
 
