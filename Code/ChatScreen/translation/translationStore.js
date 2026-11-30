@@ -126,12 +126,27 @@ export async function unlockMore() {
 // bubble to Gemini, even English text for an English reader (Gemini then
 // answered "same" after being paid). For an English reader, an ASCII-only
 // text that reads as English is skipped in auto mode; the 🌐 tap still works.
-const EN_WORDS = /\b(the|an|and|or|is|are|was|you|it|to|of|for|in|on|my|me|your|this|that|what|how|who|have|has|do|does|can|will|not|yes|ok|okay|hi|hello|thanks|thank|ty|lol|pls|plz|please|trade|trading|want|need|got|anyone|any|offer|offers|value|worth|good|nice|bro|sure|gg|im|i'm|dont|don't)\b/i;
+// 2026-11-30: real English chat often has emoji, iPhone curly quotes (I’m),
+// "…" or dashes, which made the old ASCII-only test fail and sent it to Gemini
+// anyway (staff/Pro auto mode). Normalise those first, ignore emoji/symbols,
+// then look for a common English or trading word.
+const EN_WORDS = /\b(the|an|and|or|but|so|if|is|are|was|were|be|been|am|you|ur|it|its|to|of|for|in|on|at|with|from|by|my|me|i|we|us|they|them|he|she|his|her|your|yours|this|that|these|those|what|how|who|why|when|where|which|have|has|had|do|does|did|can|could|will|would|should|not|no|yes|yeah|yep|nope|ok|okay|hi|hey|hello|bye|thanks|thank|thx|ty|tysm|lol|lmao|omg|idk|ngl|tbh|btw|fr|rn|pls|plz|please|sorry|trade|trades|trading|traded|trader|want|wants|need|needs|got|get|give|take|anyone|any|someone|some|all|offer|offers|value|values|worth|good|bad|nice|cool|bro|sis|sure|gg|im|ive|id|ill|dont|cant|wont|didnt|isnt|its|thats|whats|lets|just|like|love|really|very|too|also|only|still|now|then|here|there|more|less|much|many|one|two|new|old|win|lose|fair|lf|ft|wfl|dm|dms|add|join|pet|pets|neon|mega|legendary|rare|fly|ride|potion|potions|godly|ancient|chroma|fruit|fruits|perm|stock|gamepass|server|account|game|play|playing|chat|group|mod|mods|admin|ban|banned|muted)\b/i;
 const looksLikeEnglish = (text) => {
-  const s = String(text || '');
+  const s = String(text || '')
+    .replace(/[‘’‚‛′]/g, "'")
+    .replace(/[“”„‟″]/g, '"')
+    .replace(/[–—―]/g, '-')
+    .replace(/…/g, '...')
+    .replace(/ /g, ' ')
+    // emoji, pictographs, flags, variation selectors, joiners, other symbols
+    .replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}‍︎️⃣]|\p{So}|\p{Sk}/gu, '');
   if (!/^[\x00-\x7F]*$/.test(s)) return false; // accents or other scripts: not English
-  return EN_WORDS.test(s);
+  if (!/[a-z]/i.test(s)) return true; // only numbers/punctuation once emoji are gone
+  const w = s.replace(/'/g, '');
+  // Stretched words ("okayyy", "tysmm") match once repeated letters collapse.
+  return EN_WORDS.test(w) || EN_WORDS.test(w.replace(/([a-z])\1+/gi, '$1'));
 };
+export const _looksLikeEnglish = looksLikeEnglish; // tests
 
 /**
  * Queue `text` for translation into the reader's language.
