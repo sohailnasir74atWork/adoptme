@@ -95,8 +95,13 @@ exports.notifyNewMessage = functions
       // Parallel: RTDB reads (presence + fcmToken) and Supabase lookup
       // (muted + receiver_name in one query).
       const supabase = getSupabaseAdmin();
-      const [activeChatSnap, fcmTokenSnap, chatOffSnap, chatMetaResult, lang] = await Promise.all([
+      const [activeChatSnap, presenceSnap, fcmTokenSnap, chatOffSnap, chatMetaResult, lang] = await Promise.all([
         admin.database().ref(`/activeChats/${recipientId}`).once('value'),
+        // Presence is foreground-only (true only while the app is open on
+        // screen). activeChats is cleared on screen blur or RTDB disconnect,
+        // NOT when the app goes to the background, so on its own it kept
+        // suppressing pushes after the user left the app from inside a DM.
+        admin.database().ref(`/presence/${recipientId}`).once('value'),
         admin.database().ref(`/users/${recipientId}/fcmToken`).once('value'),
         // Chat-availability switches. Which one applies depends on the door the
         // message came through (`origin` on the row). Old app versions don't set
@@ -121,11 +126,13 @@ exports.notifyNewMessage = functions
       // Active-chat suppression: recipient is viewing this exact chat,
       // they'll see the message inline.
       const activeChatId = activeChatSnap.val();
-      if (activeChatId && String(activeChatId) === String(record.chat_id)) {
+      if (activeChatId && String(activeChatId) === String(record.chat_id) && presenceSnap.val() === true) {
+        console.log('[notifyNewMessage] skip: on this chat (foreground)');
         res.status(200).send('Skipped: recipient on this chat');
         return;
       }
       if (chatMetaResult?.data?.muted === true) {
+        console.log('[notifyNewMessage] skip: muted');
         res.status(200).send('Skipped: muted');
         return;
       }
@@ -136,12 +143,14 @@ exports.notifyNewMessage = functions
       const chatOff = chatOffSnap || { trade: false, general: false };
       const isTradeOrigin = String(record.origin || 'general') === 'trade';
       if (isTradeOrigin ? chatOff.trade : chatOff.general) {
+        console.log('[notifyNewMessage] skip: chat type off');
         res.status(200).send('Skipped: recipient unavailable for this chat type');
         return;
       }
 
       const fcmToken = fcmTokenSnap.val();
       if (!fcmToken || typeof fcmToken !== 'string') {
+        console.log('[notifyNewMessage] skip: no fcmToken');
         res.status(200).send('Skipped: no fcmToken');
         return;
       }
@@ -172,6 +181,7 @@ exports.notifyNewMessage = functions
         },
       });
 
+      console.log('[notifyNewMessage] sent');
       res.status(200).send('OK');
     } catch (err) {
       console.error('[notifyNewMessage] error:', err);
