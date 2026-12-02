@@ -762,7 +762,7 @@
       });
     });
   }
-  var SLOT_FLAT = 18, WHITE_KEEP = 0.6, WHITE_LOW = 0.3, PHOTO_TIE = true;
+  var SLOT_FLAT = 18, WHITE_KEEP = 0.6, WHITE_LOW = 0.3, PHOTO_TIE = true, SLOT_COLOUR = 80;
   // Squares of t's size in t's row or column, at most 2.6 steps away.
   function gridMates(t, all) {
     var s = t.x1 - t.x0;
@@ -897,6 +897,14 @@
     return [[0.5, 0.5], [0.5, 0.32], [0.5, 0.68], [0.32, 0.5], [0.68, 0.5]].every(function (f) { return white(at(f[0], f[1])); }) &&
       [[0.22, 0.22], [0.78, 0.22], [0.22, 0.78], [0.78, 0.78]].filter(function (f) { return green(at(f[0], f[1])); }).length >= 3;
   }
+  // Median colour of a cell's middle (inner 40%).
+  function midColour(px, w, t) {
+    var side = t.x1 - t.x0, inset = Math.round(side * 0.3), step = Math.max(2, Math.round(side / 30)), pts = [];
+    for (var y = t.y0 + inset; y < t.y1 - inset; y += step) {
+      for (var x = t.x0 + inset; x < t.x1 - inset; x += step) { var p = (y * w + x) * 4; pts.push([px[p], px[p + 1], px[p + 2]]); }
+    }
+    return [0, 1, 2].map(function (k) { return median(pts.map(function (q) { return q[k]; })); });
+  }
   function emptySlot(px, w, t) {
     var side = t.x1 - t.x0, inset = Math.round(side * 0.15), r = Math.max(1, Math.round(side * 0.02));
     var k = Math.max(2, Math.round(side * 0.04)), edges = 0, green = 0, n = 0;
@@ -975,7 +983,20 @@
     cand = cand.filter(function (t) { return !t.cut || whiteness(levels, w, t) >= WHITE_KEEP * topWhite; });
     var slots = slotCandidates(soft, w, h, px);
     slots.forEach(function (t) { if (!cand.some(function (o) { return inside(o, t) > 0.3; })) cand.push(t); });
-    var cells = gridCells(cand, w, h).filter(function (t) { return !t.slot && !emptySlot(px, w, t); });
+    // A pet that fills its tile is flat like an empty slot (2026-12-02: a
+    // blurred photo, 173fd232; eggs, a potion, a spray bottle on pale tiles),
+    // but it is not the colour of the picture's empty slots: a flat cell far
+    // from their median colour is kept. The "+" button stays empty.
+    var slotCol = null;
+    var sc = slots.filter(function (t) { return !t.green; }).map(function (t) { return midColour(px, w, t); });
+    if (sc.length >= 3) slotCol = [0, 1, 2].map(function (k) { return median(sc.map(function (q) { return q[k]; })); });
+    var cells = gridCells(cand, w, h).filter(function (t) {
+      if (t.slot) return false;
+      if (!emptySlot(px, w, t)) return true;
+      if (!slotCol || plusShape(px, w, t)) return false;
+      var c = midColour(px, w, t);
+      return Math.abs(c[0] - slotCol[0]) + Math.abs(c[1] - slotCol[1]) + Math.abs(c[2] - slotCol[2]) > SLOT_COLOUR;
+    });
     var photo = scanTiles(normPx, w, templates, cells, true, px);
     var white = photo.map(function (t) { return whiteness(levels, w, t); });
     var top = Math.max.apply(null, white.concat([0]));
