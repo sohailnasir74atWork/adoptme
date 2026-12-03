@@ -43,6 +43,17 @@ if (!admin.apps.length) {
 
 const ACTIVITY_WRITE_EVERY_MS = 60 * 60 * 1000;
 
+// Fewer group pushes (owner 2026-12-03, same rule as MM2): a member gets
+// pushes for a group only while at most UNREAD_PUSH_CAP messages wait unread
+// there (group_meta_data.unread_count; opening the chat zeroes it). The
+// sender's client bumps that counter right after the insert, so the count
+// read here may or may not include this message — a member gets roughly the
+// first three pushes, then quiet until they open the group. A reply to a
+// member's own message always reaches that member (mute still wins).
+// Each group's pushes replace each other in the tray (Android tag, iOS
+// collapse id + thread), so a busy group is one notification, not a stack.
+const UNREAD_PUSH_CAP = 3;
+
 function validateWebhookOrSend(req, res) {
   if (req.method !== 'POST') {
     res.status(405).send('Method Not Allowed');
@@ -107,20 +118,32 @@ exports.notifyGroupMessage = functions
       // Parallel: mute flags + group_name (Supabase) AND active-chat
       // presence (RTDB) for every member.
       const supabase = getSupabaseAdmin();
-      const [metaResult, activeGroupSnap] = await Promise.all([
+      const replyToId = record.reply_to && typeof record.reply_to === 'object' ? record.reply_to.id : null;
+      const [metaResult, activeGroupSnap, replyResult] = await Promise.all([
         supabase
           .from('group_meta_data')
-          .select('user_id, muted, group_name')
+          .select('user_id, muted, group_name, unread_count')
           .eq('group_id', groupId)
           .in('user_id', memberIds),
         admin.database().ref(`/activeGroupChats/${groupId}`).once('value'),
+        // Only for replies: who wrote the message being answered.
+        replyToId
+          ? Promise.resolve(
+            supabase.from('group_messages').select('sender_id').eq('id', String(replyToId)).maybeSingle(),
+          ).catch(() => null)
+          : Promise.resolve(null),
       ]);
+      const repliedToUid = replyResult?.data?.sender_id || null;
 
       const mutedSet = new Set();
+      const cappedSet = new Set();
       // No name anywhere → 'Group Chat' in each recipient's language below.
       let groupName = groupData.name || '';
       for (const r of metaResult?.data || []) {
         if (r.muted) mutedSet.add(r.user_id);
+        if ((Number(r.unread_count) || 0) > UNREAD_PUSH_CAP && r.user_id !== repliedToUid) {
+          cappedSet.add(r.user_id);
+        }
         if (r.group_name) groupName = r.group_name;
       }
 
@@ -130,10 +153,10 @@ exports.notifyGroupMessage = functions
       );
 
       const wantTokenFor = memberIds.filter(
-        (id) => !mutedSet.has(id) && !activeSet.has(id),
+        (id) => !mutedSet.has(id) && !activeSet.has(id) && !cappedSet.has(id),
       );
       if (wantTokenFor.length === 0) {
-        res.status(200).send('Skipped: all muted or active in chat');
+        res.status(200).send('Skipped: all muted, active in chat or over the unread cap');
         return;
       }
 
@@ -168,6 +191,8 @@ exports.notifyGroupMessage = functions
         return;
       }
 
+      const collapseId = `group_${groupId}`.slice(0, 64);
+
       // sendEachForMulticast handles per-token errors so one bad token
       // doesn't tank the rest of the fan-out.
       const sendForLang = async (lang, tokens) => {
@@ -190,10 +215,12 @@ exports.notifyGroupMessage = functions
           },
           android: {
             priority: 'high',
-            notification: { channelId: 'default', sound: 'default' },
+            collapseKey: collapseId,
+            notification: { channelId: 'default', sound: 'default', tag: collapseId },
           },
           apns: {
-            payload: { aps: { sound: 'default', badge: 1 } },
+            headers: { 'apns-collapse-id': collapseId },
+            payload: { aps: { sound: 'default', badge: 1, 'thread-id': String(groupId) } },
           },
         });
 

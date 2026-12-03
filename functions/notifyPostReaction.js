@@ -79,38 +79,11 @@ exports.notifyPostReaction = functions.firestore
         allUserIds.add(postCreatorId);
       }
 
-      // 2. Previous reactors (from reactions map, excluding the new reactor)
-      for (const uid of Object.keys(reactionsAfter)) {
-        if (uid !== reactorId) {
-          allUserIds.add(uid);
-        }
-      }
-
-      // 3. Previous likers (from likes map, excluding the new reactor)
-      if (postData.likes && typeof postData.likes === 'object') {
-        for (const uid of Object.keys(postData.likes)) {
-          if (uid !== reactorId) {
-            allUserIds.add(uid);
-          }
-        }
-      }
-
-      // 4. Previous commenters (limit reads for cost)
-      const MAX_COMMENTS_TO_CHECK = 100;
-      const commentsSnapshot = await admin.firestore()
-        .collection(`designPosts/${postId}/comments`)
-        .orderBy('createdAt', 'desc')
-        .limit(MAX_COMMENTS_TO_CHECK)
-        .get();
-
+      // Only the post's creator is told about a reaction (owner 2026-12-03,
+      // "fewer pushes"; MM2's notifyPostLike does the same). Earlier reactors,
+      // likers and commenters (up to 50 people per reaction) no longer are,
+      // which also drops the comments read this used to make.
       const commenterIds = new Set();
-      commentsSnapshot.forEach((doc) => {
-        const comment = doc.data();
-        if (comment.userId && comment.userId !== reactorId) {
-          commenterIds.add(comment.userId);
-          allUserIds.add(comment.userId);
-        }
-      });
 
       // Cap at 50 recipients
       const MAX_USERS_TO_NOTIFY = 50;
