@@ -69,6 +69,8 @@ export const LocalStateProvider = ({ children }) => {
     consentStatus: storage.getString('consentStatus') || 'UNKNOWN',
     isPro: storage.getBoolean('isPro') ?? false,
     fetchDataTime: storage.getString('fetchDataTime') || null,
+    // Newest values upload time (CDN clock) already loaded (GlobelStats, Helper/feedFreshness.js).
+    valuesSeenAt: storage.getString('valuesSeenAt') || null,
     data: null, // Loaded async to avoid blocking cold start
     // The GG catalogue (adoptmevalues.gg), the app's second value source.
     // Kept separate from `data` rather than merged: the two sites price in

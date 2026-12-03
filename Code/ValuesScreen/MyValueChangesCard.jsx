@@ -25,22 +25,29 @@ const SHOW = 3;
 const UP = '#16A34A';
 const DOWN = '#EF4444';
 
-const MyValueChangesCard = ({ owned, wishlist, isDarkMode, imageBase }) => {
+// diffText: the diff the parent already loaded (the Market screen, 2026-12-03);
+// when given, the card does not fetch its own. dismissible={false}: no ×, and
+// an earlier × does not hide it (a tapped value push opened the screen for it).
+const MyValueChangesCard = ({ owned, wishlist, isDarkMode, imageBase, diffText, dismissible = true }) => {
   const { t } = useTranslation();
   const [diff, setDiff] = useState(null);
   const [open, setOpen] = useState(false);
   const [dismissedAt, setDismissedAt] = useState(() => store?.getNumber(DISMISS_KEY) || 0);
 
   useEffect(() => {
+    if (diffText !== undefined) {
+      setDiff(readDiff(diffText));
+      return undefined;
+    }
     let alive = true;
     fetchValueChangesText({ maxAgeMs: CHECK_MS }).then((text) => {
       if (alive) setDiff(readDiff(text));
     });
     return () => { alive = false; };
-  }, []);
+  }, [diffText]);
 
   const rows = useMemo(() => myChanges(diff, owned, wishlist), [diff, owned, wishlist]);
-  if (!diff || !rows.length || dismissedAt === diff.at) return null;
+  if (!diff || !rows.length || (dismissible && dismissedAt === diff.at)) return null;
 
   const shown = open ? rows : rows.slice(0, SHOW);
   const text = isDarkMode ? '#f1f5f9' : '#0f172a';
@@ -57,10 +64,12 @@ const MyValueChangesCard = ({ owned, wishlist, isDarkMode, imageBase }) => {
         <Text style={[styles.title, { color: text }]} numberOfLines={1}>
           {t('value.my_changes_title', { defaultValue: 'Your pets that changed' })}
         </Text>
-        <TouchableOpacity onPress={dismiss} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          accessibilityLabel={t('value.my_changes_hide', { defaultValue: 'Hide until the next update' })}>
-          <Icon name="close" size={18} color={sub} />
-        </TouchableOpacity>
+        {dismissible && (
+          <TouchableOpacity onPress={dismiss} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityLabel={t('value.my_changes_hide', { defaultValue: 'Hide until the next update' })}>
+            <Icon name="close" size={18} color={sub} />
+          </TouchableOpacity>
+        )}
       </View>
 
       {shown.map((r) => {

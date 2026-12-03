@@ -1,6 +1,7 @@
 import {trackGrowthEvent} from './Helper/growthAnalytics';
 import { startCustomBadgeRegistry } from './Helper/customBadges';
 import { fetchCatalog, refreshCatalog, usableCatalog, withDeadline } from './Helper/catalogNetwork';
+import { FEED_CHECK_MS, feedVersion, versionedUrl, newerOnCdn, newestAt } from './Helper/feedFreshness';
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getApp, getApps, initializeApp } from '@react-native-firebase/app';
 import { getAuth, onAuthStateChanged, signOut, signInWithCredential, GoogleAuthProvider } from '@react-native-firebase/auth';
@@ -218,6 +219,9 @@ export const GlobalStateProvider = ({ children }) => {
 
   // ✅ Keep localState accessible via ref for memoized callbacks (avoids stale closures)
   const localStateRef = useRef(localState);
+  // fetchStockData: the run in flight, and when the CDN was last asked for newer values.
+  const stockFetchRef = useRef(null);
+  const lastFeedCheckRef = useRef(0);
   useEffect(() => {
     localStateRef.current = localState;
   }, [localState]);
@@ -1094,11 +1098,9 @@ export const GlobalStateProvider = ({ children }) => {
 
   // ✅ FIXED: Memoize fetchStockData to prevent contextValue from changing every render
   // This was causing ALL 80+ useGlobalState consumers to re-render on every cycle
-  const fetchStockData = useCallback(async (refresh) => {
+  const fetchStockDataOnce = useCallback(async (refresh, { checkNow = false } = {}) => {
     let catalogRefreshed = true;
     try {
-      setLoading(true);
-
       const ls = localStateRef.current;
       const now = Date.now();
 
@@ -1121,7 +1123,7 @@ export const GlobalStateProvider = ({ children }) => {
 
       // An explicit pull-to-refresh always goes to the network. Everything
       // else is served from the cached copy until the TTL expires.
-      const shouldFetch =
+      let shouldFetch =
         refresh ||
         isStale ||
         !ls.data ||
@@ -1129,17 +1131,34 @@ export const GlobalStateProvider = ({ children }) => {
         !usableCatalog(ls.ggData) ||
         !ls.imgurl;
 
+      // New values published since this phone saved its copy? (2026-12-03,
+      // Helper/feedFreshness.js). Two HEAD requests, at most every 30 min
+      // (app start, back to the app) or at once for a value push, so a
+      // values update shows the same day instead of after the 24 h TTL. The
+      // versions also key the download URL: the phone's HTTP cache keeps the
+      // bare URL for days (Bunny max-age 3 / 30 days) and could answer an
+      // old copy.
+      let versions = null;
+      if (!refresh && (shouldFetch || checkNow || now - lastFeedCheckRef.current > FEED_CHECK_MS)) {
+        lastFeedCheckRef.current = now;
+        versions = await Promise.all([
+          feedVersion(SOURCE_URL[VALUE_SOURCE.ELVEBREDD]),
+          feedVersion(SOURCE_URL[VALUE_SOURCE.GG]),
+        ]);
+        if (!shouldFetch && newerOnCdn(versions, lastFetched, ls.valuesSeenAt)) shouldFetch = true;
+      }
 
       if (shouldFetch) {
+        setLoading(true);
         // The cache-buster and `no-store` are for an EXPLICIT refresh only.
         // Applying them to every fetch made each request a unique URL, so the
         // CDN edge cache and the HTTP layer were both bypassed — no 304s, a
-        // full download every time. A normal fetch now uses the plain URL and
-        // the default cache, so an unchanged file costs a conditional request
-        // instead of 1.2 MB.
+        // full download every time. A normal fetch uses the version URL
+        // (one shared URL per upload, see above), or the plain URL when the
+        // version check failed.
         const bust = refresh ? `?cb=${Date.now()}` : '';
-        const elvebreddUrl = `${SOURCE_URL[VALUE_SOURCE.ELVEBREDD]}${bust}`;
-        const ggUrl = `${SOURCE_URL[VALUE_SOURCE.GG]}${bust}`;
+        const elvebreddUrl = bust ? `${SOURCE_URL[VALUE_SOURCE.ELVEBREDD]}${bust}` : versionedUrl(SOURCE_URL[VALUE_SOURCE.ELVEBREDD], versions?.[0]);
+        const ggUrl = bust ? `${SOURCE_URL[VALUE_SOURCE.GG]}${bust}` : versionedUrl(SOURCE_URL[VALUE_SOURCE.GG], versions?.[1]);
 
         const catalogStartedAt = Date.now();
         // A fresh install (no usable cache) retries a dropped CDN connection
@@ -1169,6 +1188,7 @@ export const GlobalStateProvider = ({ children }) => {
         // Do not mark a failed secondary feed fresh for another 24 hours.
         if (results.every(r => r.fresh)) {
           await updateLocalStateRef.current('fetchDataTime', now);
+          if (newestAt(versions)) await updateLocalStateRef.current('valuesSeenAt', newestAt(versions));
         }
 
         // 🔹 Fetch shared image_url only if missing (essentially static config)
@@ -1189,6 +1209,16 @@ export const GlobalStateProvider = ({ children }) => {
     return catalogRefreshed;
   }, [appdatabase]); // ✅ Stable — only changes if appdatabase changes (once)
 
+  // opts.checkNow: ask the CDN for newer values now, skipping the 30-min gap
+  // (a tapped "values updated" push). Calls while one runs share it.
+  const fetchStockData = useCallback((refresh, opts) => {
+    if (stockFetchRef.current && !refresh && !opts?.checkNow) return stockFetchRef.current;
+    const run = fetchStockDataOnce(refresh, opts);
+    stockFetchRef.current = run;
+    run.finally(() => { if (stockFetchRef.current === run) stockFetchRef.current = null; });
+    return run;
+  }, [fetchStockDataOnce]);
+
   // Runs once the MMKV catalogues have hydrated. Without that gate this
   // effect's idle callback was queued ahead of LocalGlobelStats' hydration
   // (child effects register first), so fetchStockData saw `data: null`,
@@ -1201,6 +1231,15 @@ export const GlobalStateProvider = ({ children }) => {
     });
 
     return () => cancelIdleCallback(id);
+  }, [fetchStockData, catalogHydrated]);
+
+  // Back to the app: newer values since the last check? (30-min gap inside.)
+  useEffect(() => {
+    if (!catalogHydrated) return undefined;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') fetchStockData();
+    });
+    return () => sub.remove();
   }, [fetchStockData, catalogHydrated]);
 
   const reload = useCallback(() => {

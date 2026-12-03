@@ -116,3 +116,57 @@ export const loadMonthChanges = async (names, catalog, { concurrency = 6 } = {})
     down: results.filter((r) => r.pct < 0).sort((p, q) => p.pct - q.pct),
   };
 };
+
+// ── Last value update (2026-12-03, features LOG "Value push opens what changed") ──
+// The latest Elvebredd publish, from its change list (check-diff-adoptme
+// .b-cdn.net/diff.json — the same update the "values updated" push names).
+// Each pet shows one price: regular, else neon, else mega, else the first
+// potion variant that moved, labelled ("Neon", "Mega FR"). `score` is a rank,
+// never a value. Same shape as Blox's valueUpdate.
+export const UPDATE_STALE_DAYS = 7;
+const BASE_KEYS = ['rvalue', 'value', 'nvalue', 'mvalue'];
+const VARIANT_KEY = /^([rnm]?)value(?: - (.+))?$/;
+
+export const variantOfKey = (key) => {
+  const m = VARIANT_KEY.exec(String(key || ''));
+  if (!m) return '';
+  const base = m[1] === 'n' ? 'Neon' : m[1] === 'm' ? 'Mega' : '';
+  const potion = { fly: 'F', ride: 'R', 'fly&ride': 'FR' }[m[2]] || '';
+  return [base, potion].filter(Boolean).join(' ');
+};
+
+const moved = (v) => {
+  const from = Number(v?.oldVal);
+  const to = Number(v?.newVal);
+  return from > 0 && to > 0 && from !== to ? { from, to } : null;
+};
+
+const roundPct = (x) => (Math.abs(x) < 1 ? Math.round(x * 10) / 10 : Math.round(x));
+
+export const latestUpdate = (raw, now = Date.now()) => {
+  let d = raw;
+  if (typeof raw === 'string') {
+    try { d = JSON.parse(raw); } catch (e) { d = null; }
+  }
+  const rows = [];
+  (Array.isArray(d?.changed) ? d.changed : []).forEach((it) => {
+    if (!it?.name) return;
+    const keys = [...BASE_KEYS, ...Object.keys(it).filter((k) => VARIANT_KEY.test(k) && !BASE_KEYS.includes(k))];
+    for (const key of keys) {
+      const m = moved(it[key]);
+      if (!m) continue;
+      const pct = roundPct(((m.to - m.from) / m.from) * 100);
+      if (pct !== 0) rows.push({ name: it.name, image: it.image, type: it.type, variant: variantOfKey(key), ...m, pct });
+      return;
+    }
+  });
+  const at = Date.parse(d?.meta?.generatedAt || '') || 0;
+  const days = at ? Math.max(0, Math.floor((now - at) / 86400000)) : null;
+  return {
+    at,
+    days,
+    stale: days != null && days > UPDATE_STALE_DAYS,
+    up: rows.filter((r) => r.pct > 0).sort((p, q) => q.pct - p.pct),
+    down: rows.filter((r) => r.pct < 0).sort((p, q) => p.pct - q.pct),
+  };
+};

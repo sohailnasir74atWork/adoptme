@@ -7,6 +7,13 @@
  *   trades this week + fair share · values this month (up/down) · most wanted
  *   (wishlists) · asked for in trades (20+) · hard / easy to find.
  * Pro keeps: "Check any pet", all value changes, and the full lists.
+ *
+ * 2026-12-03 (features LOG "Value push opens what changed"): a tapped
+ * "values updated" push opens this screen (params fromPush, pushAt). On top,
+ * the player's own pets that changed (MyValueChangesCard), then "Last value
+ * update" — the publish the push was about (diff.json). From a push, the
+ * diff is fetched past every cache and the values are checked for a newer
+ * upload (GlobelStats fetchStockData checkNow), once per tap.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -24,8 +31,11 @@ import { trackGrowthEvent } from '../Helper/growthAnalytics';
 import { loadItemHistory } from '../Helper/valueHistoryHelper';
 import {
   FREE_ROWS, FREE_VALUE_ROWS, MIN_TRADES, fairPct, mostWanted, askedInTrades, hardToFind, easyToFind,
-  petMarket, valueCandidates, loadMonthChanges, changeOverDays,
+  petMarket, valueCandidates, loadMonthChanges, changeOverDays, latestUpdate,
 } from './marketData';
+import { fetchValueChangesText } from '../Helper/analyticsDataHelper';
+import MyValueChangesCard from '../ValuesScreen/MyValueChangesCard';
+import { showValue } from '../Helper/myValueChanges';
 import { isMatch } from '../Helper/searchHelper';
 
 let cache;
@@ -88,8 +98,10 @@ const MoreButton = ({ label, locked, onPress, s }) => (
   </TouchableOpacity>
 );
 
-const AnalyticsScreen = ({ navigation }) => {
-  const { theme, single_offer_wall } = useGlobalState();
+const DIFF_CHECK_MS = 15 * 60 * 1000; // same as MyValueChangesCard; 304 when unchanged
+
+const AnalyticsScreen = ({ navigation, route }) => {
+  const { theme, single_offer_wall, fetchStockData } = useGlobalState();
   const { localState } = useLocalState();
   const { t } = useTranslation();
   const isDark = theme === 'dark';
@@ -108,6 +120,9 @@ const AnalyticsScreen = ({ navigation }) => {
   const [offer, setOffer] = useState({ visible: false, trigger: null });
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState(null); // Check any pet result
+  const [diffText, setDiffText] = useState(undefined); // undefined = not loaded yet
+  const [updTab, setUpdTab] = useState('up');
+  const pushAt = route?.params?.fromPush ? route?.params?.pushAt || 1 : 0;
 
   const catalog = useMemo(() => parseCatalog(localState.data), [localState.data]);
   // Some lists (wishlists) carry no image; fall back to the catalogue row by name.
@@ -167,10 +182,22 @@ const AnalyticsScreen = ({ navigation }) => {
     return () => { live = false; };
   }, [fetchAnalytics, fetchMonth]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Last value update. A value push (pushAt changes on every tap) loads it
+  // fresh and asks GlobelStats for newer values once.
+  useEffect(() => {
+    let live = true;
+    if (pushAt) fetchStockData?.(false, { checkNow: true });
+    fetchValueChangesText(pushAt ? { fresh: true } : { maxAgeMs: DIFF_CHECK_MS })
+      .then((text) => { if (live) setDiffText(text || null); });
+    if (pushAt) trackGrowthEvent('market_open_push', {});
+    return () => { live = false; };
+  }, [pushAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onRefresh = async () => {
     setRefreshing(true);
     const a = await fetchAnalytics(true);
-    await fetchMonth(a, true);
+    const [, text] = await Promise.all([fetchMonth(a, true), fetchValueChangesText({ maxAgeMs: 0 })]);
+    if (text) setDiffText(text);
     setRefreshing(false);
   };
 
@@ -209,6 +236,13 @@ const AnalyticsScreen = ({ navigation }) => {
   const hard = useMemo(() => hardToFind(analytics), [analytics]);
   const easy = useMemo(() => easyToFind(analytics), [analytics]);
   const vals = (valTab === 'up' ? month?.up : month?.down) || [];
+  const upd = useMemo(() => latestUpdate(diffText), [diffText]);
+  const updRows = updTab === 'up' ? upd.up : upd.down;
+  const updDate = upd.days == null ? '' : upd.days === 0
+    ? t('market.update_today', { defaultValue: 'Today' })
+    : t('market.update_days', { defaultValue: '{{n}} days ago', n: upd.days });
+  const ownedPets = Array.isArray(localState?.ownedPets) ? localState.ownedPets : null;
+  const wishlistPets = Array.isArray(localState?.wishlistPets) ? localState.wishlistPets : null;
   const fair = fairPct(analytics?.statusDistribution);
   const find = findTab === 'hard' ? hard : easy;
 
@@ -219,6 +253,11 @@ const AnalyticsScreen = ({ navigation }) => {
   return (
     <View style={s.screen}>
       <ScrollView contentContainerStyle={s.pad} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+        {/* The player's own pets in the last update (nothing when none moved) */}
+        {diffText !== undefined && (
+          <MyValueChangesCard owned={ownedPets} wishlist={wishlistPets} isDarkMode={isDark}
+            imageBase={localState?.imgurl} diffText={diffText} dismissible={false} />
+        )}
         {!analytics ? (
           <View style={s.card}><Text style={s.sub}>{t('market.no_data')}</Text></View>
         ) : (
@@ -265,6 +304,32 @@ const AnalyticsScreen = ({ navigation }) => {
                   </Text>
                 )}
                 <Text style={s.sub}>{t('market.pet_counts', picked.market)}</Text>
+              </View>
+            )}
+
+            {/* Last value update (diff.json): what the "values updated" push was about */}
+            {(upd.up.length > 0 || upd.down.length > 0) && (
+              <View style={s.card}>
+                <View style={s.cardHead}>
+                  <Text style={s.cardTitle}>{t('market.value_update', { defaultValue: 'Last value update' })}</Text>
+                  {!!updDate && <Text style={[s.cardTag, upd.stale && { color: DOWN }]}>{updDate}</Text>}
+                </View>
+                {upd.stale && <Text style={s.sub}>{t('market.update_old', { defaultValue: 'No value changes since then. Values are still current.' })}</Text>}
+                <Segment s={s} value={updTab} onChange={setUpdTab} options={[
+                  { key: 'up', label: `${t('market.went_up')} (${upd.up.length})` },
+                  { key: 'down', label: `${t('market.went_down')} (${upd.down.length})` },
+                ]} />
+                {updRows.length === 0 ? (
+                  <Text style={s.sub}>{t('market.no_changes')}</Text>
+                ) : (open.update ? updRows : updRows.slice(0, FREE_VALUE_ROWS)).map((x) => (
+                  <Row key={`${x.type}|${x.name}`} name={x.variant ? `${x.name} · ${x.variant}` : x.name} image={x.image} imgUrl={imgUrl} s={s}
+                    right={`${showValue(x.from)} → ${showValue(x.to)}  ${x.pct > 0 ? '▲' : '▼'}${Math.abs(x.pct)}%`}
+                    rightColor={x.pct > 0 ? UP : DOWN} />
+                ))}
+                {updRows.length > FREE_VALUE_ROWS && (
+                  <MoreButton s={s} locked={!isPro} onPress={() => lockOr('analytics_all_movers', 'update')}
+                    label={open.update ? t('market.show_less') : t('market.see_all_changes', { n: upd.up.length + upd.down.length })} />
+                )}
               </View>
             )}
 

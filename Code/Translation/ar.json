@@ -112,6 +112,10 @@
     },
     "market": {
         "title": "السوق",
+        "value_update": "آخر تحديث للقيم",
+        "update_today": "اليوم",
+        "update_days": "قبل {{n}} أيام",
+        "update_old": "لا تغييرات منذ ذلك الحين. القيم ما زالت حالية.",
         "updated_now": "تم التحديث الآن",
         "updated_hours": "تم التحديث قبل {{n}} س",
         "updated_days": "تم التحديث قبل {{n}} أيام",

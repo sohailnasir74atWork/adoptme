@@ -32,6 +32,11 @@ const inChatStack = (screen) => ({
 
 export function targetForPushData(data) {
   if (!data || typeof data !== 'object') return null;
+  // "Values updated" (DataFetching/publish-all lib/notify.js, 2026-12-03):
+  // the Market screen with what changed in that update, the player's own
+  // pets first, and fresh values (AnalyticsScreen `fromPush`). The payload
+  // keeps route 'ValueScreen', which builds before this still open.
+  if (data.type === 'values_update') return { name: 'ValueChanges', params: { fromPush: true, pushAt: Date.now() } };
   if (typeof data.route === 'string' && data.route) return { route: data.route };
 
   // Comment / reaction on a post: the Feed tab with that post pinned on top;

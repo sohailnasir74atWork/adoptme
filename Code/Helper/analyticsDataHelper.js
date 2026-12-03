@@ -52,15 +52,20 @@ let _inflight = null;
 // failure it returns whatever copy is cached (or null).
 const CHANGES_ETAG_KEY = 'value_changes_etag';
 let _changesInflight = null;
-export const fetchValueChangesText = async ({ maxAgeMs = CACHE_DURATION_MS } = {}) => {
+// fresh: a tapped "values updated" push (2026-12-03) — skip the cache and use
+// a one-off URL, so neither the CDN edge nor the phone can answer with the
+// copy from before the publish (the 15-min bucket URL may have been cached
+// at the edge minutes before it). Still conditional: 304 when unchanged.
+export const fetchValueChangesText = async ({ maxAgeMs = CACHE_DURATION_MS, fresh = false } = {}) => {
     const cached = analyticsCache.getString(CHANGES_CACHE_KEY) || null;
     const ts = analyticsCache.getNumber(CHANGES_TS_KEY);
-    if (cached && ts && Date.now() - ts < maxAgeMs) return cached;
-    if (_changesInflight) return _changesInflight;
+    if (!fresh && cached && ts && Date.now() - ts < maxAgeMs) return cached;
+    if (_changesInflight && !fresh) return _changesInflight;
     _changesInflight = (async () => {
         try {
             const etag = cached ? analyticsCache.getString(CHANGES_ETAG_KEY) : null;
-            const res = await fetch(`${VALUE_CHANGES_CDN_URL}?v=${Math.floor(Date.now() / 900000)}`, {
+            const query = fresh ? `f=${Date.now()}` : `v=${Math.floor(Date.now() / 900000)}`;
+            const res = await fetch(`${VALUE_CHANGES_CDN_URL}?${query}`, {
                 headers: etag ? { 'If-None-Match': etag } : {},
             });
             if (res.status === 304 && cached) {

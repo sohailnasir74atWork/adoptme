@@ -374,6 +374,9 @@ function App() {
           />
 
           <Stack.Screen name="Analytics" options={{ title: t('nav.market_analytics'), ...headerOptions }} getComponent={() => require('./Code/Analytics/AnalyticsScreen').default} />
+          {/* "What changed" (2026-12-03): the Market screen, own pets that changed + the last value update on top.
+              Same route name in all three apps; the value push opens it ({ fromPush, pushAt }), other callers pass no params. */}
+          <Stack.Screen name="ValueChanges" options={{ title: t('nav.market_analytics'), ...headerOptions }} getComponent={() => require('./Code/Analytics/AnalyticsScreen').default} />
           {/* Neon & Mega Planner replaced the Pet Tracker (PetTracker / GrindDetail) 2026-11-27 */}
           <Stack.Screen name="NeonPlanner" options={{ headerShown: false }} getComponent={() => require('./Code/NeonPlanner/NeonPlannerScreen').default} />
           <Stack.Screen name="NeonGoal" options={{ headerShown: false }} getComponent={() => require('./Code/NeonPlanner/NeonGoalScreen').default} />

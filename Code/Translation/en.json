@@ -112,6 +112,10 @@
     },
     "market": {
         "title": "Market",
+        "value_update": "Last value update",
+        "update_today": "Today",
+        "update_days": "{{n}} days ago",
+        "update_old": "No value changes since then. Values are still current.",
         "updated_now": "Updated just now",
         "updated_hours": "Updated {{n}} h ago",
         "updated_days": "Updated {{n}} days ago",

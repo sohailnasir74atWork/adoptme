@@ -145,7 +145,11 @@
     "want_offer": "원함 {{want}} · 제안 {{offer}}",
     "offered_n": "제안 {{n}}건",
     "see_full": "전체 목록 보기",
-    "footer": "가치: 팀이 확인한 우리 가치표. 트레이드: 이번 주 앱 게시글 {{n}}개. 트레이드 20건 미만 펫은 제외해요."
+    "footer": "가치: 팀이 확인한 우리 가치표. 트레이드: 이번 주 앱 게시글 {{n}}개. 트레이드 20건 미만 펫은 제외해요.",
+    "value_update": "최근 가치 업데이트",
+    "update_today": "오늘",
+    "update_days": "{{n}}일 전",
+    "update_old": "그 이후로 가치 변동이 없어요. 지금 가치가 최신이에요."
   },
   "community_wp": {
     "tab_official": "공식",

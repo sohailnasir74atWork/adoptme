@@ -112,6 +112,10 @@
     },
     "market": {
         "title": "Markt",
+        "value_update": "Letztes Werte-Update",
+        "update_today": "Heute",
+        "update_days": "Vor {{n}} Tagen",
+        "update_old": "Seitdem keine Wertänderungen. Die Werte sind aktuell.",
         "updated_now": "Gerade aktualisiert",
         "updated_hours": "Vor {{n}} Std. aktualisiert",
         "updated_days": "Vor {{n}} Tagen aktualisiert",

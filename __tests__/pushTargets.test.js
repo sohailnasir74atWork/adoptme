@@ -11,7 +11,6 @@ const feed = (params) => ({
 
 describe('push → screen', () => {
   test.each([
-    ['values update', { type: 'values_update', route: 'ValueScreen' }, 'ValueScreen'],
     ['trade match', { type: 'trade_match', route: 'TradeMatch', petKey: 'p', fromUid: 'u' }, 'TradeMatch'],
     ['birthday', { type: 'birthday', route: 'Birthdays' }, 'Birthdays'],
     ['squad', { type: 'squad', kind: 'joined', route: 'Squad' }, 'Squad'],
@@ -19,6 +18,11 @@ describe('push → screen', () => {
     ['news', { type: 'news', route: 'News' }, 'News'],
   ])('%s keeps its route', (_, data, route) => {
     expect(targetForPushData(data)).toEqual({ route });
+  });
+
+  test('values update → Market screen with the changes (route kept for old builds)', () => {
+    expect(targetForPushData({ type: 'values_update', route: 'ValueScreen' }))
+      .toEqual({ name: 'ValueChanges', params: { fromPush: true, pushAt: expect.any(Number) } });
   });
 
   test('post comment → feed, post pinned, comments open', () => {
