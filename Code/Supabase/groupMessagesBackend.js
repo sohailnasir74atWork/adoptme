@@ -20,6 +20,7 @@
 // isCreator).
 
 import { supabase } from './client';
+import { openResilientChannel } from './resilientChannel';
 import { uuidv4 } from './uuid';
 import { uniqueTopic } from './chatBackend';
 
@@ -166,10 +167,10 @@ export async function loadGroupMessagesSince(groupId, since = null, { limit = 20
 export function subscribeToGroupMessages(groupId, { onInsert, onUpdate, onDelete, onStatus } = {}) {
   if (!groupId) return () => {};
 
-  const channel = supabase
-    // Unique topic: a fixed one handed a still-closing channel back when the
-    // group was refocused quickly, leaving it with no live messages.
-    .channel(uniqueTopic(`group-messages:${groupId}`))
+  // Unique topic: a fixed one handed a still-closing channel back when the
+  // group was refocused quickly, leaving it with no live messages.
+  // Rejoins by itself when Realtime drops the subscription (resilientChannel.js).
+  return openResilientChannel({ topic: () => uniqueTopic(`group-messages:${groupId}`), label: 'groupMessages', onStatus, bind: (ch) => ch
     // ONE binding for all events (2026-09) — see privateMessagesBackend for why.
     .on(
       'postgres_changes',
@@ -187,10 +188,7 @@ export function subscribeToGroupMessages(groupId, { onInsert, onUpdate, onDelete
           console.warn('[groupMessagesBackend] realtime handler failed:', e?.message);
         }
       },
-    )
-    .subscribe((status, err) => { onStatus?.(status, err); });
-
-  return () => { try { supabase.removeChannel(channel); } catch {} };
+    ) });
 }
 
 // =====================================================================

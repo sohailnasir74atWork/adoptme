@@ -269,7 +269,7 @@ const PrivateChatScreen = ({ route, bannedUsers, isDrawerVisible, setIsDrawerVis
   const isChatUnavailable = !!chatBlockedBy;
 
   // Safe chat — 'me' | 'them' | 'both' | null. Turns on as soon as EITHER
-  // participant is under 9, and then applies to BOTH of them: vetted
+  // participant is under 13, and then applies to BOTH of them: vetted
   // templates only, no free text, no photos. The partner's side comes from
   // the server (their DOB is private) and rides along on the availability
   // read, so this costs no extra round trip. See Helper/ageGate.js; the
@@ -764,7 +764,7 @@ const PrivateChatScreen = ({ route, bannedUsers, isDrawerVisible, setIsDrawerVis
       return;
     }
 
-    // Safe chat (either side under 9): photos are out, and any text must be
+    // Safe chat (either side under 13): photos are out, and any text must be
     // an exact vetted template or the sender's own saved game ID. The input
     // renders no keyboard in this mode, so reaching here with free text means
     // a stale screen — the partner's age arrived after this view mounted.

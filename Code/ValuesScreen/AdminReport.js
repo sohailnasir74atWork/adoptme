@@ -33,6 +33,7 @@ import {
   fetchReportsPage, setReportStatus, deleteReport, fetchLegacyFeedbackPage, deleteLegacyFeedback,
 } from '../Reports/reportsApi';
 import { fetchReview, canRemoveReview, canDeleteReviews, deleteReviewAndSummary } from '../Helper/reviewModeration';
+import { staffActorOf } from '../Helper/modSteps';
 
 const PAGE = 40;
 const ACCENT = '#7C3AED';
@@ -366,7 +367,10 @@ const AdminReportsInbox = () => {
         style: 'destructive',
         onPress: async () => {
           try {
-            await deleteReviewAndSummary(firestoreDB, { id: review.id, toUserId: review.toUserId || r.reviewedUserId, rating: review.rating });
+            await deleteReviewAndSummary(firestoreDB, {
+              id: review.id, toUserId: review.toUserId || r.reviewedUserId, rating: review.rating,
+              fromUserId: review.fromUserId || null, actor: staffActorOf(user, isAdmin),
+            });
           } catch (e) {
             showErrorMessage('Could not remove the review', e?.message);
             return;
@@ -377,7 +381,7 @@ const AdminReportsInbox = () => {
         },
       },
     ]);
-  }, [appdatabase, firestoreDB, isAdmin, user?.isModerator]);
+  }, [appdatabase, firestoreDB, isAdmin, user]);
 
   const renderReport = useCallback(({ item }) => (
     <ReportCard r={item} c={c} firestoreDB={firestoreDB} onOpenProfile={openProfile} onCopy={copy} onView={setViewer} onToggleDone={toggleDone} onDelete={confirmDelete} onRemoveReview={canDeleteReviews({ isAdmin }) ? removeReview : undefined} />

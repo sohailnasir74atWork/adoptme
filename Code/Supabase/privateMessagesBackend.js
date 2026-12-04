@@ -17,6 +17,7 @@
 // so the screen swap is a transport change, not a render rewrite.
 
 import { supabase } from './client';
+import { openResilientChannel } from './resilientChannel';
 import { uuidv4 } from './uuid';
 import { uniqueTopic } from './chatBackend';
 import { isTradeOffer } from '../CounterOffer/counterOffer';
@@ -215,8 +216,8 @@ export function subscribeToPrivateMessages(chatId, { onInsert, onUpdate, onDelet
 
   // Unique topic: reopening a chat right after leaving it used to get the
   // still-closing channel back, and never received a live message.
-  const channel = supabase
-    .channel(uniqueTopic(`pvt-messages:${chatId}`))
+  // Rejoins by itself when Realtime drops the subscription (resilientChannel.js).
+  return openResilientChannel({ topic: () => uniqueTopic(`pvt-messages:${chatId}`), label: 'privateMessages', onStatus, bind: (ch) => ch
     // ONE binding for all events (2026-09): each `.on('postgres_changes')` is a
     // separate server-side subscription evaluated per change — same deliveries,
     // a third of the DB work. Callbacks unchanged, dispatched on eventType.
@@ -236,10 +237,7 @@ export function subscribeToPrivateMessages(chatId, { onInsert, onUpdate, onDelet
           console.warn('[privateMessagesBackend] realtime handler failed:', e?.message);
         }
       },
-    )
-    .subscribe((status, err) => { onStatus?.(status, err); });
-
-  return () => { try { supabase.removeChannel(channel); } catch {} };
+    ) });
 }
 
 // =====================================================================

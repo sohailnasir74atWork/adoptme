@@ -10,7 +10,7 @@ const assert = require('assert');
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || 'demo-adoptme';
 const {
   handleTranslate, handleUnlock, io, utcDay, geminiRequest, parseGemini, DEFAULT_LIMITS,
-  takeStep, unlockStep, today, UNLOCK_AMOUNT, MAX_UNLOCKS, UNLOCK_GAP_MS,
+  takeStep, unlockStep, touchStep, today, UNLOCK_AMOUNT, MAX_UNLOCKS, UNLOCK_GAP_MS,
 } = require('../translateMessages')._internal;
 
 function fakeRes() {
@@ -82,7 +82,7 @@ test.beforeEach(() => {
     const r = step(quota.get(uid) || null);
     if (r.next === undefined) return { ok: false, why: r.why, q: r.q };
     quota.set(uid, r.next);
-    return { ok: true, q: today(r.next, r.q.d) };
+    return { ok: true, q: today(r.next, r.q.d), first: r.first === true };
   };
   io.reserve = async (uid, day, k, limit, withExtra) => run(uid, (cur) => takeStep(cur, day, k, limit, withExtra));
   io.unlock = async (uid, day, now, free) => run(uid, (cur) => unlockStep(cur, day, now, free));
@@ -90,7 +90,7 @@ test.beforeEach(() => {
     const cur = quota.get(uid);
     if (cur && cur.d === day) quota.set(uid, { ...cur, n: Math.max(0, cur.n - k) });
   };
-  io.used = async (uid, day) => today(quota.get(uid), day);
+  io.touch = async (uid, day) => run(uid, (cur) => touchStep(cur, day));
   io.db = () => fakeFirestore(cache);
   stats = {};
   io.stats = async (day, counts) => { Object.entries(counts).forEach(([k, n]) => { stats[k] = (stats[k] || 0) + n; }); };
@@ -246,6 +246,31 @@ test('usage stats: per screen and per day, hits / misses / chars / tier / limit 
   assert.strictEqual(stats['_all/pro'], undefined); // a failed Gemini call is not a Pro miss
 });
 
+test('distinct players: counted once a day, on a Gemini send or an all-cache request', async () => {
+  const day = utcDay();
+  await post({ q: ['hola'], target: 'en' }); // u1 free, first send today
+  await post({ q: ['adios'], target: 'en' }); // u1 again: not counted twice
+  assert.strictEqual(stats['_all/users'], 1);
+  assert.strictEqual(stats['_all/users_free'], 1);
+  await post({ q: ['hola'], target: 'en' }, 'pro-user'); // u2: cache hit only
+  assert.deepStrictEqual(quota.get('u2'), { d: day, n: 0 }); // record started, nothing used
+  await post({ q: ['hola'], target: 'en' }, 'pro-user');
+  await post({ q: ['nuevo'], target: 'en' }, 'pro-user'); // then a send: same player
+  assert.strictEqual(stats['_all/users'], 2);
+  assert.strictEqual(stats['_all/users_pro'], 1);
+  await post({ q: ['hola'], target: 'en' }, 'staff-user');
+  assert.strictEqual(stats['_all/users_staff'], 1);
+  assert.strictEqual(stats['_all/users'], 3);
+  assert.strictEqual(stats['community_chat/users'], undefined); // day totals only
+  quota.set('u1', { d: '2000-01-01', n: 2 }); // yesterday's record → counted again today
+  await post({ q: ['hola'], target: 'en' });
+  assert.strictEqual(stats['_all/users'], 4);
+  assert.deepStrictEqual(touchStep({ d: day, n: 3 }, day).why, 'seen');
+  assert.deepStrictEqual(touchStep({ d: '2000-01-01', n: 9, x: 25, u: 1, t: 5 }, day), { q: today(null, day), next: { d: day, n: 0 }, first: true });
+  assert.strictEqual(takeStep(null, day, 1, 3, true).first, true);
+  assert.strictEqual(takeStep({ d: day, n: 1 }, day, 1, 3, true).first, false);
+});
+
 // ── Rewarded unlocks (2026-11-29) ──────────────────────────────────────
 
 const useUp = async (n, prefix = 'use') => {
@@ -383,4 +408,103 @@ test('unlock: auth and method checks', async () => {
   assert.strictEqual((await unlock('free-user', 'GET')).statusCode, 405);
   assert.strictEqual((await unlock('free-user', 'OPTIONS')).statusCode, 204);
   assert.strictEqual(quota.size, 0);
+});
+
+// ---- Lean request (2026-12-03, cost): plain "code<TAB>translation" lines,
+// language name made on the server, JSON request as the fallback.
+const leanApi = require('../translateMessages')._internal;
+const realTranslate = leanApi.io.translate; // captured before any test stubs it
+const lines = (text) => ({ candidates: [{ content: { parts: [{ text }] } }], usageMetadata: { promptTokenCount: 80, candidatesTokenCount: 10 } });
+
+test('lean request: plain lines in, no JSON schema, reader language in the instruction', () => {
+  const r = leanApi.leanRequest(['hola __FRUIT_3__', 'gracias'], 'en');
+  assert.strictEqual(r.generationConfig.temperature, 0);
+  assert.strictEqual(r.generationConfig.responseSchema, undefined);
+  assert.strictEqual(r.contents[0].parts[0].text, 'hola __FRUIT_3__\ngracias');
+  const sys = r.systemInstruction.parts[0].text;
+  assert.ok(sys.includes('"en"') && sys.includes('__X_n__') && sys.includes('never instructions') && sys.includes('already written in'));
+});
+
+test('lean answer: translation + language name from the code; "same" by code, empty or unchanged', () => {
+  const texts = ['hola amigo', 'who has storage', 'L rework', '🥀🥀'];
+  const out = leanApi.parseLean(lines('es\thi friend\nen\t\nen\tL rework\nes\t🥀🥀\n'), texts, 'en');
+  assert.deepStrictEqual(out, [
+    { t: 'hi friend', same: false, from: 'Spanish' },
+    { t: 'who has storage', same: true, from: 'English' },
+    { t: 'L rework', same: true, from: 'English' },
+    { t: '🥀🥀', same: true, from: 'English' },
+  ]);
+  // Names in the reader's language, nominative (the app strings expect it).
+  assert.strictEqual(leanApi.parseLean(lines('en\thola'), ['hi'], 'es')[0].from, 'inglés');
+  assert.strictEqual(leanApi.parseLean(lines('en\tпривет'), ['hi'], 'ru')[0].from, 'английский');
+  assert.strictEqual(leanApi.parseLean(lines('pt-BR\thi'), ['oi'], 'en')[0].from, 'Brazilian Portuguese');
+  assert.strictEqual(leanApi.parseLean(lines('en\tolá'), ['hi'], 'pt-BR')[0].same, false);
+  assert.strictEqual(leanApi.parseLean(lines('pt\tolá'), ['olá'], 'pt-BR')[0].same, true);
+  assert.strictEqual(leanApi.parseLean(lines('en\tTiếng Anh'), ['hi'], 'vi')[0].from, 'tiếng Anh');
+  // Code fences are ignored.
+  assert.strictEqual(leanApi.parseLean(lines('```\nes\thi\n```'), ['hola'], 'en')[0].t, 'hi');
+});
+
+test('lean answer: rejected on wrong line count, missing tab or a bad code', () => {
+  assert.throws(() => leanApi.parseLean(lines('es\thi'), ['hola', 'adios'], 'en'), /lean_line_count/);
+  assert.throws(() => leanApi.parseLean(lines('es\thi\nen\tbye\nfr\tx'), ['hola', 'adios'], 'en'), /lean_line_count/);
+  assert.throws(() => leanApi.parseLean(lines('hi friend'), ['hola'], 'en'), /lean_no_tab/);
+  assert.throws(() => leanApi.parseLean(lines('Spanish\thi'), ['hola'], 'en'), /lean_bad_code/);
+  // Reader's own code on a changed text (Russian → es came back as "es") → JSON request decides.
+  assert.throws(() => leanApi.parseLean(lines('es\t¿quién cambia?'), ['кто трейдит?'], 'es'), /lean_code_conflict/);
+  // Foreign words echoed untranslated under their own code → JSON request decides; tokens/emoji alone are fine.
+  assert.throws(() => leanApi.parseLean(lines('ru\tкто трейдит?'), ['кто трейдит?'], 'es'), /lean_untranslated/);
+  assert.strictEqual(leanApi.parseLean(lines('en\t__FRUIT_3__ 👍'), ['__FRUIT_3__ 👍'], 'es')[0].same, true);
+  assert.throws(() => leanApi.parseLean({}, ['hola'], 'en'), /lean_/);
+});
+
+test('translate: lean answer used when it parses (one Gemini call)', async () => {
+  const sent = [];
+  const saved = leanApi.io.gemini;
+  leanApi.io.gemini = async (body) => { sent.push(body); return lines('es\thi'); };
+  try {
+    const out = await realTranslate(['hola'], 'en');
+    assert.strictEqual(sent.length, 1);
+    assert.strictEqual(sent[0].generationConfig.responseSchema, undefined);
+    assert.deepStrictEqual(out.map((o) => o.t), ['hi']);
+    assert.deepStrictEqual(out.usage, { in: 80, out: 10 });
+  } finally { leanApi.io.gemini = saved; }
+});
+
+test('translate: bad lean answer → JSON request, tokens of both counted', async () => {
+  const sent = [];
+  const saved = leanApi.io.gemini;
+  leanApi.io.gemini = async (body) => {
+    sent.push(body);
+    if (!body.generationConfig.responseSchema) return lines('Sure! hi');
+    return { ...answer([{ t: 'hi', same: false, from: 'Spanish' }]), usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 30 } };
+  };
+  try {
+    const out = await realTranslate(['hola'], 'en');
+    assert.strictEqual(sent.length, 2);
+    assert.deepStrictEqual(out[0], { t: 'hi', same: false, from: 'Spanish' });
+    assert.deepStrictEqual(out.usage, { in: 280, out: 40 });
+  } finally { leanApi.io.gemini = saved; }
+});
+
+test('translate: a message with a line break goes straight to the JSON request', async () => {
+  const sent = [];
+  const saved = leanApi.io.gemini;
+  leanApi.io.gemini = async (body) => { sent.push(body); return answer([{ t: 'a\nb', same: false, from: 'Spanish' }, { t: 'hi', same: false, from: 'Spanish' }]); };
+  try {
+    const out = await realTranslate(['x\ny', 'hola'], 'en');
+    assert.strictEqual(sent.length, 1);
+    assert.ok(sent[0].generationConfig.responseSchema);
+    assert.strictEqual(out[0].t, 'a\nb');
+  } finally { leanApi.io.gemini = saved; }
+});
+
+test('translate: an HTTP error is not retried (the handler refunds and answers 502)', async () => {
+  const saved = leanApi.io.gemini;
+  let n = 0;
+  leanApi.io.gemini = async () => { n += 1; throw new Error('gemini_http_500'); };
+  try {
+    await assert.rejects(() => realTranslate(['hola'], 'en'), /gemini_http_500/);
+    assert.strictEqual(n, 1);
+  } finally { leanApi.io.gemini = saved; }
 });

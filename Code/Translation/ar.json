@@ -2088,6 +2088,7 @@
         "report_count_other": "{{count}} بلاغ"
     },
     "home_tab": {
+        "find_players": "ابحث عن لاعبين",
         "action_planner": "النيون",
         "action_scanner": "الماسح",
         "action_my_stuff": "أغراضي",
@@ -4339,6 +4340,7 @@
         "wish_count_other": "🎂 {{count}} تهنئة",
         "wished": "تم الإرسال",
         "wish": "هنّئ",
+        "chat": "دردشة",
         "tomorrow": "غدًا",
         "in_days_zero": "اليوم",
         "in_days_one": "بعد يوم واحد",
@@ -5397,5 +5399,13 @@
         "keep_editing": "متابعة التعديل",
         "error_title": "عذرًا",
         "save_failed": "تعذّر حفظ التعديل. تم الاحتفاظ بالصورة الأصلية."
+    },
+    "pro_nudge": {
+        "go_pro": "اشترك في Pro",
+        "ad_close_title": "تعبت من الإعلانات؟",
+        "ad_close_body": "Pro يزيل كل الإعلانات.",
+        "trade_title": "تريد عروضًا أكثر؟",
+        "trade_body": "Pro يضع تبادلك في الأعلى لمدة 12 ساعة.",
+        "calc_chip": "أي من هذه الحيوانات قيمتها ترتفع؟"
     }
 }

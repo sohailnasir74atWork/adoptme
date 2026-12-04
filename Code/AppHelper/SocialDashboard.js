@@ -15,7 +15,7 @@ import { warmProfileCache, getCachedProfile } from '../Helper/profileCache';
 import { getRobloxBatch, getIdentity, getRoblox, searchIdentityByName } from '../Supabase/userBackend';
 import { collection, getDocs, query as firestoreQuery, where } from '@react-native-firebase/firestore';
 import { useGlobalState } from '../GlobelStats';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import ProfileBottomDrawer from '../ChatScreen/GroupChat/BottomDrawer';
 import FramedAvatar from '../ChatScreen/GroupChat/FramedAvatar';
@@ -84,7 +84,11 @@ const SocialDashboard = () => {
     const db = useMemo(() => appdatabase || getDatabase(), [appdatabase]);
 
     // Tabs: 'friends' or 'search'
-    const [activeTab, setActiveTab] = useState('friends');
+    // The Home "Find players" button opens straight on the search tab with
+    // the keyboard up (2026-12-03).
+    const route = useRoute();
+    const openedForSearch = route?.params?.initialTab === 'search';
+    const [activeTab, setActiveTab] = useState(openedForSearch ? 'search' : 'friends');
 
     // ✅ Refs for preventing duplicate fetches
     const friendIdsCacheRef = useRef('');
@@ -374,6 +378,8 @@ const SocialDashboard = () => {
     const handleSearch = useCallback(async () => {
         const raw = searchQuery.trim();
         if (!raw) return;
+        // Cost guard (2026-12-03): 1-letter name searches find nothing useful.
+        if (raw.length < 2 && !looksLikeUserId(raw)) return;
 
         setLoadingSearch(true);
         setHasSearched(true);
@@ -600,6 +606,7 @@ const SocialDashboard = () => {
                             style={[styles.searchInput, { backgroundColor: isDark ? '#1C1C1E' : '#FFF', color: isDark ? '#FFF' : '#000' }]}
                             returnKeyType="search"
                             onSubmitEditing={handleSearch}
+                            autoFocus={openedForSearch}
                         />
                         <TouchableOpacity onPress={handleSearch} style={styles.searchBtn}>
                             <Ionicons name="search" size={20} color="#FFF" />

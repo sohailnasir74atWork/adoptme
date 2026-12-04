@@ -15,6 +15,11 @@
  *
  * A wish is one tap: the button spins while the request is in flight, and
  * other buttons can be tapped meanwhile; each wish is sent on its own.
+ *
+ * 💬 (2026-12-03, port of Blox): one tap opens a private chat with a birthday
+ * player (today's rows) or a wisher ("Wishes for you"; sender uid from
+ * supabase/069). Data already loaded; PrivateChat keeps its block, safe-chat
+ * and ban rules.
  */
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -99,7 +104,7 @@ const Placeholder = ({ c, isDark, rows = 0 }) => {
 };
 
 /** One player. Re-renders only when its own row, wish state or theme changes. */
-const BirthdayRow = memo(({ b, kind, first, last, self, pending, c, lang, t, onWish }) => (
+const BirthdayRow = memo(({ b, kind, first, last, self, pending, c, lang, t, onWish, onChat }) => (
   <View
     style={[
       styles.rowWrap, { backgroundColor: c.bgAlt, borderColor: c.border },
@@ -117,6 +122,19 @@ const BirthdayRow = memo(({ b, kind, first, last, self, pending, c, lang, t, onW
             : formatUpcoming(b.month, b.day, lang)}
         </Text>
       </View>
+      {/* One-tap DM with the birthday player (PrivateChat runs its own block / safe-chat / ban checks). */}
+      {kind === 'today' && !self && onChat ? (
+        <TouchableOpacity
+          style={[styles.chatBtn, { borderColor: c.border }]}
+          onPress={() => onChat(b, 'row')}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={t('birthdays.chat')}
+          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+        >
+          <Text style={styles.chatBtnIcon}>💬</Text>
+        </TouchableOpacity>
+      ) : null}
       {kind !== 'today' ? null : self ? (
         <Text style={[styles.youTag, { color: BIRTHDAY_PINK }]}>{t('birthdays.you')}</Text>
       ) : b.wished ? (
@@ -306,6 +324,16 @@ export default function BirthdaysScreen() {
     }
   }, [setPendingFor, showWished, triggerHapticFeedback, t]);
 
+  // Opens the existing private chat (same route as Status / Leaderboard).
+  // Data already on screen: no extra read. Signed out = no button.
+  const openChat = useCallback((p, where) => {
+    if (!uid || !p?.uid || p.uid === uid) return;
+    trackGrowthEvent('birthday_chat', { where });
+    navigation.navigate('PrivateChatRoot', {
+      selectedUser: { senderId: p.uid, sender: p.name, avatar: p.avatar || null },
+    });
+  }, [uid, navigation]);
+
   const toggleShow = useCallback(async (next) => {
     if (toggling) return;
     setToggling(true);
@@ -441,9 +469,10 @@ export default function BirthdaysScreen() {
         lang={lang}
         t={t}
         onWish={wish}
+        onChat={uid ? openChat : null}
       />
     );
-  }, [c, uid, pending, lang, t, wish, top, wishAll, wishingAll, openAll]);
+  }, [c, uid, pending, lang, t, wish, openChat, top, wishAll, wishingAll, openAll]);
 
   const header = (
     <View style={[styles.header, { borderBottomColor: c.border }]}>
@@ -541,6 +570,17 @@ export default function BirthdaysScreen() {
                 <Text style={[styles.wishFrom, { color: c.text }]} numberOfLines={1}>{w.name}</Text>
                 <Text style={[styles.rowSub, { color: c.textSecondary }]} numberOfLines={1}>{wishLine(t, w.template)}</Text>
               </View>
+              {/* Chat back with the wisher (sender uid from supabase/069). */}
+              {uid && w.uid && w.uid !== uid ? (
+                <TouchableOpacity
+                  style={[styles.wishChatBtn, { borderColor: c.border }]}
+                  onPress={() => openChat(w, 'wish')}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.wishChatText, { color: BIRTHDAY_PINK }]}>💬 {t('birthdays.chat')}</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ))}
         </View>
@@ -727,6 +767,13 @@ const styles = StyleSheet.create({
   thankedLine: { fontSize: 12, fontWeight: '700', marginBottom: 6 },
   wishRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9 },
   wishFrom: { fontSize: 14, fontWeight: '800' },
+  chatBtn: {
+    width: 34, height: 34, borderRadius: 17, borderWidth: 1, marginRight: 8,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  chatBtnIcon: { fontSize: 15 },
+  wishChatBtn: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, height: 30, justifyContent: 'center', marginLeft: 8 },
+  wishChatText: { fontSize: 12, fontWeight: '800' },
   devPanel: { marginTop: 28, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, padding: 12 },
   devTitle: { fontSize: 11, fontWeight: '700' },
   devChip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },

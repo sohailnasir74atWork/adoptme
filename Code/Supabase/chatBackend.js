@@ -11,6 +11,7 @@
 // They will go through an admin Edge Function, added in a later step.
 
 import { supabase } from './client';
+import { openResilientChannel } from './resilientChannel';
 import { getAuth, getIdToken } from '@react-native-firebase/auth';
 
 // Hard-reset hook for the realtime layer.
@@ -228,8 +229,8 @@ export async function loadMessagesSince(roomId, since = null, { limit = 60 } = {
 // trigger gap-fill when the channel recovers from CHANNEL_ERROR/TIMED_OUT/
 // CLOSED → SUBSCRIBED. Returns an unsubscribe function.
 export function subscribeToMessages(roomId, { onInsert, onUpdate, onDelete, onStatus } = {}) {
-  const channel = supabase
-    .channel(uniqueTopic(`room-messages:${roomId}`))
+  // Rejoins by itself when Realtime drops the subscription (resilientChannel.js).
+  return openResilientChannel({ topic: () => uniqueTopic(`room-messages:${roomId}`), label: 'chatBackend', onStatus, bind: (ch) => ch
     // ONE binding for all events (2026-09): three bindings = three server-side
     // subscriptions evaluated per change; same deliveries, 3× the DB work.
     .on(
@@ -248,12 +249,7 @@ export function subscribeToMessages(roomId, { onInsert, onUpdate, onDelete, onSt
           console.warn('[chatBackend] realtime handler failed:', e?.message);
         }
       },
-    )
-    .subscribe((status, err) => {
-      onStatus?.(status, err);
-    });
-
-  return () => { supabase.removeChannel(channel); };
+    ) });
 }
 
 // Soft-delete a single message. Any authenticated user can call this at
@@ -454,15 +450,26 @@ export async function getPinnedMessages(roomId) {
 }
 
 export function subscribeToPinned(roomId, { onChange } = {}) {
-  const channel = supabase
-    .channel(uniqueTopic(`pinned:${roomId}`))
-    .on(
+  // Rejoins by itself when Realtime drops the subscription (resilientChannel.js);
+  // after a rejoin the pins are re-fetched once, since changes in between
+  // were never delivered.
+  let lost = false;
+  return openResilientChannel({
+    topic: () => uniqueTopic(`pinned:${roomId}`),
+    label: 'chatBackend:pinned',
+    bind: (ch) => ch.on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'pinned_messages', filter: `room_id=eq.${roomId}` },
       () => { onChange?.(); }, // UI re-fetches with getPinnedMessages
-    )
-    .subscribe();
-  return () => { supabase.removeChannel(channel); };
+    ),
+    onStatus: (status) => {
+      if (status === 'CLOSED') lost = true;
+      else if (status === 'SUBSCRIBED' && lost) {
+        lost = false;
+        onChange?.();
+      }
+    },
+  });
 }
 
 // Pin a message. Caller must pass the admin/mod user's Firebase UID (used

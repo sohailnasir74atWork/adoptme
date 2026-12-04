@@ -1951,6 +1951,7 @@
         "report_count_other": "{{count}} Meldungen"
     },
     "home_tab": {
+        "find_players": "Spieler finden",
         "action_planner": "Neon-Planer",
         "action_scanner": "Scanner",
         "action_my_stuff": "Meine Sachen",
@@ -3918,6 +3919,7 @@
         "wish_count_other": "🎂 {{count}} Glückwünsche",
         "wished": "Gesendet",
         "wish": "Gratulieren",
+        "chat": "Chat",
         "tomorrow": "Morgen",
         "in_days_one": "In {{count}} Tag",
         "in_days_other": "In {{count}} Tagen",
@@ -4900,5 +4902,13 @@
         "keep_editing": "Weiter bearbeiten",
         "error_title": "Hoppla",
         "save_failed": "Bearbeitung konnte nicht gespeichert werden. Dein Originalfoto bleibt erhalten."
+    },
+    "pro_nudge": {
+        "go_pro": "Pro holen",
+        "ad_close_title": "Genug Werbung?",
+        "ad_close_body": "Pro entfernt jede Werbung.",
+        "trade_title": "Mehr Angebote?",
+        "trade_body": "Pro setzt deinen Trade 12 Stunden lang nach oben.",
+        "calc_chip": "Welche dieser Pets steigen im Wert?"
     }
 }

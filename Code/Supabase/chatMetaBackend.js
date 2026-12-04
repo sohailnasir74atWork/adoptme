@@ -14,6 +14,7 @@
 
 import { supabase } from './client';
 import { ensureRealtimeAuth } from './chatBackend';
+import { openResilientChannel } from './resilientChannel';
 
 // -----------------------------------------------------------------
 // Row mapper — DB snake_case → UI camelCase
@@ -290,9 +291,11 @@ export function subscribeToChatMeta(ownerUid, { onUpsert, onRemove, onReady, onS
   // subscribe for the same uid, so without the suffix the second caller
   // gets a post-`subscribe()` channel and `.on('postgres_changes', …)`
   // throws "cannot add postgres_changes callbacks after subscribe()".
-  const topic = `chat-meta:${ownerUid}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  const channel = supabase
-    .channel(topic)
+  // The channel is self-healing (resilientChannel.js): when Realtime drops
+  // the subscription it reports CLOSED, rejoins on a fresh topic and the
+  // SUBSCRIBED that follows gap-fills (onSubscribeStatus below).
+  const topic = () => `chat-meta:${ownerUid}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const bind = (ch) => ch
     // ONE binding for all events (2026-09). Each `.on('postgres_changes')`
     // is a separate server-side subscription that Realtime evaluates (RLS
     // query) on every change — three bindings tripled that work for the
@@ -338,12 +341,14 @@ export function subscribeToChatMeta(ownerUid, { onUpsert, onRemove, onReady, onS
   // long-lived socket can't silently drop our RLS-filtered
   // postgres_changes (the public/private chat backends already do this;
   // the chat-meta channel previously did not, so its events could quietly
-  // stop arriving after the Firebase token aged out). Handlers are bound
-  // above BEFORE subscribe, so deferring the subscribe by one async tick
-  // loses nothing.
+  // stop arriving after the Firebase token aged out). The initial load below
+  // covers the window before the channel joins, so deferring the open by one
+  // async tick loses nothing. (Rejoins use the token realtime-js refreshes on
+  // every heartbeat.)
+  let close = null;
   ensureRealtimeAuth().finally(() => {
     if (cancelled) return;
-    channel.subscribe(onSubscribeStatus);
+    close = openResilientChannel({ topic, bind, onStatus: onSubscribeStatus, label: 'chatMetaBackend' });
   });
 
   // Initial load runs in parallel with the auth + subscribe handshake.
@@ -363,7 +368,8 @@ export function subscribeToChatMeta(ownerUid, { onUpsert, onRemove, onReady, onS
 
   return () => {
     cancelled = true;
-    try { supabase.removeChannel(channel); } catch {}
+    if (close) close();
+    close = null;
   };
 }
 

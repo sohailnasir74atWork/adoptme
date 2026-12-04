@@ -130,7 +130,10 @@ export const sendWarning = async ({ db, target, reason, actor, source = 'group_c
 };
 
 /** Log a chat delete (one message or "delete all"). Fire-and-forget. */
-export const logDelete = ({ targetUid, targetName = null, count = 1, actor, reason = null }) => {
+// source: 'group_chat' (default), 'review' or 'status' — the last two were
+// added 2026-12-03 (supabase/070) so the daily mod report sees review and
+// status removals, which used to leave no trace.
+export const logDelete = ({ targetUid, targetName = null, count = 1, actor, reason = null, source = 'group_chat' }) => {
   if (!targetUid) return Promise.resolve(false);
   return logModAction({
     action: 'delete',
@@ -141,9 +144,16 @@ export const logDelete = ({ targetUid, targetName = null, count = 1, actor, reas
     actorUid: actor?.id || null,
     actorName: actor?.displayName || null,
     actorRole: actor?.role || null,
-    source: 'group_chat',
+    source,
   });
 };
+
+/** The `actor` shape logDelete takes, for the signed-in staff member. */
+export const staffActorOf = (user, isAdmin) => ({
+  id: user?.id || null,
+  displayName: user?.displayName || null,
+  role: isAdmin ? 'admin' : (user?.isModerator ? 'moderator' : (user?.isBabyMod ? 'baby_mod' : null)),
+});
 
 // ── Ban requests ──────────────────────────────────────────────────────────
 

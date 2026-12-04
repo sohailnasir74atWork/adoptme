@@ -273,8 +273,14 @@ class InterstitialAdManager {
       // destroying it then would pull it out from under the user.
       if (why !== 'watchdog') safeDestroy(ad);
       adLog(`interstitial ${didShow ? 'closed' : `failed ${why || ''}`}`);
-      if (didShow) attempt.closed();
-      else attempt.skip(`show_failed:${why || 'unknown'}`);
+      if (didShow) {
+        attempt.closed();
+        // "Tired of ads? Pro removes every ad." — at most once a day
+        // (Code/Helper/proNudge.js), a beat after the ad is gone.
+        setTimeout(() => {
+          try { require('../Helper/proNudge').requestProNudge('ad_close'); } catch (_) {}
+        }, 600);
+      } else attempt.skip(`show_failed:${why || 'unknown'}`);
       if (!didShow) {
         // Nothing reached the screen, so nothing was consumed: don't burn the
         // cooldown on an impression the user never saw.

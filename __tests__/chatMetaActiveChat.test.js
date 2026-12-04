@@ -11,7 +11,8 @@ jest.mock('../Code/Supabase/client', () => {
     range: () => Promise.resolve({ data: mockRows.splice(0), error: null }),
   };
   const channel = {
-    on: (_type, _filter, cb) => { mockRealtime.handler = cb; return channel; },
+    // Only the postgres_changes binding; the self-healing wrapper also adds a 'system' one.
+    on: (type, _filter, cb) => { if (type === 'postgres_changes') mockRealtime.handler = cb; return channel; },
     subscribe: (cb) => { mockRealtime.status = cb; return channel; },
   };
   return {

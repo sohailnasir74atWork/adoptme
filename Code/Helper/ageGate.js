@@ -6,7 +6,7 @@
 // (owner + staff only since round 2, 2026-09; older accounts still have it on
 // users/{uid}/dateOfBirth until scripts/migrate-user-pii.js runs).
 //
-// Accounts under SAFE_CHAT_AGE_THRESHOLD (9, was 13 until 2026-11-27) get "safe chat": private threads still
+// Accounts under SAFE_CHAT_AGE_THRESHOLD (13; was 9 from 2026-11-27 to 2026-12-02) get "safe chat": private threads still
 // open normally, but as soon as EITHER participant is under age both sides may
 // only send vetted templates (see ChatScreen/safeTemplates.js) plus a strictly
 // validated in-game username. No free text, no images.
@@ -19,9 +19,9 @@
 // MINOR_AGE_THRESHOLD is the birthday privacy age (under-13 birthdays are never
 // public; Birthdays/BirthdayVisibilityRow). SAFE_CHAT_AGE_THRESHOLD is the
 // safe-chat age, matching public.safe_chat_age_limit() in
-// supabase/063_safe_chat_under_9.sql.
+// supabase/067_safe_chat_back_to_13.sql.
 export const MINOR_AGE_THRESHOLD = 13;
-export const SAFE_CHAT_AGE_THRESHOLD = 9;
+export const SAFE_CHAT_AGE_THRESHOLD = 13;
 
 const DOB_RE = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
 

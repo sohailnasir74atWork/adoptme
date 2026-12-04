@@ -24,6 +24,8 @@ import { tradeStatus as wflStatus } from '../Helper/tradeStatus';
 // useLanguage removed - using i18n.language from useTranslation hook
 import { showSuccessMessage, showErrorMessage } from '../Helper/MessageHelper';
 import { trackTradePosted } from '../Helper/growthAnalytics';
+import { requestProNudge } from '../Helper/proNudge';
+import SubscriptionScreen from '../SettingScreen/OfferWall';
 import PostAdManager from '../Ads/PostAd';
 import BannerAdComponent from '../Ads/bannerAds';
 import Share from 'react-native-share';
@@ -181,6 +183,10 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
   const [wantsTotal, setWantsTotal] = useState(0);
   const { triggerHapticFeedback } = useHaptic();
   const { localState, updateLocalState } = useLocalState();
+  // Calculator "Which of these pets are rising?" chip (owner 2026-12-03):
+  // Pro → ValueChanges; free → offer wall (paywall_trigger calc_trend).
+  const [calcWallOpen, setCalcWallOpen] = useState(false);
+  const calcChipSeenRef = useRef(false);
   // ✅ State for item selections (value types, fly, ride) for favorites
   const [itemSelections, setItemSelections] = useState({});
   const [modalVisible, setModalVisible] = useState(false);
@@ -1815,7 +1821,12 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                 if (!isMountedRef.current) return;
 
                 try {
-                  PostAdManager.show('trade', () => maybeAskForReview('trade_posted'));
+                  PostAdManager.show('trade', () => {
+                    // "Want more offers? Pro puts your trade at the top" — at
+                    // most one Pro bar a day (proNudge.js); the review ask
+                    // only when the bar did not show.
+                    if (!requestProNudge('trade_posted')) maybeAskForReview('trade_posted');
+                  });
                 } catch (err) {
                   console.warn('[AdManager] Failed to show ad:', err);
                 }
@@ -2362,6 +2373,42 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                 </View>
               )}
             </ViewShot>
+            {!counter && (hasItems.some(Boolean) || wantsItems.some(Boolean)) ? (() => {
+              if (!calcChipSeenRef.current) {
+                calcChipSeenRef.current = true;
+                trackGrowthEvent('pro_nudge_view', { spot: 'calc_trend', is_pro: localState?.isPro ? 1 : 0 });
+              }
+              return (
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    trackGrowthEvent('pro_nudge_tap', { spot: 'calc_trend', is_pro: localState?.isPro ? 1 : 0 });
+                    if (localState?.isPro) navigation.navigate('ValueChanges');
+                    else setCalcWallOpen(true);
+                  }}
+                  style={[styles.calcTrendChip, { backgroundColor: isDarkMode ? '#1e293b' : '#fff7e6' }]}
+                >
+                  <Icon name="trending-up" size={15} color="#F59E0B" />
+                  <Text style={[styles.calcTrendText, { color: isDarkMode ? '#f8fafc' : '#7c4a03' }]} numberOfLines={1}>
+                    {t('pro_nudge.calc_chip')}
+                  </Text>
+                  {!localState?.isPro ? <Text style={styles.calcTrendPro}>PRO</Text> : null}
+                  <Icon name="chevron-forward" size={14} color={isDarkMode ? '#64748b' : '#b45309'} />
+                </TouchableOpacity>
+              );
+            })() : null}
+            {calcWallOpen ? (
+              <SubscriptionScreen
+                visible
+                track="Calculator"
+                trigger="calc_trend"
+                onClose={() => {
+                  setCalcWallOpen(false);
+                  if (localState?.isPro) navigation.navigate('ValueChanges');
+                }}
+              />
+            ) : null}
             {counter ? (
               <View style={styles.counterSendRow}>
                 <TouchableOpacity
@@ -2698,6 +2745,16 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
 
 const getStyles = (isDarkMode, c) => {
   return StyleSheet.create({
+    calcTrendChip: {
+      flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 6,
+      marginTop: 8, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 18,
+      borderWidth: 1, borderColor: '#F59E0B55', maxWidth: '94%',
+    },
+    calcTrendText: { fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
+    calcTrendPro: {
+      fontSize: 10, fontWeight: '900', color: '#ffffff', backgroundColor: '#F59E0B',
+      paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: 'hidden',
+    },
     flexOne: { flex: 1 },
     container: {
       flex: 1,

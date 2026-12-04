@@ -1986,6 +1986,7 @@
         "report_count_other": "{{count}} signalements"
     },
     "home_tab": {
+        "find_players": "Trouver des joueurs",
         "action_planner": "Neon",
         "action_scanner": "Scanner",
         "action_my_stuff": "Mes objets",
@@ -4021,6 +4022,7 @@
         "wish_count_other": "🎂 {{count}} vœux",
         "wished": "Envoyé",
         "wish": "Souhaiter",
+        "chat": "Discuter",
         "tomorrow": "Demain",
         "in_days_one": "Dans {{count}} jour",
         "in_days_other": "Dans {{count}} jours",
@@ -5003,5 +5005,13 @@
         "keep_editing": "Continuer",
         "error_title": "Oups",
         "save_failed": "Impossible d’enregistrer la modification. Ta photo d’origine est conservée."
+    },
+    "pro_nudge": {
+        "go_pro": "Passer Pro",
+        "ad_close_title": "Marre des pubs ?",
+        "ad_close_body": "Pro supprime toutes les pubs.",
+        "trade_title": "Plus d'offres ?",
+        "trade_body": "Pro place ton échange en haut pendant 12 heures.",
+        "calc_chip": "Lesquels de ces pets prennent de la valeur ?"
     }
 }

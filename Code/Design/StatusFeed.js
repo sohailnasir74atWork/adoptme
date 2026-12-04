@@ -45,6 +45,7 @@ import PostAdManager from '../Ads/PostAd';
 import SwipeableBottomDrawer from '../Helper/SwipeableBottomDrawer';
 import { useLocalState } from '../LocalGlobelStats';
 import { useGlobalState } from '../GlobelStats';
+import { logDelete, staffActorOf } from '../Helper/modSteps';
 import ProfileBottomDrawer from '../ChatScreen/GroupChat/BottomDrawer';
 import { useModalHandoff, useModalTransition } from '../Helper/modalPresentation';
 import CommentModal from './componenets/CommentsModal';
@@ -1649,7 +1650,12 @@ const StatusFeed = ({ user, firestoreDB, appdatabase, isDarkMode, onRequireSignI
               {!isMyStatus && isAdminOrMod && (
                 <View style={{ alignItems: 'flex-end', marginTop: 6 }}>
                   <TouchableOpacity
-                    onPress={() => { stopStoryTimer(); handleDeleteStatus(currentStatus.id); }}
+                    onPress={() => {
+                      stopStoryTimer();
+                      // Staff removing someone else's status: moderation log.
+                      logDelete({ targetUid: currentStatus.userId, targetName: currentStatus.userName || null, actor: staffActorOf(user, isAdmin), source: 'status' });
+                      handleDeleteStatus(currentStatus.id);
+                    }}
                     style={[styles.deleteBtn, { backgroundColor: '#FEE2E230' }]}
                   >
                     <FontAwesome name="shield" size={10} color="#F59E0B" solid />

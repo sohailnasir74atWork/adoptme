@@ -61,17 +61,19 @@ describe('isMinorDob', () => {
   });
 });
 
-describe('isSafeChatDob (safe chat is under 9 since 2026-11-27; birthdays stay under 13)', () => {
-  test('the safe-chat line is 9', () => {
-    expect(SAFE_CHAT_AGE_THRESHOLD).toBe(9);
+describe('isSafeChatDob (safe chat is under 13 again since 2026-12-02; was 9 from 2026-11-27)', () => {
+  test('the safe-chat line is 13', () => {
+    expect(SAFE_CHAT_AGE_THRESHOLD).toBe(13);
     expect(isSafeChatDob(dobForAge(8))).toBe(true);
-    expect(isSafeChatDob(dobForAge(9))).toBe(false);
-    expect(isSafeChatDob(dobForAge(12))).toBe(false);
+    expect(isSafeChatDob(dobForAge(10))).toBe(true);
+    expect(isSafeChatDob(dobForAge(12))).toBe(true);
+    expect(isSafeChatDob(dobForAge(13))).toBe(false);
     expect(isSafeChatDob(null)).toBe(false);
   });
 
-  test('a 9-12 year old is still a minor for birthdays', () => {
+  test('safe chat and birthday privacy share the same line', () => {
     expect(isMinorDob(dobForAge(10))).toBe(true);
+    expect(isSafeChatDob(dobForAge(10))).toBe(true);
   });
 });
 
@@ -79,9 +81,10 @@ describe('resolveSafeChat (my DOB + the server\'s safe_chat_mode answer)', () =>
   const adult = dobForAge(25);
   const kid = dobForAge(8);
 
-  test('my own DOB under 9 restricts the thread before the server answers', () => {
+  test('my own DOB under 13 restricts the thread before the server answers', () => {
     expect(resolveSafeChat(kid, undefined)).toBe('me');
-    expect(resolveSafeChat(dobForAge(10), undefined)).toBeNull();
+    expect(resolveSafeChat(dobForAge(10), undefined)).toBe('me');
+    expect(resolveSafeChat(dobForAge(13), undefined)).toBeNull();
   });
 
   test('the partner side comes from the server', () => {

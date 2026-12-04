@@ -22,6 +22,13 @@ const SquadBootstrap = React.lazy(() => import('./Code/Squad/SquadBootstrap'));
 const GlobalInviteToast = React.lazy(() =>
   import('./Code/ValuesScreen/PetGuessingGame/components/GlobalInviteToast'),
 );
+// In-the-moment Pro offers (Code/Helper/proNudge.js), owner 2026-12-03.
+const ProNudgeBar = React.lazy(() => import('./Code/Ads/ProNudgeBar'));
+// Install source, first-time actions, where players leave (Code/Helper/insights.js,
+// owner 2026-12-03). Started after launch so it never slows the first screen.
+setTimeout(() => {
+  try { require('./Code/Helper/insights').initInsights(); } catch (_) {}
+}, 3000);
 
 const STATUS_BAR_HEIGHT =
   Platform.OS === 'android' ? StatusBar.currentHeight || 18 : 44;
@@ -71,6 +78,7 @@ const App = React.memo(() => (
             <NotificationHandler />
             <SquadBootstrap />
             <GlobalInviteToast />
+            <ProNudgeBar />
           </React.Suspense>
         </GlobalStateProvider>
       </LocalStateProvider>

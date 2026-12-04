@@ -411,6 +411,15 @@ const HomeTabScreen = ({ selectedTheme }) => {
             </View>
             {/* Avatar (opens Settings; the language picker moved there 2026-11-27) */}
             <View style={styles.heroRightGroup}>
+              {/* Find players (2026-12-03, as Blox): one-tap entry to the
+                  existing More ▸ Friends ▸ Discover search; no reads until
+                  the player submits a search. */}
+              <TouchableOpacity
+                accessibilityRole="button" accessibilityLabel={t('home_tab.find_players', { defaultValue: 'Find players' })}
+                onPress={() => requireSignIn(() => navigation.navigate('SocialDashboardScreen', { initialTab: 'search' }), t('home_tab.signin_friends'))}
+                style={styles.heroSearchBtn}>
+                <FontAwesome name="magnifying-glass" size={20} color="#fff" />
+              </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => navigation.navigate('Setting')}
                 activeOpacity={0.8}
@@ -852,6 +861,7 @@ const styles = StyleSheet.create({
     color: '#FFF',
     letterSpacing: -0.3,
   },
+  heroSearchBtn: { padding: 10, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   heroRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -14,6 +14,7 @@
 //     lastMessageSenderId, lastMessageSenderName }
 
 import { supabase } from './client';
+import { openResilientChannel } from './resilientChannel';
 
 export function fromGroupMetaRow(row) {
   if (!row) return null;
@@ -160,9 +161,12 @@ export function subscribeToGroupMeta(userId, { onUpsert, onRemove, onReady, onSt
   // existing channel for a duplicate topic, which makes a second
   // subscriber land on an already-`subscribe()`d channel and any
   // `.on('postgres_changes', …)` chained onto it throws.
-  const topic = `group-meta:${userId}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  const channel = supabase
-    .channel(topic)
+  // Self-healing (resilientChannel.js): rejoins by itself when Realtime drops
+  // the subscription; the CLOSED → SUBSCRIBED it reports gap-fills below.
+  const close = openResilientChannel({
+    topic: () => `group-meta:${userId}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    label: 'groupMetaBackend',
+    bind: (ch) => ch
     // ONE binding for all events (2026-09) — see chatMetaBackend for why.
     .on(
       'postgres_changes',
@@ -185,8 +189,8 @@ export function subscribeToGroupMeta(userId, { onUpsert, onRemove, onReady, onSt
           console.warn('[groupMetaBackend] realtime handler failed:', e?.message);
         }
       },
-    )
-    .subscribe((status, err) => {
+    ),
+    onStatus: (status, err) => {
       onStatus?.(status, err);
       if (status === 'SUBSCRIBED') {
         // SUBSCRIBED after a non-SUBSCRIBED status = reconnect. A first
@@ -196,7 +200,8 @@ export function subscribeToGroupMeta(userId, { onUpsert, onRemove, onReady, onSt
         if (prevStatus ? prevStatus !== 'SUBSCRIBED' : initialDone) runGapFill();
       }
       prevStatus = status;
-    });
+    },
+  });
 
   loadGroupMeta(userId)
     .then((rows) => {
@@ -213,7 +218,7 @@ export function subscribeToGroupMeta(userId, { onUpsert, onRemove, onReady, onSt
 
   return () => {
     cancelled = true;
-    try { supabase.removeChannel(channel); } catch {}
+    close();
   };
 }
 

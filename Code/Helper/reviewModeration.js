@@ -8,6 +8,7 @@
  */
 
 import { doc, getDoc, deleteDoc, setDoc } from '@react-native-firebase/firestore';
+import { logDelete } from './modSteps';
 
 const toRating = (r) => {
   const n = typeof r === 'number' ? r : Number(r);
@@ -32,8 +33,12 @@ export async function canRemoveReview(rtdb, fromUserId, roles) {
  * Delete the review and recount the summary of the player it was about.
  * `toUserId` and `rating` come from the review itself when the caller has it.
  */
-export async function deleteReviewAndSummary(firestoreDB, { id, toUserId, rating }) {
+export async function deleteReviewAndSummary(firestoreDB, { id, toUserId, rating, fromUserId = null, actor = null }) {
   await deleteDoc(doc(firestoreDB, 'reviews', id));
+  // Moderation log (daily mod report). The review's writer is the person
+  // acted on; review ids are `${toUserId}_${fromUserId}`.
+  const writer = fromUserId || (toUserId && id.startsWith(`${toUserId}_`) ? id.slice(toUserId.length + 1) : null);
+  if (actor?.id && writer) logDelete({ targetUid: writer, actor, source: 'review' });
   if (!toUserId) return;
   const summaryRef = doc(firestoreDB, 'user_ratings_summary', toUserId);
   const summarySnap = await getDoc(summaryRef);

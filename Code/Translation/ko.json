@@ -2020,7 +2020,8 @@
     "cosmetics_egg_desc": "알을 부화시켜 꾸미기 아이템을 받아요",
     "cosmetics_collection_desc": "모은 꾸미기 아이템을 보고 장착해요",
     "ban_appeal_question": "실수라고 생각하나요?",
-    "ban_appeal_button": "이의 신청하기"
+    "ban_appeal_button": "이의 신청하기",
+    "find_players": "플레이어 찾기"
   },
   "trade_journal": {
     "tabs": {
@@ -3923,6 +3924,7 @@
     "wish_count_other": "🎂 축하 {{count}}개",
     "wished": "보냄",
     "wish": "축하하기",
+    "chat": "채팅",
     "tomorrow": "내일",
     "in_days_one": "{{count}}일 후",
     "in_days_other": "{{count}}일 후",
@@ -4893,5 +4895,13 @@
     "keep_editing": "계속 편집",
     "error_title": "앗",
     "save_failed": "편집을 저장하지 못했어요. 원본 사진은 그대로예요."
-  }
+  },
+    "pro_nudge": {
+        "go_pro": "Pro 시작",
+        "ad_close_title": "광고가 지겹나요?",
+        "ad_close_body": "Pro는 모든 광고를 없애요.",
+        "trade_title": "제안을 더 받고 싶나요?",
+        "trade_body": "Pro는 12시간 동안 거래를 맨 위에 올려요.",
+        "calc_chip": "이 펫 중 가치가 오르는 건?"
+    }
 }

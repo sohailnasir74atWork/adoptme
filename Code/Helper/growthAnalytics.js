@@ -12,6 +12,8 @@ export const trackGrowthEvent = (event, params = {}) => {
   } catch {
     // Measurement must never block the calculator or onboarding.
   }
+  // First time this install did it → first_<x> (Code/Helper/insights.js).
+  try { require('./insights').noteFirst(event); } catch (_) {}
 };
 
 /** A tapped notification (2026-11-27): which kind gets opened, so the noisy

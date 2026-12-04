@@ -176,3 +176,9 @@ exports.eggDashFinish = eggDash.eggDashFinish;
 exports.eggDashRescue = eggDash.eggDashRescue;
 exports.eggDashCollect = eggDash.eggDashCollect;
 exports.eggDashRewarded = eggDash.eggDashRewarded;
+
+// Daily moderator report (2026-12-03): server-side ban log + who closed
+// each complaint. See functions/modReportLog.js.
+const modReportLog = require('./modReportLog');
+exports.logBanChangeToModActions = modReportLog.logBanChangeToModActions;
+exports.stampReportResolution = modReportLog.stampReportResolution;

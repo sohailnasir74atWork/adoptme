@@ -47,6 +47,7 @@ import {
 import { warmProfileCache, getCachedProfile, getOrFetchProfile } from '../Helper/profileCache';
 import ProGrantPanel from './ProGrantPanel';
 import { canRemoveReview, canDeleteReviews, deleteReviewAndSummary } from '../Helper/reviewModeration';
+import { logDelete, staffActorOf } from '../Helper/modSteps';
 
 import {
   getFirestore,
@@ -419,6 +420,10 @@ const AdminDashboard = () => {
           try {
             const fdb = getFirestore();
             await deleteDoc(doc(fdb, 'statuses', statusId));
+            const gone = statusList.find(s => s.id === statusId);
+            if (gone?.userId && gone.userId !== currentUser?.id) {
+              logDelete({ targetUid: gone.userId, targetName: gone.userName || null, actor: staffActorOf(currentUser, isAdmin), source: 'status' });
+            }
             setStatusList(prev => prev.filter(s => s.id !== statusId));
           } catch (err) {
             Alert.alert('Error', 'Failed to delete status.');
@@ -426,7 +431,7 @@ const AdminDashboard = () => {
         },
       },
     ]);
-  }, []);
+  }, [statusList, currentUser, isAdmin]);
 
   useEffect(() => {
     if (activeTab === 'statusFeed' && statusList.length === 0) {
@@ -1533,6 +1538,8 @@ const AdminDashboard = () => {
               await deleteReviewAndSummary(getFirestore(), {
                 id: review.id,
                 toUserId: selectedUser.id,
+                fromUserId: review.fromUserId || null,
+                actor: staffActorOf(currentUser, isAdmin),
                 rating: parseRatingSafe(review?.rating),
               });
 
@@ -1551,7 +1558,7 @@ const AdminDashboard = () => {
         },
       ]
     );
-  }, [selectedUser, fetchUserDetails, isAdmin, isModerator, db]);
+  }, [selectedUser, fetchUserDetails, isAdmin, isModerator, db, currentUser]);
 
   const handleSelectUser = useCallback(async (userItem) => {
     selectedUserIdRef.current = userItem?.id ?? null;
@@ -2753,12 +2760,18 @@ const AdminDashboard = () => {
               onEndReached={() => {
                 // Paging applies to the default roster only; a search is
                 // already a bounded 50-result query.
+                // Not under Muted (2026-12-01): mutes last minutes, so the
+                // filtered list is almost always empty, and an empty list
+                // keeps firing onEndReached — the screen paged through the
+                // whole ban history behind an endless spinner. Older pages
+                // never hold an active mute anyway.
+                if (strikeFilter === 'mute') return;
                 if (!isSearching && bansHasMore && !loadingBanned && !loadingMoreBans) {
                   fetchRecentBans(false);
                 }
               }}
               ListFooterComponent={
-                isSearching ? null : loadingMoreBans ? (
+                isSearching || strikeFilter === 'mute' ? null : loadingMoreBans ? (
                   <ActivityIndicator size="small" color={HUE.accent} style={{ marginVertical: SPACE.lg }} />
                 ) : !bansHasMore && allBannedUsers.length > 0 ? (
                   <Text style={{ color: C.textFaint, fontSize: 11.5, textAlign: 'center', paddingVertical: SPACE.lg }}>
@@ -2767,16 +2780,40 @@ const AdminDashboard = () => {
                 ) : null
               }
               ListEmptyComponent={
-                <View style={styles.emptyState}>
-                  <Ionicons name="shield-checkmark-outline" size={48} color={C.textFaint} />
-                  <Text style={[styles.emptyText, { color: C.textFaint }]}>
-                    {isSearching
-                      ? 'No matching restrictions for that email prefix'
-                      : strikeFilter !== 'all'
-                        ? 'Nothing matches that filter in the current slice'
-                        : 'No active restrictions'}
-                  </Text>
-                </View>
+                !isSearching && strikeFilter === 'mute' ? (
+                  // This list holds only restrictions in force right now, and
+                  // a mute lasts minutes — past mutes live in the Mod Log.
+                  <View style={styles.emptyState}>
+                    <Ionicons name="volume-mute-outline" size={48} color={C.textFaint} />
+                    <Text style={[styles.emptyText, { color: C.textFaint }]}>
+                      No one is muted right now. Mutes last only a few minutes, so past mutes are in the Mod Log.
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setModLogView('feed');
+                        setFeedActionFilter('mute');
+                        setActiveTab('modLog');
+                      }}
+                      style={{
+                        marginTop: SPACE.md, paddingHorizontal: 16, paddingVertical: 9,
+                        borderRadius: RADIUS.pill, backgroundColor: HUE.accent,
+                      }}
+                    >
+                      <Text style={{ color: '#FFF', fontSize: 13, fontWeight: '700' }}>See past mutes</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={styles.emptyState}>
+                    <Ionicons name="shield-checkmark-outline" size={48} color={C.textFaint} />
+                    <Text style={[styles.emptyText, { color: C.textFaint }]}>
+                      {isSearching
+                        ? 'No matching restrictions for that email prefix'
+                        : strikeFilter !== 'all'
+                          ? 'Nothing matches that filter in the current slice'
+                          : 'No active restrictions'}
+                    </Text>
+                  </View>
+                )
               }
             />
           )}
