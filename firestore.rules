@@ -34,6 +34,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.get('admin', false) == true);
     }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // A counter that may move by exactly `step` (increment(1) or +1 in a transaction).
+    function bumped(field, step) {
+      return request.resource.data.get(field, 0) == resource.data.get(field, 0) + step;
+    }
     // A per-user map field (reactions.{uid}, likes.{uid}, voters.{uid}) where
     // the writer may only add/change/remove their own entry.
     function ownEntryOnly(field) {
@@ -305,6 +309,24 @@ service cloud.firestore {
     match /tracker_feedback/{id} {
       allow read: if true;
       allow create: if createsAs('userId');
+    }
+
+    // "Did I win?" vote links (adoptmevalues.app/v/<trade>, 2026-12-06):
+    // one doc per trade holding three counters { w, f, l }. Voters do not
+    // sign in, so the only write allowed is +1 on exactly one counter.
+    // Doc ids are the link key (pet tokens: slugs, ".", flags, ",", "~", "-").
+    // Read by id only; no listing.
+    function wflKey(k) { return k in ['w', 'f', 'l']; }
+    match /wfl_votes/{tradeId} {
+      allow get: if true;
+      allow create: if tradeId.matches('^[a-z0-9.,~-]{3,300}$')
+        && request.resource.data.keys().size() == 1
+        && wflKey(request.resource.data.keys()[0])
+        && request.resource.data[request.resource.data.keys()[0]] == 1;
+      allow update: if changed().size() == 1
+        && changed().hasOnly(['w', 'f', 'l'])
+        && (bumped('w', 1) || bumped('f', 1) || bumped('l', 1));
+      allow list, delete: if false;
     }
 
     // ── Server-written, public to read ──
