@@ -309,6 +309,47 @@ describe('buildTrade', () => {
   });
 });
 
+describe('Backpack framed tiles (frameCells, 2026-12-06)', () => {
+  // Coloured Backpack tiles: orange inside a purple rarity frame, a pet blob
+  // in each, on a lilac panel. No white tile anywhere.
+  function backpack(empty = []) {
+    const w = 640, h = 420, px = new Uint8Array(w * h * 4);
+    const rect = (x0, y0, x1, y1, [r, g, b]) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const p = (y * w + x) * 4; px[p] = r; px[p + 1] = g; px[p + 2] = b; px[p + 3] = 255; }
+    };
+    rect(0, 0, w, h, [205, 190, 235]);
+    const cells = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        const x = 40 + c * 140, y = 30 + r * 130;
+        rect(x, y, x + 120, y + 120, [120, 40, 200]);
+        rect(x + 5, y + 5, x + 115, y + 115, [250, 170, 60]);
+        if (!empty.includes(r * 4 + c)) { rect(x + 30, y + 25, x + 90, y + 95, [90, 60, 40]); rect(x + 45, y + 40, x + 60, y + 55, [20, 20, 20]); }
+        cells.push([x, y]);
+      }
+    }
+    return { px, w, h, cells };
+  }
+
+  it('finds every coloured tile in the grid', () => {
+    const { px, w, h, cells } = backpack();
+    const found = matcher.frameCells(px, w, h);
+    expect(found.length).toBe(12);
+    cells.forEach(([x, y]) => expect(found.some((t) => Math.abs(t.x0 - x) < 8 && Math.abs(t.y0 - y) < 8 && Math.abs(t.x1 - t.x0 - 120) < 10)).toBe(true));
+  });
+
+  it('drops empty cells', () => {
+    const { px, w, h } = backpack([5, 11]);
+    expect(matcher.frameCells(px, w, h).length).toBe(10);
+  });
+
+  it('finds nothing on a plain trade-window picture without frames', () => {
+    const { px, tile } = canvas(700, 300);
+    tile(20, 20, 100); tile(130, 20, 100); tile(20, 130, 100);
+    expect(matcher.frameCells(px, 700, 300).length).toBe(0);
+  });
+});
+
 describe('cropLines', () => {
   it('keeps text inside the frame and moves it into frame pixels', () => {
     const lines = [{ text: 'TRADE', x: 480, y: 90, w: 60, h: 20 }, { text: 'Chat', x: 10, y: 380, w: 40, h: 15 }];

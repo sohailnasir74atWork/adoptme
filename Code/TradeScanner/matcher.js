@@ -957,6 +957,125 @@
     return vals.length ? vals[Math.floor(vals.length * 0.6)] : 0;
   }
 
+  // ── Framed tiles: the Backpack (2026-12-06) ──
+  // The Backpack draws each pet on a coloured tile (orange / pink / grey,
+  // a rarity-coloured frame round it), not on a white one, so the white-tile
+  // passes find few of them or none (reports ca2e23d5, e206fde1, 27f3df1d,
+  // 862afebd). Every tile there has straight frame edges: horizontal and
+  // vertical lines are found as runs of strong colour steps, a top and a
+  // bottom line one side apart with a left and a right line make a square,
+  // and the grid then adds the squares it missed. Empty and "+" cells are
+  // dropped by look, as in the photo pass.
+  var FRAME_DIFFS = [70, 45, 30], FRAME_DIFF = 70, FRAME_MIN = 6, FRAME_MORE = 3;
+  // Lines along x (horiz) or y: [{ a, b (extent), c (position across) }].
+  function frameLines(px, w, h, horiz, k, minLen) {
+    var L = horiz ? h : w, A = horiz ? w : h, lines = [], open = [];
+    for (var c = k; c < L - k; c++) {
+      var segs = [], run0 = -1, gap = 0;
+      for (var a = 0; a <= A; a++) {
+        var on = false;
+        if (a < A) {
+          var p = horiz ? ((c - k) * w + a) * 4 : (a * w + c - k) * 4, q = horiz ? ((c + k) * w + a) * 4 : (a * w + c + k) * 4;
+          on = Math.abs(px[p] - px[q]) + Math.abs(px[p + 1] - px[q + 1]) + Math.abs(px[p + 2] - px[q + 2]) > FRAME_DIFF;
+        }
+        if (on) { if (run0 < 0) run0 = a; gap = 0; } else if (run0 >= 0 && (++gap > 2 || a === A)) {
+          if (a - gap + 1 - run0 >= minLen) segs.push([run0, a - gap + 1]);
+          run0 = -1; gap = 0;
+        }
+      }
+      var still = [];
+      segs.forEach(function (s) {
+        var o = null;
+        for (var i = 0; i < open.length; i++) {
+          var m = open[i];
+          if (Math.min(m.b, s[1]) - Math.max(m.a, s[0]) > 0.8 * Math.min(m.b - m.a, s[1] - s[0])) { o = m; open.splice(i, 1); break; }
+        }
+        if (!o) { o = { a: s[0], b: s[1], c0: c, c1: c }; lines.push(o); }
+        o.a = Math.min(o.a, s[0]); o.b = Math.max(o.b, s[1]); o.c1 = c;
+        still.push(o);
+      });
+      open = still;
+    }
+    return lines.map(function (l) { return { a: l.a, b: l.b, c: (l.c0 + l.c1) / 2 }; });
+  }
+
+  // Lines are looked for on a copy at most FRAME_EDGE px on its long side
+  // (fast on a 12 MP photo, and a shrunk photo's frame edges are cleaner);
+  // the squares are scaled back and judged on the full picture.
+  var FRAME_EDGE = 1600;
+  // A screenshot's frames are sharp, a photo's soft: each edge strength in
+  // FRAME_DIFFS is tried and the one that finds the most tiles kept.
+  function frameCells(px, w, h) {
+    var best = [];
+    FRAME_DIFFS.forEach(function (d) {
+      FRAME_DIFF = d;
+      var c = frameCellsOnce(px, w, h);
+      if (c.length > best.length) best = c;
+    });
+    FRAME_DIFF = FRAME_DIFFS[0];
+    return best;
+  }
+  function frameCellsOnce(px, w, h) {
+    var f = Math.max(1, Math.ceil(Math.max(w, h) / FRAME_EDGE));
+    if (f === 1) return frameCellsAt(px, w, h, px);
+    var sw = Math.floor(w / f), sh = Math.floor(h / f), small = new Uint8Array(sw * sh * 4), n = f * f;
+    for (var y = 0; y < sh; y++) {
+      for (var x = 0; x < sw; x++) {
+        var r = 0, g = 0, b = 0;
+        for (var dy = 0; dy < f; dy++) for (var dx = 0; dx < f; dx++) { var p = ((y * f + dy) * w + x * f + dx) * 4; r += px[p]; g += px[p + 1]; b += px[p + 2]; }
+        var q = (y * sw + x) * 4; small[q] = r / n; small[q + 1] = g / n; small[q + 2] = b / n; small[q + 3] = 255;
+      }
+    }
+    return frameCellsAt(small, sw, sh, null).map(function (t) {
+      return { x0: t.x0 * f, y0: t.y0 * f, x1: Math.min(w, t.x1 * f), y1: Math.min(h, t.y1 * f), filled: t.filled };
+    }).filter(function (t) { return !emptySlot(px, w, t); });
+  }
+
+  // full: the full-size picture when px is it (empty cells dropped here), else null.
+  function frameCellsAt(px, w, h, full) {
+    var k = Math.max(1, Math.round(Math.min(w, h) / 400)), minLen = Math.max(12, Math.round(Math.min(w, h) * 0.03));
+    var hl = frameLines(px, w, h, true, k, minLen), vl = frameLines(px, w, h, false, k, minLen);
+    var cand = [];
+    // A side is backed when a line of the other direction runs along most of it.
+    function backed(lines, pos, from, to, side) {
+      return lines.some(function (l) { return Math.abs(l.c - pos) < 0.08 * side && Math.min(l.b, to) - Math.max(l.a, from) > 0.5 * (to - from); });
+    }
+    // Each top edge pairs with the nearest bottom edge that makes a square
+    // (the next row's top edge is one pitch down and would pass too).
+    hl.forEach(function (t) {
+      var len = t.b - t.a, pick = null;
+      hl.forEach(function (b) {
+        var side = b.c - t.c, lb = b.b - b.a;
+        if (side < 0.9 * len || side > 1.4 * len || Math.abs(lb - len) > 0.15 * len) return;
+        if (Math.min(t.b, b.b) - Math.max(t.a, b.a) < 0.85 * Math.min(len, lb)) return;
+        var cx = (t.a + t.b + b.a + b.b) / 4, sq = { x0: Math.round(cx - side / 2), y0: Math.round(t.c), x1: Math.round(cx + side / 2), y1: Math.round(b.c) };
+        if (sq.x0 < 0 || sq.x1 > w) return;
+        if (!backed(vl, sq.x0, sq.y0, sq.y1, side) || !backed(vl, sq.x1, sq.y0, sq.y1, side)) return;
+        // A square from one row's bottom edge to the next row's has that
+        // row's top edge running across it (same ends as this top edge); a tile
+        // has no such line inside.
+        if (hl.some(function (l) { return l.c > sq.y0 + 0.08 * side && l.c < sq.y1 - 0.08 * side && Math.abs(l.a - t.a) < 0.06 * side && Math.abs(l.b - t.b) < 0.06 * side; })) return;
+        if (!pick || side < pick.y1 - pick.y0) pick = sq;
+      });
+      if (pick) cand.push(pick);
+    });
+    if (cand.length < FRAME_MIN) return [];
+    // The tile size is the one most squares share (two tiles joined by a
+    // line across both, or a pet's own outline, make odd sizes).
+    function size(t) { return t.x1 - t.x0; }
+    function near(s) { return cand.filter(function (t) { return Math.abs(size(t) - s) < 0.15 * s; }).length; }
+    var mid = cand.map(size).reduce(function (m, s) { return near(s) > near(m) ? s : m; }, size(cand[0]));
+    // A frame's outer and inner edge both make a square: keep the outer one.
+    var sq = [];
+    cand.filter(function (t) { return Math.abs(size(t) - mid) < 0.15 * mid; })
+      .sort(function (m, n) { return size(n) - size(m); })
+      .forEach(function (t) { if (!sq.some(function (o) { return inside(o, t) > 0.6; })) sq.push(t); });
+    sq = sq.filter(function (t) { return gridMates(t, sq) >= 1; });
+    if (sq.length < FRAME_MIN) return [];
+    var cells = gridCells(sq, w, h);
+    return full ? cells.filter(function (t) { return !emptySlot(full, w, t); }) : cells;
+  }
+
   /**
    * Full pass. A screenshot is read as is; when the colour-normalised pass
    * finds more tiles (a camera photo of a PC screen) that one is used.
@@ -1013,13 +1132,22 @@
     // A tie goes to the photo pass when empty slots placed its grid (the
     // plain pass has no grid: 2125d396 kept a letter "M" instead of the
     // gold-framed tile).
-    if (photo.length < plain.length || (photo.length === plain.length && (!PHOTO_TIE || slots.length < 2))) return plain;
-    return photo.map(function (s) { s.photo = true; return s; });
+    var best = (photo.length < plain.length || (photo.length === plain.length && (!PHOTO_TIE || slots.length < 2))) ? plain
+      : photo.map(function (s) { s.photo = true; return s; });
+    // The Backpack's coloured tiles: what the white-tile passes found stays;
+    // frame squares they missed are added when there are at least FRAME_MORE.
+    var extra = frameCells(px, w, h).filter(function (t) { return !best.some(function (o) { return inside(o, t) > 0.3; }); });
+    if (extra.length < FRAME_MORE) return best;
+    var loose = best.length > 0 && best[0].photo;
+    // Marked weak: the app then shows one only when the tile model is fairly
+    // sure (an empty slot under the green tick passed at 0.28, 508a46b4).
+    extra = scanTiles(loose ? normPx : px, w, templates, extra, loose, px).map(function (s) { s.framed = true; s.weak = true; if (loose) s.photo = true; return s; });
+    return readingOrder(best.concat(extra));
   }
 
   var api = {
     N: N, BG: BG, FG_DIFF: FG_DIFF, findTiles: findTiles, gridCells: gridCells, emptySlot: emptySlot, readBadges: readBadges, tileSignature: tileSignature,
-    normalizeColors: normalizeColors, flatField: flatField, blur: blur, loadTemplates: loadTemplates, rank: rank, scan: scan,
+    normalizeColors: normalizeColors, flatField: flatField, blur: blur, loadTemplates: loadTemplates, rank: rank, scan: scan, frameCells: frameCells,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TradeMatcher = api;
