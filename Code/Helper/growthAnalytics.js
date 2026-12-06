@@ -18,10 +18,16 @@ export const trackGrowthEvent = (event, params = {}) => {
 
 /** A tapped notification (2026-11-27): which kind gets opened, so the noisy
  *  kinds can be found and cut. `type` / `route` come from the push data. */
-export const trackPushOpen = (data) => trackGrowthEvent('push_open', {
-  type: String(data?.type || data?.notificationType || 'none').slice(0, 40),
-  route: String(data?.route || '').slice(0, 40),
-});
+export const trackPushOpen = (data) => {
+  // Launch-time checks (getInitialNotification with no tapped push) pass no
+  // data; logging those as type 'none' made ~13K fake opens a day (2026-12-06).
+  const type = data?.type || data?.notificationType;
+  if (!type && !data?.route) return;
+  trackGrowthEvent('push_open', {
+    type: String(type || 'none').slice(0, 40),
+    route: String(data?.route || '').slice(0, 40),
+  });
+};
 
 // The events below are meant to be marked as key events in GA4 and imported
 // into Google Ads as app-campaign conversions (same names as the MM2 app).
