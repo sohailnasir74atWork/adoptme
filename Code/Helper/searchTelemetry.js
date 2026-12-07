@@ -1,9 +1,12 @@
 // What players search for and do not find, so the alias lists can grow
 // (weekly job, Ops/features/i18n-search-review-2026-11-29.md). GA4 only, free.
 //
-//   search_miss {term, screen, lang}   nothing matched (sent once the player
-//                                       stops typing for 1.2 s)
-//   search_pick {term, item, via, screen, lang}
+//   search_hit  {screen, lang, script, device_lang}  the settled search showed
+//       something (no term: it only counts searches, so a miss rate per writing
+//       system is misses / (misses + hits)); config log.hit = false turns it off
+//   search_miss {term, screen, lang, script, device_lang}   nothing matched (sent
+//                                       once the player stops typing for 1.2 s)
+//   search_pick {term, item, via, screen, lang, script, device_lang}
 //       the player found an item: right after a miss (via = suggestion,
 //       popular or retype), or through a local name (via = alias / words)
 //
@@ -13,6 +16,7 @@
 import {trackGrowthEvent} from './growthAnalytics';
 import {matchHow, safeTerm} from './itemSearch';
 import {getSearchConfig} from './searchRemote';
+import {scriptOf} from './searchCore';
 
 const MISS_IDLE_MS = 1200;
 const PICK_WINDOW_MS = 90 * 1000;
@@ -33,6 +37,17 @@ const lang = () => {
   }
 };
 
+// `lang` is the app language; a Korean player may run the app in English, so
+// the phone's language and the script of the term say more (2026-12-07).
+const deviceLang = () => {
+  try {
+    const l = require('react-native-localize').getLocales()[0];
+    return String((l && l.languageCode) || 'unknown').toLowerCase();
+  } catch (_) {
+    return 'unknown';
+  }
+};
+
 // Call on every result change of a search box.
 export function reportSearchResults(screen, query, count) {
   const prev = timers.get(screen);
@@ -46,7 +61,14 @@ export function reportSearchResults(screen, query, count) {
     screen,
     setTimeout(() => {
       timers.delete(screen);
-      if (count > 0) return;
+      if (count > 0) {
+        lastSent.delete(screen);
+        const cfg = getSearchConfig();
+        if (cfg?.log?.hit !== false && sampled()) {
+          trackGrowthEvent('search_hit', {screen, lang: lang(), script: scriptOf(raw), device_lang: deviceLang()});
+        }
+        return;
+      }
       const term = safeTerm(raw);
       if (!term) return;
       lastMiss = {term, at: Date.now(), screen};
@@ -54,7 +76,7 @@ export function reportSearchResults(screen, query, count) {
       lastSent.set(screen, term);
       const cfg = getSearchConfig();
       if (cfg?.log?.miss === false || !sampled()) return;
-      trackGrowthEvent('search_miss', {term, screen, lang: lang()});
+      trackGrowthEvent('search_miss', {term, screen, lang: lang(), script: scriptOf(term), device_lang: deviceLang()});
     }, MISS_IDLE_MS),
   );
 }
@@ -71,13 +93,13 @@ export function reportSearchPick(screen, itemName, query, via) {
     const term = lastMiss.term;
     lastMiss = null;
     if (!sampled()) return;
-    trackGrowthEvent('search_pick', {term, item, via: via || 'retype', screen, lang: lang()});
+    trackGrowthEvent('search_pick', {term, item, via: via || 'retype', screen, lang: lang(), script: scriptOf(term), device_lang: deviceLang()});
     return;
   }
   // Found straight away, but only through a local name: confirms that alias.
   const how = query ? matchHow(itemName, query) : false;
   if (how === 'alias' || how === 'words') {
     const term = safeTerm(query);
-    if (term && sampled()) trackGrowthEvent('search_pick', {term, item, via: how, screen, lang: lang()});
+    if (term && sampled()) trackGrowthEvent('search_pick', {term, item, via: how, screen, lang: lang(), script: scriptOf(term), device_lang: deviceLang()});
   }
 }
