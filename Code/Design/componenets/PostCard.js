@@ -101,14 +101,15 @@ const PostCard = ({ item, userId, onReaction, localState, appdatabase, onDelete,
     setIsDrawerVisible(true);
   };
 
-  const selectedUser = {
+  // Memoized: a fresh object each render re-ran the profile drawer's fetch.
+  const selectedUser = useMemo(() => ({
     senderId: item.userId,
     sender: item.displayName,
     avatar: item.avatar,
     flage: item.flage ? item.flage : null,
     robloxUsername: item?.robloxUsername || null,
     robloxUsernameVerified: item?.robloxUsernameVerified || false,
-  };
+  }), [item.userId, item.displayName, item.avatar, item.flage, item?.robloxUsername, item?.robloxUsernameVerified]);
 
   const handleChatNavigation = useCallback(() => {
     if (!userId) {

@@ -447,8 +447,13 @@ const ProfileBottomDrawer = ({
   }, [selectedUserId]);
 
   // ✅ Fetch user data from Firebase
+  // Only while the drawer is open (2026-12-07): PostCard and every Trades row
+  // keep a hidden drawer mounted, and this effect used to run for all of
+  // them — 5 Supabase point reads + RTDB XP/cosmetics per card, again on
+  // every re-render (PostCard passes a fresh selectedUser object). That
+  // drained adoptme-chat's Disk IO budget on 2026-12-06.
   useEffect(() => {
-    if (!selectedUserId || !appdatabase) return;
+    if (!isVisible || !selectedUserId || !appdatabase) return;
 
     let isMounted = true;
 
@@ -741,7 +746,7 @@ const ProfileBottomDrawer = ({
     return () => {
       isMounted = false;
     };
-  }, [selectedUserId, selectedUser, appdatabase, isStaffViewer, isAdmin]);
+  }, [isVisible, selectedUserId, selectedUser, appdatabase, isStaffViewer, isAdmin]);
 
   // ✅ Merge selectedUser (message data) with fetched userData (RTDB)
   // userData wins for fresh data, selectedUser provides instant preview
@@ -777,7 +782,10 @@ const ProfileBottomDrawer = ({
   }, [selectedUser, userData, selectedUserId]);
 
   // ✅ Check if current user is following this user (Firestore)
+  // Only while open: hidden drawers (PostCard, Trades rows) paid a Firestore
+  // query each otherwise.
   useEffect(() => {
+    if (!isVisible) return;
     if (!user?.id || !selectedUserId || !firestoreDB || user.id === selectedUserId) {
       setIsFollowing(false);
       return;
@@ -800,7 +808,7 @@ const ProfileBottomDrawer = ({
     };
 
     checkFollowStatus();
-  }, [user?.id, selectedUserId, firestoreDB]);
+  }, [isVisible, user?.id, selectedUserId, firestoreDB]);
 
   // ✅ Follow / Unfollow toggle (Firestore)
   const handleFollowToggle = useCallback(async () => {
