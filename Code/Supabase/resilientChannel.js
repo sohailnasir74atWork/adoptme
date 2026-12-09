@@ -38,12 +38,19 @@
 // caller's one gap-fill read, and it only happens after the server says the
 // subscription is gone (each night: a few rejoins per open chat screen).
 
-import { supabase } from './client';
+import { supabase, onServerSwitch } from './client';
 
 const RETRY_DELAYS_MS = [10000, 20000, 30000];
 const MAX_REJOINS = 120; // ~1 hour of retries, then give up until the screen reopens
 
 const withJitter = (ms) => Math.round(ms * (0.75 + Math.random() * 0.5));
+
+// Every open resilient channel, so a server switch (client.js, remote setting
+// `supabase_server`) can move them all to the new server at once.
+const openChannels = new Set();
+if (typeof onServerSwitch === 'function') {
+  onServerSwitch(() => { openChannels.forEach((h) => { try { h.reopen(); } catch (_) {} }); });
+}
 
 // topic():  returns a fresh, unique topic string for every open.
 // bind(ch): adds the .on('postgres_changes', …) bindings and returns ch.
@@ -113,8 +120,25 @@ export function openResilientChannel({ topic, bind, onStatus, label = 'realtime'
 
   open();
 
+  // Server switch: the old client has already been torn down (its channels
+  // removed there), so just report CLOSED and join again — supabase.channel()
+  // now goes to the new server. SUBSCRIBED after CLOSED makes the screen
+  // back-fill, so nothing sent during the switch is missed.
+  const handle = {
+    reopen: () => {
+      if (closed) return;
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+      current = null;
+      report('CLOSED');
+      rejoins = 0;
+      open();
+    },
+  };
+  openChannels.add(handle);
+
   return () => {
     if (closed) return;
+    openChannels.delete(handle);
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
     const ch = current;
     current = null;

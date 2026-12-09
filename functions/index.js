@@ -182,3 +182,11 @@ exports.eggDashRewarded = eggDash.eggDashRewarded;
 const modReportLog = require('./modReportLog');
 exports.logBanChangeToModActions = modReportLog.logBanChangeToModActions;
 exports.stampReportResolution = modReportLog.stampReportResolution;
+
+// Remote app settings file for the app (2026-12-09): RTDB /supabase_server
+// (cloud ↔ self-hosted Supabase switch) → Bunny adoptme-diff-de
+// config/app.json, on every write + every 6 h. Needs secret
+// BUNNY_ADOPTME_DIFF_KEY. See functions/publishAppConfig.js.
+const publishAppConfig = require('./publishAppConfig');
+exports.publishAppConfigOn_supabase_server = publishAppConfig.publishAppConfigOn_supabase_server;
+exports.publishAppConfigScheduled = publishAppConfig.publishAppConfigScheduled;

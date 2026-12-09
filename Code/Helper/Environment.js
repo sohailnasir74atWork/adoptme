@@ -57,6 +57,11 @@ const config = {
   // Paste the FULL publishable key from Supabase → Settings → API
   // Starts with sb_publishable_... — safe to ship in the client bundle.
   supabasePublishableKey: 'sb_publishable_jS-BfPZ_e1WnhDaJYhU8LQ_wd3ipadn',
+  // Our self-hosted Supabase (remote switch `supabase_server` = "self", see
+  // Code/Supabase/client.js). While the key is the placeholder below the app
+  // refuses to switch and stays on the cloud server above.
+  supabaseSelfUrl: 'https://sb.adoptmevalues.app',
+  supabaseSelfPublishableKey: 'sb_publishable_u9h1RG8RAF3DLvYbvPlLKe_MlK3n3-d',
 
   colors: isNoman
     ? {

@@ -18,16 +18,19 @@ jest.mock('../Code/Supabase/client', () => {
     channels.push(ch);
     return ch;
   };
+  const switchFns = new Set();
   return {
     supabase: {
       channel: jest.fn(makeChannel),
       removeChannel: jest.fn((ch) => { ch.removed = true; ch.statusCb?.('CLOSED'); }),
     },
+    onServerSwitch: (fn) => { switchFns.add(fn); return () => switchFns.delete(fn); },
+    __switch: (s) => switchFns.forEach((fn) => fn(s)),
     __channels: channels,
   };
 });
 
-const { supabase, __channels } = require('../Code/Supabase/client');
+const { supabase, __channels, __switch } = require('../Code/Supabase/client');
 const { openResilientChannel } = require('../Code/Supabase/resilientChannel');
 
 const ERR = { extension: 'postgres_changes', status: 'error', message: 'Unable to subscribe to changes with given parameters' };
@@ -127,4 +130,25 @@ test('ignores system messages from other extensions and from replaced channels',
   first.emitStatus('SUBSCRIBED');
   expect(__channels).toHaveLength(2);
   expect(statuses).toEqual(['CLOSED']);
+});
+
+test('server switch: every open channel reports CLOSED and joins again on the new server', () => {
+  const statuses = [];
+  const mine = () => __channels.filter((c) => c.tag === 'sw1');
+  openResilientChannel({ topic, bind: (ch) => { ch.tag = 'sw1'; return ch; }, onStatus: (s) => statuses.push(s) });
+  const first = mine()[0];
+  first.emitStatus('SUBSCRIBED');
+  __switch('self');
+  expect(mine()).toHaveLength(2);               // a fresh channel, right away
+  first.emitStatus('CLOSED');                    // old client tearing down: ignored
+  mine()[1].emitStatus('SUBSCRIBED');
+  expect(statuses).toEqual(['SUBSCRIBED', 'CLOSED', 'SUBSCRIBED']); // → screen back-fills
+});
+
+test('a closed channel is not reopened by a later switch', () => {
+  const mine = () => __channels.filter((c) => c.tag === 'sw2');
+  const close = openResilientChannel({ topic, bind: (ch) => { ch.tag = 'sw2'; return ch; }, onStatus: () => {} });
+  close();
+  __switch('cloud');
+  expect(mine()).toHaveLength(1);
 });

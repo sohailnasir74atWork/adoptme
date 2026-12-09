@@ -11,6 +11,7 @@ import { AppState } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import { getAuth, getIdToken, getIdTokenResult, onAuthStateChanged } from '@react-native-firebase/auth';
 import config from '../Helper/Environment';
+import { getAppConfig, onAppConfig } from '../Helper/appConfig';
 
 // Resolves the first time Firebase has determined auth state. On
 // cold-start, RN Firebase fires onAuthStateChanged TWICE: once
@@ -47,9 +48,42 @@ const _authReady = new Promise((resolve) => { _authResolveFn = resolve; });
 const ROLE_REFRESH_EVERY_MS = 30000;
 let _lastRoleRefreshAt = 0;
 
-export const supabase = createClient(
-  config.supabaseUrl,
-  config.supabasePublishableKey,
+// -------------------------------------------------------------------
+// Server switch: Supabase cloud or our self-hosted server (2026-12-09,
+// ported from the Blox app)
+// -------------------------------------------------------------------
+// Remote setting `supabase_server` ("cloud" | "self") in RTDB, delivered via
+// the CDN settings file (Helper/appConfig.js, re-checked on launch, on
+// foreground and every 5 min while open). ONLY these two built-in servers can
+// be chosen — the setting carries no address, so it can never send the app
+// (and its Firebase tokens) anywhere else. Anything else / missing = cloud.
+// "self" is also refused (stay on cloud) while the self server's publishable
+// key in Environment.js is still the placeholder.
+//
+// `supabase` stays the one object the whole app imports; it forwards to the
+// client of the current server. A switch while the app is open builds the new
+// client, moves every chat channel to it (resilientChannel.js → screens
+// back-fill on SUBSCRIBED) and closes the old one.
+const SELF_KEY_PLACEHOLDER = 'SELF_PUBLISHABLE_KEY_PENDING';
+const SERVERS = {
+  cloud: { url: config.supabaseUrl, key: config.supabasePublishableKey },
+  self: { url: config.supabaseSelfUrl, key: config.supabaseSelfPublishableKey },
+};
+const selfReady = () => !!(SERVERS.self.url && SERVERS.self.key && SERVERS.self.key !== SELF_KEY_PLACEHOLDER);
+let _warnedSelfNotReady = false;
+const pickServer = (cfg) => {
+  if (cfg?.supabase_server !== 'self') return 'cloud';
+  if (selfReady()) return 'self';
+  if (!_warnedSelfNotReady) {
+    _warnedSelfNotReady = true;
+    console.warn('[supabase] supabase_server is "self" but the self server key is not set in this build; staying on cloud');
+  }
+  return 'cloud';
+};
+
+const makeClient = (server) => createClient(
+  SERVERS[server].url,
+  SERVERS[server].key,
   {
     auth: {
       autoRefreshToken: false,
@@ -62,7 +96,7 @@ export const supabase = createClient(
     // the cold-start window where currentUser is null but auth is still
     // restoring — otherwise realtime opens with no JWT, falls back to
     // the publishable key (which isn't a JWT under sb_publishable_), and
-    // hits InvalidJWTToken.
+    // hits InvalidJWTToken. Same Firebase token for both servers.
     accessToken: async () => {
       if (!_authResolved) await _authReady;
       const user = getAuth().currentUser;
@@ -89,6 +123,38 @@ export const supabase = createClient(
     },
   },
 );
+
+let currentServer = pickServer(getAppConfig());
+let currentClient = makeClient(currentServer);
+const switchListeners = new Set();
+
+// Proxy so every existing `supabase.from/rpc/channel/realtime/storage/...`
+// call reaches the current server's client.
+export const supabase = new Proxy({}, {
+  get(_t, prop) {
+    const v = currentClient[prop];
+    return typeof v === 'function' ? v.bind(currentClient) : v;
+  },
+});
+
+export const getSupabaseServer = () => currentServer;
+export const onServerSwitch = (fn) => { switchListeners.add(fn); return () => switchListeners.delete(fn); };
+
+function switchServer(next) {
+  if (next === currentServer) return;
+  const old = currentClient;
+  currentServer = next;
+  currentClient = makeClient(next);
+  console.warn(`[supabase] switched to ${next} server`);
+  switchListeners.forEach((fn) => { try { fn(next); } catch (_) {} });
+  // Close the old server's connections after the new ones are on their way.
+  setTimeout(() => {
+    try { old.removeAllChannels(); } catch (_) {}
+    try { old.realtime.disconnect(); } catch (_) {}
+  }, 0);
+}
+
+onAppConfig((cfg) => switchServer(pickServer(cfg)));
 
 // -------------------------------------------------------------------
 // Background disconnect / foreground reconnect
