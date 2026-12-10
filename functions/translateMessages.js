@@ -70,6 +70,15 @@ const CACHE = 'translation_cache';
 const QUOTA = 'translate_quota';
 const CACHE_DAYS = 30;
 const DEFAULT_LIMITS = { free: 25, pro: 2000 };
+// Guests (2026-12-10, website chat without signing in): no token → a guest,
+// counted per internet address (hashed, never stored raw) at
+// translate_quota_guest/{day}/{key}, plus one daily total for ALL guests at
+// translate_quota_guest/{day}/_total so the Gemini cost stays bounded
+// (2,000 × ~$0.00007 ≈ $0.14/day worst case). Both numbers are editable in
+// RTDB /translate_limits (guest, guestTotal). Cache hits stay free. Old days
+// are removed when a new day's total starts.
+const GUEST_QUOTA = 'translate_quota_guest';
+const DEFAULT_GUEST = { guest: 10, guestTotal: 2000 };
 // Rewarded unlocks (2026-11-29): +25 per watched ad, 20 a day max, 20 s apart.
 const UNLOCK_AMOUNT = 25;
 const MAX_UNLOCKS = 20;
@@ -94,6 +103,12 @@ const LANG_RE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$/;
 const STATS = 'translate_stats';
 const SRC_RE = /^[a-z][a-z0-9_]{0,23}$/;
 const srcOf = (v) => (typeof v === 'string' && SRC_RE.test(v) ? v : 'unknown');
+// A guest's key: a hash of the caller's address (Google's front end puts the
+// real one in req.ip / x-forwarded-for). Never stored raw.
+const guestKeyOf = (req) => {
+  const ip = String(req.ip || (req.headers['x-forwarded-for'] || '').split(',')[0] || '').trim() || 'noip';
+  return crypto.createHash('sha256').update(`translate-guest\n${ip}`).digest('hex').slice(0, 24);
+};
 
 // Global address, as in MM2 (2026-11-27: the 2.5 models were not offered to
 // the MM2 project and nothing was served from us-central1 there).
@@ -152,9 +167,9 @@ const freeView = (q, free) => ({
 
 // Runs a pure step in an RTDB transaction. → { ok, q } (q = the record after
 // the write when ok, the record seen when refused), plus `why` when refused.
-async function runStep(uid, step) {
+async function runStep(uid, step, base = QUOTA) {
   let last = null;
-  const { committed, snapshot } = await admin.database().ref(`${QUOTA}/${uid}`).transaction((cur) => {
+  const { committed, snapshot } = await admin.database().ref(`${base}/${uid}`).transaction((cur) => {
     last = step(cur);
     if (last.next !== undefined) return last.next;
     // The first call often sees null only because nothing is cached locally:
@@ -186,7 +201,12 @@ const io = {
   limits: async () => {
     if (Date.now() - limitsCache.at < 60000) return limitsCache.value;
     const v = (await admin.database().ref('translate_limits').get()).val() || {};
-    limitsCache.value = { free: positiveInt(v.free, DEFAULT_LIMITS.free), pro: positiveInt(v.pro, DEFAULT_LIMITS.pro) };
+    limitsCache.value = {
+      free: positiveInt(v.free, DEFAULT_LIMITS.free),
+      pro: positiveInt(v.pro, DEFAULT_LIMITS.pro),
+      guest: positiveInt(v.guest, DEFAULT_GUEST.guest),
+      guestTotal: positiveInt(v.guestTotal, DEFAULT_GUEST.guestTotal),
+    };
     limitsCache.at = Date.now();
     return limitsCache.value;
   },
@@ -210,6 +230,40 @@ const io = {
   // Today's record; starts it (n 0) when the player has none for today yet.
   // → { ok, q, first } — first = this request is the player's first today.
   touch: (uid, day) => runStep(uid, (cur) => touchStep(cur, day)),
+
+  // Guests: take k from one address's allowance for today. → { ok, q, first }
+  guestReserve: (key, day, k, limit) => runStep(key, (cur) => takeStep(cur, day, k, limit, false), `${GUEST_QUOTA}/${day}`),
+
+  // Guests: take k from today's total for all guests. → { ok }. The first
+  // take of a day removes the records of earlier days (one small delete).
+  guestTotal: async (day, k, cap) => {
+    let first = false;
+    let took = false; // set by the transaction's last run (a cap of 0 = guests off)
+    const { committed } = await admin.database().ref(`${GUEST_QUOTA}/${day}/_total`).transaction((cur) => {
+      const n = Number(cur) || 0;
+      took = false;
+      if (n + k > cap) return cur === null ? null : undefined;
+      took = true;
+      first = !cur;
+      return n + k;
+    });
+    if (committed && took && first) {
+      const root = admin.database().ref(GUEST_QUOTA);
+      root.orderByKey().endBefore(day).limitToFirst(5).get()
+        .then((old) => Promise.all(Object.keys(old.val() || {}).map((d) => root.child(d).remove())))
+        .catch((e) => console.warn('[guest cleanup]', e?.message || e));
+    }
+    return { ok: committed && took };
+  },
+
+  // Guests: give k back to the address and to the day's total.
+  guestRefund: async (key, day, k) => {
+    const base = admin.database().ref(`${GUEST_QUOTA}/${day}`);
+    await Promise.all([
+      base.child(key).transaction((cur) => (cur && cur.d === day ? pack({ ...today(cur, day), n: Math.max(0, (Number(cur.n) || 0) - k) }) : cur)),
+      base.child('_total').transaction((cur) => (cur == null ? cur : Math.max(0, Number(cur) - k))),
+    ]);
+  },
 
   db: () => admin.firestore(),
 
@@ -379,15 +433,19 @@ async function handleTranslate(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).send('');
   if (req.method !== 'POST') return fail(res, 405, 'method_not_allowed');
 
+  // No token at all → a guest (website visitors who have not signed in). A
+  // token that does not verify is still refused, so the apps refresh it.
   const m = (req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
-  if (!m) return fail(res, 401, 'unauthenticated');
-  let caller;
-  try {
-    caller = await io.verifyIdToken(m[1]);
-  } catch (_) {
-    return fail(res, 401, 'unauthenticated');
+  let caller = null;
+  if (m) {
+    try {
+      caller = await io.verifyIdToken(m[1]);
+    } catch (_) {
+      return fail(res, 401, 'unauthenticated');
+    }
+    if (!caller?.uid) return fail(res, 401, 'unauthenticated');
   }
-  if (!caller?.uid) return fail(res, 401, 'unauthenticated');
+  const guest = !caller;
 
   const { q, target, src } = req.body || {};
   if (typeof target !== 'string' || !LANG_RE.test(target)) return fail(res, 400, 'bad_target');
@@ -400,20 +458,22 @@ async function handleTranslate(req, res) {
   const out = { translations: texts.map(() => null), same: texts.map(() => false), from: texts.map(() => null) };
   const put = (i, v) => { out.translations[i] = v.t; out.same[i] = !!v.same; out.from[i] = v.from || null; };
 
-  const founder = caller.email_verified === true && FOUNDER_EMAILS.includes(String(caller.email || '').toLowerCase());
+  const founder = !guest && caller.email_verified === true && FOUNDER_EMAILS.includes(String(caller.email || '').toLowerCase());
   const [{ pro, staff }, limits] = await Promise.all([
-    founder ? { pro: false, staff: true } : io.flags(caller.uid),
+    guest ? { pro: false, staff: false } : founder ? { pro: false, staff: true } : io.flags(caller.uid),
     io.limits(),
   ]);
   const unlimited = staff || pro;
-  const limit = unlimited ? limits.pro : limits.free;
+  const guestLimit = positiveInt(limits.guest, DEFAULT_GUEST.guest);
+  const limit = guest ? guestLimit : unlimited ? limits.pro : limits.free;
   const day = utcDay();
-  const tier = unlimited ? (staff ? 'staff' : 'pro') : 'free';
+  const tier = guest ? 'guest' : unlimited ? (staff ? 'staff' : 'pro') : 'free';
+  const gKey = guest ? guestKeyOf(req) : null;
   // Usage counters; never let analytics break a translation.
   const counts = {};
   const add = (screen, field, n = 1) => { const k = `${screen}/${field}`; counts[k] = (counts[k] || 0) + n; };
   const flushStats = () => io.stats(day, counts).catch((e) => console.warn('[stats]', e?.message || e));
-  const countUser = () => { add('_all', 'users'); add('_all', `users_${tier}`); };
+  const countUser = () => { if (!guest) add('_all', 'users'); add('_all', `users_${tier}`); };
   [...new Set(srcs)].forEach((sc) => add(sc, 'req'));
   add('_all', 'req');
   srcs.forEach((sc, i) => { if (texts[i]) { add(sc, 'texts'); add('_all', 'texts'); } });
@@ -447,7 +507,23 @@ async function handleTranslate(req, res) {
     ? { limit, remaining: Math.max(0, limit - rec.n), canUnlock: false, unlockAmount: UNLOCK_AMOUNT, unlocksLeft: 0 }
     : freeView(rec, limit));
   let quotaNow;
-  if (k) {
+  if (k && guest) {
+    const taken = await io.guestReserve(gKey, day, k, limit);
+    if (!taken.ok) {
+      missAdd('limited', () => 1);
+      await flushStats();
+      return fail(res, 429, 'daily_limit', { guest: true, limit, remaining: 0, unlimited: false, ...out });
+    }
+    const total = await io.guestTotal(day, k, positiveInt(limits.guestTotal, DEFAULT_GUEST.guestTotal));
+    if (!total.ok) {
+      await io.guestRefund(gKey, day, k).catch(() => {});
+      missAdd('limited', () => 1);
+      await flushStats();
+      return fail(res, 429, 'guest_busy', { guest: true, limit, remaining: 0, unlimited: false, ...out });
+    }
+    quotaNow = taken.q;
+    if (taken.first) countUser();
+  } else if (k) {
     const taken = await io.reserve(caller.uid, day, k, limit, !unlimited);
     if (!taken.ok) {
       missAdd('limited', () => 1);
@@ -456,13 +532,15 @@ async function handleTranslate(req, res) {
     }
     quotaNow = taken.q;
     if (taken.first) countUser();
+  }
+  if (k) {
     const todo = [...missing.keys()];
     let results;
     try {
       results = await io.translate(todo, target);
     } catch (e) {
       console.error('[translateMessages] gemini failed', e?.message || e);
-      await io.refund(caller.uid, day, k).catch(() => {});
+      await (guest ? io.guestRefund(gKey, day, k) : io.refund(caller.uid, day, k)).catch(() => {});
       missAdd('failed', () => 1);
       await flushStats();
       return fail(res, 502, 'translate_failed');
@@ -482,16 +560,22 @@ async function handleTranslate(req, res) {
     missAdd('chars', (t) => t.length);
     add('_all', 'tok_in', results.usage?.in || 0);
     add('_all', 'tok_out', results.usage?.out || 0);
-  } else {
+  } else if (!guest) {
     const seen = await io.touch(caller.uid, day);
     quotaNow = seen.q;
     if (seen.ok && seen.first) countUser();
   }
 
   console.log('[translateMessages]', JSON.stringify({
-    n: live.length, misses: k, chars: [...missing.keys()].reduce((n, t) => n + t.length, 0), unlimited,
+    n: live.length, misses: k, chars: [...missing.keys()].reduce((n, t) => n + t.length, 0), unlimited, guest,
   }));
   await flushStats();
+  if (guest) {
+    // An all-cache request reads nothing for a guest, so the count is unknown then.
+    return res.status(200).json({
+      ...out, guest: true, unlimited: false, limit, remaining: quotaNow ? Math.max(0, limit - quotaNow.n) : null,
+    });
+  }
   const v = view(quotaNow);
   return res.status(200).json({
     ...out,
@@ -562,5 +646,5 @@ exports._internal = {
   handleTranslate, handleUnlock, takeStep, unlockStep, touchStep, freeView, today,
   UNLOCK_AMOUNT, MAX_UNLOCKS, UNLOCK_GAP_MS, io, cacheId, utcDay, geminiRequest, parseGemini, limitsCache,
   leanRequest, parseLean, langName,
-  GEMINI_MODEL, CACHE, QUOTA, DEFAULT_LIMITS,
+  GEMINI_MODEL, CACHE, QUOTA, DEFAULT_LIMITS, DEFAULT_GUEST, GUEST_QUOTA, guestKeyOf,
 };

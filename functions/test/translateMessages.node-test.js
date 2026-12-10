@@ -9,7 +9,7 @@ const assert = require('assert');
 
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || 'demo-adoptme';
 const {
-  handleTranslate, handleUnlock, io, utcDay, geminiRequest, parseGemini, DEFAULT_LIMITS,
+  handleTranslate, handleUnlock, io, utcDay, geminiRequest, parseGemini, DEFAULT_LIMITS, DEFAULT_GUEST, guestKeyOf,
   takeStep, unlockStep, touchStep, today, UNLOCK_AMOUNT, MAX_UNLOCKS, UNLOCK_GAP_MS,
 } = require('../translateMessages')._internal;
 
@@ -21,10 +21,10 @@ function fakeRes() {
   res.send = (b) => { res.body = b; res.headersSent = true; return res; };
   return res;
 }
-const post = async (body, token = 'free-user') => {
+const post = async (body, token = 'free-user', ip = '203.0.113.7') => {
   const res = fakeRes();
   const headers = token ? { authorization: `Bearer ${token}` } : {};
-  await handleTranslate({ method: 'POST', headers, body }, res);
+  await handleTranslate({ method: 'POST', headers, body, ip }, res);
   return res;
 };
 const unlock = async (token = 'free-user', method = 'POST') => {
@@ -56,6 +56,7 @@ let flags;
 let cache;
 let limits;
 let stats;
+let guestTotal;
 const gemini = (texts, target) => texts.map((t) => (t.startsWith('en ')
   ? { t, same: true, from: 'English' }
   : { t: `${target}:${t}`, same: false, from: 'Spanish' }));
@@ -91,6 +92,18 @@ test.beforeEach(() => {
     if (cur && cur.d === day) quota.set(uid, { ...cur, n: Math.max(0, cur.n - k) });
   };
   io.touch = async (uid, day) => run(uid, (cur) => touchStep(cur, day));
+  guestTotal = 0;
+  io.guestReserve = async (key, day, k, limit) => run(`guest/${key}`, (cur) => takeStep(cur, day, k, limit, false));
+  io.guestTotal = async (day, k, cap) => {
+    if (guestTotal + k > cap) return { ok: false };
+    guestTotal += k;
+    return { ok: true };
+  };
+  io.guestRefund = async (key, day, k) => {
+    const cur = quota.get(`guest/${key}`);
+    if (cur && cur.d === day) quota.set(`guest/${key}`, { ...cur, n: Math.max(0, cur.n - k) });
+    guestTotal = Math.max(0, guestTotal - k);
+  };
   io.db = () => fakeFirestore(cache);
   stats = {};
   io.stats = async (day, counts) => { Object.entries(counts).forEach(([k, n]) => { stats[k] = (stats[k] || 0) + n; }); };
@@ -110,7 +123,6 @@ test('defaults are 25 free / 2000 Pro; unlocks +25, 20 a day, 20 s apart', () =>
 });
 
 test('rejects missing / bad token and bad input, counts nothing', async () => {
-  assert.strictEqual((await post({ q: ['hola'], target: 'en' }, '')).statusCode, 401);
   assert.strictEqual((await post({ q: ['hola'], target: 'en' }, 'nope')).statusCode, 401);
   assert.strictEqual((await post({ q: ['hola'], target: 'en; drop' })).statusCode, 400);
   assert.strictEqual((await post({ q: [], target: 'en' })).statusCode, 400);
@@ -507,4 +519,59 @@ test('translate: an HTTP error is not retried (the handler refunds and answers 5
     await assert.rejects(() => realTranslate(['hola'], 'en'), /gemini_http_500/);
     assert.strictEqual(n, 1);
   } finally { leanApi.io.gemini = saved; }
+});
+
+test('guests (no token): 10 a day per address by default, counted apart from players', async () => {
+  assert.deepStrictEqual(DEFAULT_GUEST, { guest: 10, guestTotal: 2000 });
+  limits = { free: 3, pro: 6, guest: 2, guestTotal: 100 };
+  const a = await post({ q: ['hola'], target: 'en', src: 'web_community_chat' }, '');
+  assert.strictEqual(a.statusCode, 200);
+  assert.deepStrictEqual(a.body.translations, ['en:hola']);
+  assert.strictEqual(a.body.guest, true);
+  assert.strictEqual(a.body.remaining, 1);
+  assert.strictEqual((await post({ q: ['que'], target: 'en' }, '')).body.remaining, 0);
+  const over = await post({ q: ['mais um'], target: 'en' }, '');
+  assert.strictEqual(over.statusCode, 429);
+  assert.strictEqual(over.body.error, 'daily_limit');
+  // Cached text is still free for a guest at the limit.
+  const hit = await post({ q: ['hola'], target: 'en' }, '');
+  assert.strictEqual(hit.statusCode, 200);
+  assert.deepStrictEqual(hit.body.translations, ['en:hola']);
+  // Another address has its own allowance.
+  assert.strictEqual((await post({ q: ['otra'], target: 'en' }, '', '198.51.100.9')).statusCode, 200);
+  // Guests are not counted as app players; signed-in players are untouched.
+  assert.strictEqual(stats['_all/users'], undefined);
+  assert.strictEqual(stats['_all/users_guest'], 2);
+  assert.strictEqual(stats['_all/guest'], 3);
+  assert.strictEqual(stats['web_community_chat/misses'], 1);
+  assert.ok(![...quota.keys()].some((k) => k === 'u1'));
+  // A token that does not verify is still refused (never treated as a guest).
+  assert.strictEqual((await post({ q: ['hola'], target: 'en' }, 'nope')).statusCode, 401);
+});
+
+test('guests: the daily total for all guests caps Gemini use; refused takes are given back', async () => {
+  limits = { free: 3, pro: 6, guest: 10, guestTotal: 2 };
+  assert.strictEqual((await post({ q: ['uno', 'dos'], target: 'en' }, '')).statusCode, 200);
+  const busy = await post({ q: ['tres'], target: 'en' }, '', '198.51.100.1');
+  assert.strictEqual(busy.statusCode, 429);
+  assert.strictEqual(busy.body.error, 'guest_busy');
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(quota.get(`guest/${guestKeyOf({ ip: '198.51.100.1', headers: {} })}`).n, 0);
+  // Signed-in players are not affected by the guest total.
+  assert.strictEqual((await post({ q: ['cuatro'], target: 'en' })).statusCode, 200);
+});
+
+test('guests: a Gemini failure gives the take back to the address and the total', async () => {
+  limits = { free: 3, pro: 6, guest: 2, guestTotal: 100 };
+  io.translate = async () => { throw new Error('boom'); };
+  assert.strictEqual((await post({ q: ['hola'], target: 'en' }, '')).statusCode, 502);
+  assert.strictEqual(guestTotal, 0);
+  assert.strictEqual(quota.get(`guest/${guestKeyOf({ ip: '203.0.113.7', headers: {} })}`).n, 0);
+});
+
+test('guest key: a hash of the address, never the address itself', () => {
+  const k = guestKeyOf({ ip: '203.0.113.7', headers: {} });
+  assert.match(k, /^[0-9a-f]{24}$/);
+  assert.notStrictEqual(k, guestKeyOf({ ip: '203.0.113.8', headers: {} }));
+  assert.strictEqual(guestKeyOf({ headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' } }), k);
 });
