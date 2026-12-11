@@ -27,10 +27,18 @@ export const WIN_AT = 0.6;
 export const WIN_BY = 0.25;
 
 /** Mean top model score of a scan: 0 with no tiles or no model. */
+// Scored on the surer half of the tiles (2026-12-11): the finder also boxes
+// non-items (the green accepted tick, frame lines) that stay unsure in every
+// direction and pulled the plain mean of a turned sideways photo under
+// WIN_AT — 3fb86ce0 4 pets 0.58–0.82 + 2 tick boxes 0.08–0.11 = 0.50, so it
+// was never turned. On all 245 report pictures: the 8 sideways ones gain
+// +0.38 to +0.54 turned (old mean turned 3 of them), every upright one +0.29
+// or less, and none turns.
 export function meanTopScore(named) {
   if (!named?.length) return 0;
-  const tops = named.map((c) => c?.[0]?.score || 0);
-  return tops.reduce((a, b) => a + b, 0) / tops.length;
+  const tops = named.map((c) => c?.[0]?.score || 0).sort((a, b) => b - a);
+  const half = tops.slice(0, Math.ceil(tops.length / 2));
+  return half.reduce((a, b) => a + b, 0) / half.length;
 }
 
 export function shouldTryTurns(base) {

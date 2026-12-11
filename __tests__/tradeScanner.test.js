@@ -410,10 +410,20 @@ describe('scanner download and updates (build 196)', () => {
 describe('sideways photos (rotation.js, iOS camera reports 2026-11-08 → 11-10)', () => {
   const named = (...scores) => scores.map((score) => [{ name: 'x', score }]);
 
-  it('scores a scan by its mean top model score', () => {
+  it('scores a scan by the mean top model score of its surer half', () => {
     expect(meanTopScore(null)).toBe(0);
     expect(meanTopScore([])).toBe(0);
-    expect(meanTopScore(named(0.8, 0.6))).toBeCloseTo(0.7);
+    expect(meanTopScore(named(0.8, 0.6))).toBeCloseTo(0.8);
+    expect(meanTopScore(named(0.6, 0.8, 0.2))).toBeCloseTo(0.7);
+  });
+
+  it('turns a sideways photo even with unsure tick boxes on it (3fb86ce0, 2026-12-06)', () => {
+    // Turned cw: 4 pets + 2 boxes on the green accepted tick.
+    const cw = meanTopScore(named(0.82, 0.73, 0.67, 0.58, 0.11, 0.08));
+    const asIs = meanTopScore(named(0.31, 0.27, 0.26, 0.26, 0.13, 0.11, 0.11));
+    expect(cw).toBeGreaterThan(0.6);
+    expect(shouldTryTurns(asIs)).toBe(true);
+    expect(pickTurn(asIs, [{ turn: 'ccw', score: 0.38 }, { turn: 'cw', score: cw }])).toBe('cw');
   });
 
   it('turns a sideways photo and leaves upright ones (measured scores)', () => {
