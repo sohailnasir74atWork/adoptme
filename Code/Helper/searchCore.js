@@ -1,9 +1,9 @@
 // GENERATED COPY of /Volumes/Sohail/DataFetching/search-aliases/core/searchCore.mjs
 // Edit the source there and run `node sync-core.mjs`; do not edit this copy.
 // Shared item search core: one file, copied unchanged into
-//   - adoptme-jan7/Code/Helper/searchCore.js (React Native / Hermes)
-//   - adoptme-web/src/lib/search/searchCore.js (Next.js)
-//   - DataFetching/search-aliases (build + evaluation)
+//   - the 3 apps: Code/Helper/searchCore.js (React Native / Hermes)
+//   - the 3 sites: src/lib/search/searchCore.js or lib/search/searchCore.js (Next.js)
+//   - DataFetching/search-aliases (build, learning, evaluation)
 // Edit it HERE, then run `node sync-core.mjs` to copy it.
 //
 // Rules: plain string work only. No Intl, no localeCompare, no
@@ -228,6 +228,37 @@ export function editDistance(a, b, max) {
 
 let vocabCache = null; // { namesRef, map: token -> [names] }
 
+// ---- remote tuning ---------------------------------------------------------
+// Every number the typo matching uses can be changed from the CDN config
+// (`tune`), so accuracy can be adjusted without an app update.
+const TUNE_DEFAULTS = {
+  minLen: 3,        // shortest typed word that gets typo matching
+  maxShort: 1,      // edits allowed for a word shorter than longLen
+  maxLong: 2,       // edits allowed for a word of longLen or more
+  longLen: 8,
+  prefixCost: 0.5,  // extra cost when only the start of a word is compared
+  transCost: 0.25,  // extra cost when the near word is a translation
+  autoMinLen: 4,    // auto-correct only queries at least this long
+  autoMax: 1.5,     // auto-correct only when the best match costs at most this
+  autoGap: 0.5,     // ...and the next different word costs at least this much more
+  autoTrans: 0,     // 1 = auto-correct to translated words too (0: only English item words)
+  autoWords: 0,     // 1 = a multi-word query may be corrected through one of its words
+  autoShort: 6,     // a query shorter than this is auto-corrected only for a missing/extra
+                    // letter or swapped pair, not a changed letter ("dear" is not "bear")
+};
+let tune = { ...TUNE_DEFAULTS };
+export function setTuning(next) {
+  const t = { ...TUNE_DEFAULTS };
+  if (next && typeof next === 'object') {
+    for (const k of Object.keys(TUNE_DEFAULTS)) {
+      const v = Number(next[k]);
+      if (next[k] != null && Number.isFinite(v) && v >= 0 && v <= 20) t[k] = v;
+    }
+  }
+  tune = t;
+}
+export const getTuning = () => tune;
+
 function vocabulary(names) {
   if (vocabCache && vocabCache.namesRef === names && vocabCache.version === listsVersion) return vocabCache.map;
   const map = new Map();
@@ -252,38 +283,81 @@ function vocabulary(names) {
   return map;
 }
 
-// Up to `limit` catalogue names close to a query that found nothing.
-// `rank(name)` (optional) breaks ties, higher first (e.g. popularity/value).
-export function suggestNames(query, names, { limit = 3, rank } = {}) {
+// Catalogue names close to a query that found nothing, best first:
+// [{ name, cost, tok }] where tok is the catalogue word that was close.
+function scoreNames(query, names, { wholeOnly = false } = {}) {
   const q = prepareQuery(query);
-  if (!names || !names.length || q.qc.length < 3) return [];
+  if (!names || !names.length || q.qc.length < tune.minLen) return [];
   const vocab = vocabulary(names);
   const words = q.qt.length ? q.qt.slice().sort((a, b) => b.length - a.length) : [q.qc];
-  const scored = new Map(); // name -> best distance
-  for (const w of [q.qc, ...words]) {
-    if (w.length < 3) continue;
-    const max = w.length >= 8 ? 2 : 1;
+  const scored = new Map(); // name -> {cost, tok}
+  for (const w of wholeOnly ? [q.qc] : [q.qc, ...words]) {
+    if (w.length < tune.minLen) continue;
+    const max = w.length >= tune.longLen ? tune.maxLong : tune.maxShort;
     for (const [tok, list] of vocab) {
       if (Math.abs(tok.length - w.length) > max + 3) continue;
       // compare against the token, and its prefix of the same length (typed part)
-      const d = Math.min(
-        editDistance(w, tok, max),
-        tok.length > w.length ? editDistance(w, tok.slice(0, w.length), max) + 0.5 : max + 1,
-      );
-      if (d > max) continue;
+      // (a prefix within `max` edits counts, at a small extra cost)
+      const full = editDistance(w, tok, max);
+      const pre = tok.length > w.length ? editDistance(w, tok.slice(0, w.length), max) : max + 1;
+      if (full > max && pre > max) continue;
+      const d = Math.min(full <= max ? full : Infinity, pre <= max ? pre + tune.prefixCost : Infinity);
       for (const n of list) {
         // a typo of the English word beats a typo of a translated word
-        const dd = entryFor(n).nameKey.includes(tok) ? d : d + 0.25;
+        const english = entryFor(n).nameKey.includes(tok);
+        const dd = english ? d : d + tune.transCost;
         const old = scored.get(n);
-        if (old === undefined || dd < old) scored.set(n, dd);
+        if (old === undefined || dd < old.cost) scored.set(n, { cost: dd, tok, english });
       }
     }
-    if (scored.size >= limit * 4) break;
+    if (scored.size >= 12) break;
   }
-  return [...scored.entries()]
-    .sort((a, b) => a[1] - b[1] || (rank ? rank(b[0]) - rank(a[0]) : 0) || String(a[0]).length - String(b[0]).length)
+  return [...scored.entries()].map(([name, v]) => ({ name, cost: v.cost, tok: v.tok, english: v.english }));
+}
+
+// Up to `limit` catalogue names close to a query that found nothing.
+// `rank(name)` (optional) breaks ties, higher first (e.g. popularity/value).
+export function suggestNames(query, names, { limit = 3, rank } = {}) {
+  return scoreNames(query, names)
+    .sort((a, b) => a.cost - b.cost || (rank ? rank(b.name) - rank(a.name) : 0) || String(a.name).length - String(b.name).length)
     .slice(0, limit)
-    .map(x => x[0]);
+    .map(x => x.name);
+}
+
+// True when a and b (or b's start) differ only by one replaced letter.
+function oneChangedLetter(a, b) {
+  const t = b.length > a.length ? b.slice(0, a.length) : b;
+  if (t.length !== a.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== t[i]) diff += 1;
+  return diff === 1;
+}
+
+// Auto-correct: when nothing matches the query but one catalogue word is
+// clearly what was meant ("lighting" -> lightning, "budh" -> buddha), return the
+// query to search with instead. { q, from, to } — `to` is null when the query
+// is kept. The screen filters with `q` and shows "Showing results for <to>".
+// Never changes a query that already finds something.
+export function correctQuery(query, names, { enabled = true } = {}) {
+  const raw = String(query == null ? '' : query);
+  const keep = { q: raw, from: raw, to: null };
+  if (!enabled || !names || !names.length) return keep;
+  const q = prepareQuery(raw);
+  if (q.qc.length < tune.autoMinLen) return keep;
+  for (const n of names) if (matchHow(n, q, { acronym: true }) !== false) return keep;
+  // several words: only the whole query may be corrected, unless tune.autoWords
+  let scored = scoreNames(raw, names, { wholeOnly: q.qt.length > 1 && !tune.autoWords }).sort((a, b) => a.cost - b.cost);
+  if (!tune.autoTrans) scored = scored.filter(x => x.english);
+  if (q.qc.length < tune.autoShort) scored = scored.filter(x => !oneChangedLetter(q.qc, x.tok));
+  if (!scored.length || scored[0].cost > tune.autoMax) return keep;
+  const best = scored[0];
+  const rival = scored.find(x => x.tok !== best.tok);
+  if (rival && rival.cost - best.cost < tune.autoGap) return keep; // two different words fit: let the player pick
+  // show the catalogue's own spelling: the whole name when the word was the whole name
+  let to = best.tok;
+  const whole = names.find(n => entryFor(n).nameKey === best.tok);
+  if (whole) to = String(whole);
+  return { q: to, from: raw, to };
 }
 
 // ---- telemetry term filter -------------------------------------------------
@@ -296,4 +370,94 @@ export function safeTerm(value) {
   if (/[0-9@]/.test(t)) return null;
   if (/https?|www|\.com|\.net|\.gg|discord|tiktok|insta|snap|whats/.test(t)) return null;
   return t;
+}
+
+// ---- search telemetry (apps and websites) ------------------------------------
+// One logic for every screen, so app and web data mean the same thing:
+//   search_miss {term, screen, lang}  the player settled on a term that shows
+//       nothing. Typing is collapsed: "lighti" -> "lighting" sends one miss,
+//       sent after `log.idleMs` without typing, when an unrelated term starts,
+//       or on flush() (page hidden / screen left).
+//   search_pick {term, item, via, screen, lang}  the player took an item:
+//       via auto       from auto-corrected results (term = what was typed)
+//           suggestion / popular  from the empty-state chips
+//           retype     after a miss, within `log.pickWindowMs`
+//           alias / words  found straight away through a local name
+// Terms pass safeTerm (no digits, links, contact shapes). `log.miss` /
+// `log.pick` false switch an event off; `log.sample` (0–1) samples both.
+export function createSearchTelemetry({ send, lang = () => 'en', config = () => null, now = () => Date.now() }) {
+  const held = new Map();     // screen -> { term, count, timer }
+  const lastSent = new Map(); // screen -> last miss term sent (no repeats)
+  let lastMiss = null;        // { term, at, screen }
+  let lastFix = null;         // { term, to, at, screen }
+  const log = () => ((config() || {}).log || {});
+  const sampled = () => {
+    const s = Number(log().sample ?? 1);
+    return s >= 1 || Math.random() < s;
+  };
+  const emit = (event, params) => {
+    try { send(event, params); } catch (_) { /* analytics never breaks search */ }
+  };
+  const settle = (screen, report) => {
+    const h = held.get(screen);
+    if (!h) return;
+    clearTimeout(h.timer);
+    held.delete(screen);
+    if (!report || h.count > 0) return;
+    lastMiss = { term: h.term, at: now(), screen };
+    if (lastSent.get(screen) === h.term) return;
+    lastSent.set(screen, h.term);
+    if (log().miss === false || !sampled()) return;
+    emit('search_miss', { term: h.term, screen, lang: lang() });
+  };
+  return {
+    // Every time a search box's results change. `count` = items shown,
+    // `fixedTo` = the auto-correction shown (or null).
+    results(screen, query, count, fixedTo) {
+      const term = safeTerm(query);
+      if (!term) { settle(screen, true); lastSent.delete(screen); return; }
+      if (fixedTo) lastFix = { term, to: fixedTo, at: now(), screen };
+      const h = held.get(screen);
+      if (h && h.term !== term) {
+        const related = term.startsWith(h.term) || h.term.startsWith(term);
+        if (!related) settle(screen, true);
+        else {
+          clearTimeout(h.timer);
+          held.delete(screen);
+          // "budh" (nothing) fixed by deleting to "bud" (found): remember the typo
+          if (h.count === 0 && count > 0) lastMiss = { term: h.term, at: now(), screen };
+        }
+      } else if (h) {
+        clearTimeout(h.timer);
+        held.delete(screen);
+      }
+      const idle = Number(log().idleMs) || 2500;
+      held.set(screen, { term, count, timer: setTimeout(() => settle(screen, true), idle) });
+    },
+    // The player opened / added an item while a search was typed.
+    pick(screen, item, query, via) {
+      if (log().pick === false) return;
+      const name = String(item || '').slice(0, 100);
+      if (!name) return;
+      const typed = safeTerm(query);
+      const h = held.get(screen);
+      if (h) { clearTimeout(h.timer); held.delete(screen); }
+      const windowMs = Number(log().pickWindowMs) || 90000;
+      const t = now();
+      let term = null;
+      let how = via || null;
+      if (how === 'suggestion' || how === 'popular') term = typed;
+      else if (lastFix && lastFix.screen === screen && typed && lastFix.term === typed && t - lastFix.at <= windowMs) { term = typed; how = 'auto'; }
+      else if (lastMiss && lastMiss.screen === screen && t - lastMiss.at <= windowMs) { term = lastMiss.term; how = 'retype'; }
+      else if (typed) {
+        const m = matchHow(name, query);
+        if (m === 'alias' || m === 'words') { term = typed; how = m; }
+      }
+      lastMiss = null;
+      if (!term || !sampled()) return;
+      emit('search_pick', { term, item: name, via: how, screen, lang: lang() });
+    },
+    // Page hidden / screen closed: send what is held.
+    flush() { for (const screen of [...held.keys()]) settle(screen, true); },
+  };
 }

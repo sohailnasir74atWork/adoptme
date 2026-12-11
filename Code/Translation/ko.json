@@ -3,6 +3,8 @@
         "no_match_title": "“{{q}}”에 대한 결과가 없어요",
         "english_hint": "아이템 이름은 영어로 되어 있어요. 영어 이름으로 검색하거나 아래에서 골라 보세요.",
         "did_you_mean": "이것을 찾으셨나요?",
+        "showing_for": "“{{q}}” 검색 결과",
+        "all_tabs": "이 탭에 결과가 없어 모든 탭을 보여줍니다",
         "popular": "인기"
     },
   "counter_offer": {

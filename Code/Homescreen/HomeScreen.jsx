@@ -15,7 +15,8 @@ import { useLocalState } from '../LocalGlobelStats';
 import SignInDrawer from '../Firebase/SigninDrawer';
 import { useTranslation } from 'react-i18next';
 import { isMatch } from '../Helper/searchHelper';
-import { useAliasVersion } from '../Helper/itemSearch';
+import { useAliasVersion, correctQuery, tabFallbackOn, useSearchConfigVersion } from '../Helper/itemSearch';
+import SearchCorrection from '../Helper/SearchCorrection';
 import { reportSearchResults, reportSearchPick } from '../Helper/searchTelemetry';
 import SearchEmptyState from '../Helper/SearchEmptyState';
 import { fetchAnalyticsData, getDemandScore, getHotStatus } from '../Helper/analyticsDataHelper';
@@ -1022,7 +1023,20 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
   // Remote alias lists (Spanish/Russian/Korean names) can arrive after the
   // first render; re-filter when they do.
   const aliasVersion = useAliasVersion();
-  const filteredData = useMemo(() => {
+  const searchCfgVersion = useSearchConfigVersion();
+  const calcCatalogNames = useMemo(
+    () => (memoizedFruitRecords || []).map((it) => it?.name).filter(Boolean),
+    [memoizedFruitRecords],
+  );
+  // Auto-correct ("lighting" -> Lightning) only when nothing matches at all;
+  // switched and tuned from the CDN search config.
+  const calcFix = useMemo(
+    () => correctQuery(debouncedSearchText, calcCatalogNames),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [debouncedSearchText, calcCatalogNames, aliasVersion, searchCfgVersion],
+  );
+  const calcQuery = calcFix.q;
+  const calcSearch = useMemo(() => {
     let list;
     if (selectedPetType === 'MY_STUFF') {
       // Read-only My Stuff list from MMKV (synced from TradeJournal)
@@ -1074,25 +1088,31 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
       // Same priced rows as every other chip, in the order they were added.
       const priced = new Map();
       fruitRecords.forEach((r, i) => { if (r) priced.set(r, memoizedFruitRecords[i]); });
-      return recentRecords
-        .map((r) => priced.get(r))
-        .filter((item) => item?.type && isMatch(item.name, debouncedSearchText));
+      return {
+        rows: recentRecords
+          .map((r) => priced.get(r))
+          .filter((item) => item?.type && isMatch(item.name, calcQuery)),
+        allTabs: false,
+      };
     } else {
       list = memoizedFruitRecords;
     }
 
-    return list
-      .filter(item => {
-        if (!item?.type) return false;
-        const matchesSearch = isMatch(item.name, debouncedSearchText);
-        const matchesType = selectedPetType === 'MY_STUFF' || selectedPetType === 'ALL' || selectedPetType.toLowerCase() === item.type.toLowerCase();
-        return matchesSearch && matchesType;
-      })
-      .sort((a, b) => (b.cachedValue || 0) - (a.cachedValue || 0));
+    const byValue = (a, b) => (b.cachedValue || 0) - (a.cachedValue || 0);
+    const found = list.filter(item => item?.type && isMatch(item.name, calcQuery));
+    const rows = found.filter(item =>
+      selectedPetType === 'MY_STUFF' || selectedPetType === 'ALL' || selectedPetType.toLowerCase() === item.type.toLowerCase());
+    // Nothing in this tab, but the item exists in another ("ride" on the Pets
+    // tab finds the Ride potion): show every tab's matches (config tabs.fallback).
+    if (!rows.length && found.length && calcQuery.trim() && selectedPetType !== 'MY_STUFF' && tabFallbackOn()) {
+      return { rows: found.sort(byValue), allTabs: true };
+    }
+    return { rows: rows.sort(byValue), allTabs: false };
   }, [
     aliasVersion,
+    searchCfgVersion,
     memoizedFruitRecords,
-    debouncedSearchText,
+    calcQuery,
     selectedPetType,
     selectedValueType,
     isFlySelected,
@@ -1103,15 +1123,12 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
     fruitRecords,
     recentRecords,
   ]);
-  // Missed searches feed the alias lists (searchTelemetry.js).
+  const filteredData = calcSearch.rows;
+  // Missed searches feed the learned lists (searchTelemetry.js).
   useEffect(() => {
     if (!isDrawerVisible || selectedPetType === 'MY_STUFF') return;
-    reportSearchResults('calculator', debouncedSearchText, filteredData.length);
-  }, [isDrawerVisible, selectedPetType, debouncedSearchText, filteredData.length]);
-  const calcCatalogNames = useMemo(
-    () => (memoizedFruitRecords || []).map((it) => it?.name).filter(Boolean),
-    [memoizedFruitRecords],
-  );
+    reportSearchResults('calculator', debouncedSearchText, filteredData.length, calcFix.to);
+  }, [isDrawerVisible, selectedPetType, debouncedSearchText, filteredData.length, calcFix.to]);
   // ✅ Handler for badge presses in favorites (N, M, D, R, F)
   const handleFavoriteBadgePress = useCallback((itemId, badge) => {
     triggerHapticFeedback('impactLight');
@@ -2504,6 +2521,9 @@ const HomeScreen = ({ selectedTheme, hideBanner = false }) => {
                       </TouchableOpacity>
                     </View>
                   )}
+                  {selectedPetType !== 'MY_STUFF' && (calcFix.to || calcSearch.allTabs) && filteredData.length > 0 ? (
+                    <SearchCorrection to={calcFix.to} allTabs={calcSearch.allTabs} isDarkMode={isDarkMode} />
+                  ) : null}
                   <FlatList
                     key={`${selectedPetType}-${viewMode}-${(localState.ownedPets || []).length}`}
                     data={filteredData}

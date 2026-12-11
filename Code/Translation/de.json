@@ -3,6 +3,8 @@
         "no_match_title": "Kein Treffer für „{{q}}“",
         "english_hint": "Die Item-Namen sind auf Englisch. Versuch den englischen Namen oder wähle unten einen aus.",
         "did_you_mean": "Meintest du",
+        "showing_for": "Ergebnisse für „{{q}}“",
+        "all_tabs": "Nichts in diesem Tab, darum werden alle Tabs gezeigt",
         "popular": "Beliebt"
     },
     "counter_offer": {

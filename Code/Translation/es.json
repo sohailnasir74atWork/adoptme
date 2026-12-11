@@ -3,6 +3,8 @@
         "no_match_title": "No hay resultados para «{{q}}»",
         "english_hint": "Los nombres de los objetos están en inglés. Prueba con el nombre en inglés o elige uno de abajo.",
         "did_you_mean": "¿Quisiste decir?",
+        "showing_for": "Mostrando resultados de «{{q}}»",
+        "all_tabs": "Nada en esta pestaña, así que se muestran todas",
         "popular": "Populares"
     },
     "counter_offer": {

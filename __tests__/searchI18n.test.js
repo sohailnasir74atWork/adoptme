@@ -113,19 +113,42 @@ describe('telemetry', () => {
 
   beforeEach(() => { events.length = 0; });
 
-  test('a miss is sent once after typing stops, then a pick names the item', () => {
-    tele.reportSearchResults('values', 'drago', 0);
+  test('typing collapses to one miss after the pause, then a chip pick names the typed term', () => {
+    tele.reportSearchResults('values', 'drago', 3);
     tele.reportSearchResults('values', 'dragonn', 0);
-    jest.advanceTimersByTime(1300);
+    jest.advanceTimersByTime(2600);
     expect(events).toEqual([['search_miss', {term: 'dragonn', screen: 'values', lang: 'en'}]]);
-    tele.reportSearchPick('values', 'Shadow Dragon', 'dragon', 'suggestion');
+    tele.reportSearchPick('values', 'Shadow Dragon', 'dragonn', 'suggestion');
     expect(events[1]).toEqual(['search_pick', {term: 'dragonn', item: 'Shadow Dragon', via: 'suggestion', screen: 'values', lang: 'en'}]);
   });
 
   test('results found: nothing sent; unsafe term: nothing sent', () => {
     tele.reportSearchResults('values', 'dragon', 5);
     tele.reportSearchResults('calculator', 'call 0300 1234', 0);
-    jest.advanceTimersByTime(1300);
+    jest.advanceTimersByTime(2600);
     expect(events).toEqual([]);
+  });
+
+  test('a pick from auto-corrected results is sent as via auto', () => {
+    tele.reportSearchResults('calculator', 'frost dragn', 4, 'Frost Dragon');
+    tele.reportSearchPick('calculator', 'Frost Dragon', 'frost dragn');
+    expect(events).toEqual([['search_pick', {term: 'frost dragn', item: 'Frost Dragon', via: 'auto', screen: 'calculator', lang: 'en'}]]);
+  });
+});
+
+describe('search v2: auto-correct and remote switches', () => {
+  const item = require('../Code/Helper/itemSearch');
+  test('auto-correct only when nothing matches', () => {
+    core.setAliasLists([]);
+    expect(item.correctQuery('frost dragn', names).to).toBe('Frost Dragon');
+    expect(item.correctQuery('frost', names).to).toBe(null);
+    expect(item.correctQuery('qqqqq', names).to).toBe(null);
+  });
+  test('the all-tabs fallback is on unless the config switches it off', () => {
+    expect(item.tabFallbackOn()).toBe(true);
+  });
+  test('a learned list matches typed old names for every language', () => {
+    core.setAliasLists([{lang: 'learned', n: {'ride a pet potion forever': ['ride potion forever', 'rpp']}}]);
+    expect(found('rpp')).toEqual(['Ride A Pet Potion Forever']);
   });
 });
