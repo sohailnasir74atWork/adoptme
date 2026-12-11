@@ -796,7 +796,7 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
           }
         }
 
-        // 👉 Browse mode: open the value-history sheet.
+        // 👉 Browse mode: open the item detail screen (chart + pet facts + guide).
         //
         // Nothing else may set state here. Dismissing the hint used to happen on
         // this line, and the localState write re-rendered the subtree fast
@@ -806,7 +806,14 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
         if (!fromChat && !fromSetting) {
           triggerHapticFeedback('impactLight');
           trackGrowthEvent('value_history_open', { source: String(valueSource) }); // analytics 2026-11-27
-          setHistoryTarget({ item, imageUrl });
+          setHistoryTarget({
+            item,
+            imageUrl,
+            // What the card already shows, so the detail screen matches it.
+            rarityColor: item.rarity ? getRarityColor(item.rarity) : null,
+            demand: getDemandScore(item.name, analyticsMaps.demandMap) || null,
+            liquidity: getMarket(item.name, analyticsMaps.marketMap)?.liquidity || null,
+          });
         }
       };
 
@@ -1308,6 +1315,9 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
           visible={!!historyTarget}
           item={historyTarget?.item}
           imageUrl={historyTarget?.imageUrl}
+          rarityColor={historyTarget?.rarityColor}
+          demand={historyTarget?.demand}
+          liquidity={historyTarget?.liquidity}
           isDarkMode={isDarkMode}
           liveValues={valueSource !== VALUE_SOURCE.GG}
           onClose={() => {
