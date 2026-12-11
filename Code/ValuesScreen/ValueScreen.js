@@ -38,7 +38,8 @@ import ScreenBottomBanner from '../Ads/ScreenBottomBanner';
 import { handleBloxFruit, handleadoptme } from '../SettingScreen/settinghelper';
 import { showSuccessMessage, showErrorMessage } from '../Helper/MessageHelper';
 import { isMatch } from '../Helper/searchHelper';
-import { useAliasVersion } from '../Helper/itemSearch';
+import { useAliasVersion, correctQuery, tabFallbackOn, useSearchConfigVersion } from '../Helper/itemSearch';
+import SearchCorrection from '../Helper/SearchCorrection';
 import { reportSearchResults, reportSearchPick } from '../Helper/searchTelemetry';
 import SearchEmptyState from '../Helper/SearchEmptyState';
 import { fetchAnalyticsData, getDemandScore, getHotStatus, getMarket } from '../Helper/analyticsDataHelper';
@@ -573,8 +574,20 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
   // Remote alias lists (Spanish/Russian/Korean names) may arrive after the
   // first render; re-filter when they do.
   const aliasVersion = useAliasVersion();
-  const filteredData = useMemo(() => {
-    if (!Array.isArray(parsedValuesData) || parsedValuesData.length === 0) return [];
+  const searchCfgVersion = useSearchConfigVersion();
+  const catalogNames = useMemo(
+    () => (parsedValuesData || []).map(it => it?.name).filter(Boolean),
+    [parsedValuesData],
+  );
+  // Auto-correct ("artic" -> Arctic) only when nothing matches at all (CDN config).
+  const valFix = useMemo(
+    () => correctQuery(searchText, catalogNames),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [searchText, catalogNames, aliasVersion, searchCfgVersion],
+  );
+  const valQuery = valFix.q;
+  const valSearch = useMemo(() => {
+    if (!Array.isArray(parsedValuesData) || parsedValuesData.length === 0) return { rows: [], allTabs: false };
 
     const searchLower = searchText.toLowerCase();
     const filterUpper = selectedFilter.toUpperCase();
@@ -586,15 +599,15 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
     const hasMin = Number.isFinite(minNum);
     const hasMax = Number.isFinite(maxNum);
 
-    let filtered = parsedValuesData.filter((item) => {
+    const pass = (anyFilter) => parsedValuesData.filter((item) => {
       if (!item?.name) return false;
 
       // Same resolution renderItem uses: the item's own badge state, else the
       // global variant (which only the chat picker's toggle row can change).
       const sel = itemSelections[item.id] || defaultSelection;
 
-      const matchesSearch = isMatch(item.name, searchText);
-      const matchesFilter = filterUpper === 'ALL' ||
+      const matchesSearch = isMatch(item.name, valQuery);
+      const matchesFilter = anyFilter || filterUpper === 'ALL' ||
         (CATEGORIES.includes(filterUpper) ?
           item.type?.toUpperCase() === filterUpper :
           item.rarity?.toUpperCase() === filterUpper);
@@ -613,6 +626,14 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
 
       return matchesSearch && matchesFilter && matchesRange;
     });
+    let filtered = pass(false);
+    // Nothing under the chosen filter but the item exists elsewhere: show it
+    // (config tabs.fallback).
+    let allTabs = false;
+    if (!filtered.length && filterUpper !== 'ALL' && valQuery.trim() && tabFallbackOn()) {
+      filtered = pass(true);
+      allTabs = filtered.length > 0;
+    }
 
     // Apply sort
     if (sortOrder !== 'none') {
@@ -626,13 +647,14 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
       });
     }
 
-    return filtered;
+    return { rows: filtered, allTabs };
     // aliasVersion: re-filter when remote alias lists arrive (isMatch reads them)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aliasVersion, parsedValuesData, searchText, selectedFilter, sortOrder, selectedValueType, isFlySelected, isRideSelected, getItemValue, CATEGORIES, minValue, maxValue, itemSelections]); // ✅ Added getItemValue and CATEGORIES dependencies
+  }, [aliasVersion, searchCfgVersion, parsedValuesData, valQuery, selectedFilter, sortOrder, selectedValueType, isFlySelected, isRideSelected, getItemValue, CATEGORIES, minValue, maxValue, itemSelections]); // ✅ Added getItemValue and CATEGORIES dependencies
 
   // Catalog lookup so "My Pets" can re-price each owned pet at the CURRENT value
   // using its saved variant (D/N/M + F/R), instead of the possibly-stale stored value.
+  const filteredData = valSearch.rows;
   useValueSearchTelemetry(searchText, filteredData.length, parsedValuesData.length);
   // Missed searches feed the alias lists (searchTelemetry.js). Only the main
   // list counts; the chat "My Pets" view searches the player's own pets.
@@ -640,14 +662,10 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
   const showingMine = fromChat && chatPetSource === 'mine';
   useEffect(() => {
     if (showingMine || !parsedValuesData.length) return;
-    reportSearchResults(searchScreen, searchText, filteredData.length);
-  }, [searchText, filteredData.length, parsedValuesData.length, searchScreen, showingMine]);
+    reportSearchResults(searchScreen, searchText, filteredData.length, valFix.to);
+  }, [searchText, filteredData.length, parsedValuesData.length, searchScreen, showingMine, valFix.to]);
   const searchTextRef = useRef(searchText);
   searchTextRef.current = searchText;
-  const catalogNames = useMemo(
-    () => (parsedValuesData || []).map(it => it?.name).filter(Boolean),
-    [parsedValuesData],
-  );
 
   const catalogIndex = useMemo(() => {
     const byId = {}, byName = {};
@@ -1258,6 +1276,9 @@ const ValueScreen = React.memo(({ selectedTheme, fromChat, selectedFruits, setSe
             </View>
           )}
 
+          {!(fromChat && chatPetSource === 'mine') && filteredData.length > 0 && (valFix.to || valSearch.allTabs) ? (
+            <SearchCorrection to={valFix.to} allTabs={valSearch.allTabs} isDarkMode={isDarkMode} />
+          ) : null}
           {((fromChat && chatPetSource === 'mine') ? myPetsView : filteredData).length > 0 ? (
             <FlatList
               data={(fromChat && chatPetSource === 'mine') ? myPetsView : filteredData}

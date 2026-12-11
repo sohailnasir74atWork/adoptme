@@ -1,9 +1,12 @@
 // Remote control for item search (Ops/features/i18n-search-review-2026-11-29.md).
 //
 // config.json on the Bunny CDN (zone adoptme-diff-de, path search/adoptme/)
-// says which alias list each language uses, whether typo suggestions and
-// missed-search logging are on, which items to show when nothing matches, and
-// can switch the remote lists off. The lists are content-hashed files, so a
+// says which alias list each language uses, which lists every language uses
+// (`always`: the learned list of typos / old names, grown weekly by
+// DataFetching/search-aliases/weekly.mjs), the typo-matching numbers (`tune`),
+// auto-correct (`fuzzy.auto`), the calculator all-tabs fallback (`tabs`),
+// missed-search logging, which items to show when nothing matches, and can
+// switch the remote lists off. The lists are content-hashed files, so a
 // list is downloaded once per version and kept on the phone (MMKV).
 //
 // Cost: one ~0.5 KB config read per app start (Bunny), a list (5–40 KB
@@ -53,7 +56,10 @@ const writeJson = (key, value) => {
 const DEFAULT_CONFIG = {
   enabled: true,
   lists: {},
-  fuzzy: {enabled: true, max: 3},
+  always: {},
+  tune: {},
+  tabs: {fallback: true},
+  fuzzy: {enabled: true, max: 3, auto: true},
   log: {miss: true, pick: true, sample: 1},
   popular: [],
   hints: {},
@@ -130,8 +136,11 @@ async function loadLists(force = false) {
     publish([]);
     return;
   }
+  // the phone's languages, plus the lists used for every language
+  // (config.always, e.g. the learned list of typos and old names)
   const wanted = wantedLanguages()
     .map(lang => ({lang, file: config.lists?.[lang]}))
+    .concat(Object.entries(config.always || {}).map(([key, file]) => ({lang: `@${key}`, file})))
     .filter(x => x.file);
   // what the phone holds (may be an older version), at once
   const held = wanted.map(x => readJson(K_LIST(x.lang))).filter(h => h && h.list);
